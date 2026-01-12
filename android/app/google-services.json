@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "377662505912",
+    "project_id": "e-akshar",
+    "storage_bucket": "e-akshar.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:377662505912:android:8cfb5dfcd778b5f28e454d",
+        "android_client_info": {
+          "package_name": "com.example.e_akshar"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "377662505912-q87mopaebc0b6lme0so8ajuv0j3b0r82.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.e_akshar",
+            "certificate_hash": "a789e505c817a122ea906ea6eaa3d48b3a30ab18"
+          }
+        },
+        {
+          "client_id": "377662505912-ejp2c80imrlb82sq09e3nohnm35aif6h.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyATpD3_nUMWYsO3KfiOUhS1lxftSFaDUO4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "377662505912-ejp2c80imrlb82sq09e3nohnm35aif6h.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
