@@ -3,24 +3,37 @@ import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
 class BiometricHelper {
-  static final LocalAuthentication _auth = LocalAuthentication();
+  final LocalAuthentication _localAuth = LocalAuthentication();
 
-  static Future<bool> authenticate() async {
+  Future<bool> isBiometricAvailable() async {
     try {
-      final bool canCheck = await _auth.canCheckBiometrics;
-      final bool supported = await _auth.isDeviceSupported();
+      return await _localAuth.canCheckBiometrics;
+    } on PlatformException catch (e) {
+      print('Error checking biometric availability: $e');
+      return false;
+    }
+  }
 
-      if (!canCheck && !supported) return false;
+  Future<List<BiometricType>> getAvailableBiometrics() async {
+    try {
+      return await _localAuth.getAvailableBiometrics();
+    } on PlatformException catch (e) {
+      print('Error getting available biometrics: $e');
+      return [];
+    }
+  }
 
-      final bool didAuth = await _auth.authenticate(
-        localizedReason: 'Authenticate to continue',
+  Future<bool> authenticateUser({String reason = 'Please authenticate'}) async {
+    try {
+      return await _localAuth.authenticate(
+        localizedReason: reason,
         options: const AuthenticationOptions(
-          biometricOnly: true, // only fingerprint / face
+          stickyAuth: true,
+          biometricOnly: true,
         ),
       );
-      return didAuth;
-    } on PlatformException {
-      // print(e); // for debugging
+    } on PlatformException catch (e) {
+      print('Error during authentication: $e');
       return false;
     }
   }

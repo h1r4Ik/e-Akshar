@@ -56,7 +56,7 @@ class _HomeState extends State<Home> {
                               PageRouteBuilder(
                                 opaque: false,
                                 pageBuilder: (BuildContext context, _, __) =>
-                                    const ProfileDrawer(),
+                                    const Profile(),
                                 transitionsBuilder: (context, animation,
                                     secondaryAnimation, child) {
                                   const begin = Offset(-1.0, 0.0);

@@ -3,6 +3,35 @@ import 'package:intl/intl.dart';
 import 'package:e_akshar/utils/pdf_generator.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 
+class Product {
+  final TextEditingController descriptionController = TextEditingController();
+  final TextEditingController hsnController = TextEditingController();
+  final TextEditingController qtyController = TextEditingController();
+  final TextEditingController boxController = TextEditingController();
+  final TextEditingController rateController = TextEditingController();
+  final TextEditingController amountController = TextEditingController();
+
+  void dispose() {
+    descriptionController.dispose();
+    hsnController.dispose();
+    qtyController.dispose();
+    boxController.dispose();
+    rateController.dispose();
+    amountController.dispose();
+  }
+
+  Map<String, String> toMap() {
+    return {
+      'description': descriptionController.text,
+      'hsn': hsnController.text,
+      'qty': qtyController.text,
+      'box': boxController.text,
+      'rate': rateController.text,
+      'amount': amountController.text,
+    };
+  }
+}
+
 class AddBills extends StatefulWidget {
   const AddBills({super.key});
 
@@ -17,7 +46,7 @@ class MyStyledTextField extends StatelessWidget {
   final Widget? suffixIcon;
   final TextInputType? keyboardType;
   final String? Function(String?)? validator;
-  final VoidCallback? onTap; 
+  final VoidCallback? onTap;
 
   const MyStyledTextField({
     super.key,
@@ -37,7 +66,7 @@ class MyStyledTextField extends StatelessWidget {
       readOnly: readOnly,
       keyboardType: keyboardType,
       validator: validator,
-      onTap: onTap, 
+      onTap: onTap,
       decoration: InputDecoration(
         labelText: label,
         labelStyle: TextStyle(
@@ -46,7 +75,6 @@ class MyStyledTextField extends StatelessWidget {
           fontWeight: FontWeight.normal,
           fontSize: 13.0,
         ),
-
         filled: true,
         fillColor: const Color.fromARGB(255, 239, 239, 239),
         contentPadding: const EdgeInsets.symmetric(
@@ -82,14 +110,11 @@ class MyStyledTextField extends StatelessWidget {
 class _AddBillsState extends State<AddBills> {
   final _formKey = GlobalKey<FormState>();
   final _billNoController = TextEditingController();
+  final _lrNoController = TextEditingController();
   final _dateController = TextEditingController();
   final _clientNameController = TextEditingController();
-  final _hsnCodeController = TextEditingController();
-  final _productDescriptionController = TextEditingController();
-  final _qtyController = TextEditingController();
-  final _boxController = TextEditingController();
-  final _rateController = TextEditingController();
-  final _amountController = TextEditingController();
+  final _clientGstinController = TextEditingController();
+  final _clientAdressController = TextEditingController();
   final _discountController = TextEditingController();
   final _totalController = TextEditingController();
   final _sgstController = TextEditingController();
@@ -98,28 +123,31 @@ class _AddBillsState extends State<AddBills> {
   final _roundoffController = TextEditingController();
   final _grandTotalController = TextEditingController();
 
+  List<Product> products = [Product()]; // Start with one product
+
   @override
   void initState() {
     super.initState();
-    _rateController.addListener(_calculateAmount);
-    _qtyController.addListener(_calculateAmount);
+    _setupProductListeners(products.first);
     _discountController.addListener(_calculateTotal);
     _sgstController.addListener(_calculateGrandTotal);
     _cgstController.addListener(_calculateGrandTotal);
     _igstController.addListener(_calculateGrandTotal);
   }
 
+  void _setupProductListeners(Product product) {
+    product.rateController.addListener(() => _calculateAmount(product));
+    product.qtyController.addListener(() => _calculateAmount(product));
+  }
+
   @override
   void dispose() {
     _billNoController.dispose();
     _dateController.dispose();
+    _lrNoController.dispose();
     _clientNameController.dispose();
-    _hsnCodeController.dispose();
-    _productDescriptionController.dispose();
-    _qtyController.dispose();
-    _boxController.dispose();
-    _rateController.dispose();
-    _amountController.dispose();
+    _clientGstinController.dispose();
+    _clientAdressController.dispose();
     _discountController.dispose();
     _totalController.dispose();
     _sgstController.dispose();
@@ -127,21 +155,27 @@ class _AddBillsState extends State<AddBills> {
     _igstController.dispose();
     _roundoffController.dispose();
     _grandTotalController.dispose();
+    for (var product in products) {
+      product.dispose();
+    }
     super.dispose();
   }
 
-  void _calculateAmount() {
-    final double rate = double.tryParse(_rateController.text) ?? 0;
-    final double qty = double.tryParse(_qtyController.text) ?? 0;
+  void _calculateAmount(Product product) {
+    final double rate = double.tryParse(product.rateController.text) ?? 0;
+    final double qty = double.tryParse(product.qtyController.text) ?? 0;
     final double amount = rate * qty;
-    _amountController.text = amount.toStringAsFixed(2);
+    product.amountController.text = amount.toStringAsFixed(2);
     _calculateTotal();
   }
 
   void _calculateTotal() {
-    final double amount = double.tryParse(_amountController.text) ?? 0;
+    double totalAmount = 0;
+    for (var product in products) {
+      totalAmount += double.tryParse(product.amountController.text) ?? 0;
+    }
     final double discount = double.tryParse(_discountController.text) ?? 0;
-    final double total = amount - discount;
+    final double total = totalAmount - (discount / 100) * totalAmount;
     _totalController.text = total.toStringAsFixed(2);
     _calculateGrandTotal();
   }
@@ -151,7 +185,10 @@ class _AddBillsState extends State<AddBills> {
     final double sgst = double.tryParse(_sgstController.text) ?? 0;
     final double cgst = double.tryParse(_cgstController.text) ?? 0;
     final double igst = double.tryParse(_igstController.text) ?? 0;
-    final double grandTotal = total + sgst + cgst + igst;
+    final double grandTotal = total +
+        (sgst / 100) * total +
+        (cgst / 100) * total +
+        (igst / 100) * total;
     final double roundedGrandTotal = grandTotal.roundToDouble();
     final double roundOff = roundedGrandTotal - grandTotal;
 
@@ -175,16 +212,16 @@ class _AddBillsState extends State<AddBills> {
 
   void _generateBill() {
     if (_formKey.currentState!.validate()) {
+      List<Map<String, String>> productList =
+          products.map((p) => p.toMap()).toList();
       PdfGenerator.generateAndOpenPdf(
         billNo: _billNoController.text,
+        lrNo: _lrNoController.text,
         date: _dateController.text,
         clientName: _clientNameController.text,
-        hsnCode: _hsnCodeController.text,
-        productDescription: _productDescriptionController.text,
-        qty: _qtyController.text,
-        box: _boxController.text,
-        rate: _rateController.text,
-        amount: _amountController.text,
+        clientGstin: _clientGstinController.text,
+        clientAddress: _clientAdressController.text,
+        products: productList,
         discount: _discountController.text,
         total: _totalController.text,
         sgst: _sgstController.text,
@@ -196,6 +233,162 @@ class _AddBillsState extends State<AddBills> {
     }
   }
 
+  void _demoBill() {
+    List<Map<String, String>> demoProducts = [
+      {
+        'description': 'Demo Product 1',
+        'hsn': '1234',
+        'qty': '2',
+        'box': '1',
+        'rate': '100',
+        'amount': '200',
+      },
+      {
+        'description': 'Demo Product 2',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 3',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 4',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 5',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 6',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 7',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 8',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 9',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 10',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 11',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 12',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 13',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 14',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 15',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 16',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+      {
+        'description': 'Demo Product 17',
+        'hsn': '5678',
+        'qty': '1',
+        'box': '1',
+        'rate': '150',
+        'amount': '150',
+      },
+    ];
+    PdfGenerator.generateAndOpenPdf(
+      billNo: '234',
+      lrNo: '423',
+      date: '2/2/2025',
+      clientName: 'MSM',
+      clientGstin: 'adhdh26354662',
+      clientAddress: 'Ahd',
+      products: demoProducts,
+      discount: '10',
+      total: '320',
+      sgst: '18',
+      cgst: '18',
+      igst: '0',
+      roundOff: '0.00',
+      grandTotal: '374.40',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -245,13 +438,11 @@ class _AddBillsState extends State<AddBills> {
                               ),
                             ),
                           ),
-
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.only(left: 8),
                               child: MyStyledTextField(
-                                controller:
-                                    _billNoController, // ✅ FIXED: separate controller
+                                controller: _lrNoController,
                                 label: 'LR No.',
                                 validator: (v) =>
                                     v?.isEmpty ?? true ? 'Enter LR no.' : null,
@@ -262,7 +453,6 @@ class _AddBillsState extends State<AddBills> {
                       ),
                       const SizedBox(height: 16),
 
-                      // ✅ FIXED: Date/HSN Row - added Expanded
                       Row(
                         children: [
                           Expanded(
@@ -279,20 +469,19 @@ class _AddBillsState extends State<AddBills> {
                               ),
                             ),
                           ),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: MyStyledTextField(
-                                controller: _hsnCodeController,
-                                label: 'HSN Code',
-                              ),
-                            ),
-                          ),
+                          // Expanded(
+                          //   child: Padding(
+                          //     padding: const EdgeInsets.only(left: 8),
+                          //     child: MyStyledTextField(
+                          //       controller: _hsnCodeController,
+                          //       label: 'HSN Code',
+                          //     ),
+                          //   ),
+                          // ),
                         ],
                       ),
                       const SizedBox(height: 16),
 
-                      // ✅ Single fields - use MyStyledTextField
                       MyStyledTextField(
                         controller: _clientNameController,
                         label: 'Client Name',
@@ -302,49 +491,119 @@ class _AddBillsState extends State<AddBills> {
                       const SizedBox(height: 16),
 
                       MyStyledTextField(
-                        controller: _productDescriptionController,
-                        label: 'Product Description',
-                      ),
-                      const SizedBox(height: 16),
-
-                      // ✅ FIXED: Quantity/Box Row - removed SizedBox inside Row
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: MyStyledTextField(
-                                controller: _qtyController,
-                                label: 'Quantity',
-                                keyboardType: TextInputType.number,
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: MyStyledTextField(
-                                controller: _boxController,
-                                label: 'Boxes',
-                                keyboardType: TextInputType.number,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Single fields continue...
-                      MyStyledTextField(
-                        controller: _rateController,
-                        label: 'Rate',
-                        keyboardType: TextInputType.number,
+                        controller: _clientGstinController,
+                        label: 'Client GSTIN',
+                        validator: (v) =>
+                            v?.isEmpty ?? true ? 'Enter client GSTIN' : null,
                       ),
                       const SizedBox(height: 16),
                       MyStyledTextField(
-                        controller: _amountController,
-                        label: 'Amount',
-                        readOnly: true,
+                        controller: _clientAdressController,
+                        label: 'Client Address',
+                        validator: (v) =>
+                            v?.isEmpty ?? true ? 'Enter client address' : null,
+                      ),
+
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Products:',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      ...products.asMap().entries.map((entry) {
+                        int index = entry.key;
+                        Product product = entry.value;
+                        return Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text('Product ${index + 1}'),
+                                ),
+                                if (products.length > 1)
+                                  IconButton(
+                                    icon: const Icon(Icons.remove),
+                                    onPressed: () {
+                                      setState(() {
+                                        products.removeAt(index);
+                                        _calculateTotal();
+                                      });
+                                    },
+                                  ),
+                              ],
+                            ),
+                            MyStyledTextField(
+                              controller: product.descriptionController,
+                              label: 'Product Description',
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: MyStyledTextField(
+                                    controller: product.hsnController,
+                                    label: 'HSN Code',
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: MyStyledTextField(
+                                    controller: product.qtyController,
+                                    label: 'Quantity',
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: MyStyledTextField(
+                                    controller: product.boxController,
+                                    label: 'Boxes',
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: MyStyledTextField(
+                                    controller: product.rateController,
+                                    label: 'Rate',
+                                    keyboardType: TextInputType.number,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            MyStyledTextField(
+                              controller: product.amountController,
+                              label: 'Amount',
+                              readOnly: true,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                        );
+                      }),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            Product newProduct = Product();
+                            products.add(newProduct);
+                            _setupProductListeners(newProduct);
+                          });
+                        },
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add Product'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color.fromARGB(
+                            255,
+                            191,
+                            224,
+                            255,
+                          ),
+                          foregroundColor: const Color(0xFF1A2D90),
+                        ),
                       ),
                       const SizedBox(height: 16),
                       MyStyledTextField(
@@ -413,16 +672,9 @@ class _AddBillsState extends State<AddBills> {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           ElevatedButton(
-                            onPressed: _generateBill,
+                            onPressed: _demoBill,
                             style: ElevatedButton.styleFrom(
-                              // ⬅ style here
-                              backgroundColor: const Color.fromARGB(
-                                255,
-                                191,
-                                224,
-                                255,
-                              ),
-                              // button color
+                              backgroundColor: const Color(0xFF1A2D90),
                               foregroundColor: Colors.white,
 
                               // text/icon color
@@ -439,7 +691,11 @@ class _AddBillsState extends State<AddBills> {
                             ),
                             child: Text(
                               'Generate Bill',
-                              style: AppWidget.headerTextFieldStyle(),
+                              style: AppWidget.headerTextFieldStyle().copyWith(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ],
