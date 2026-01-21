@@ -183,7 +183,7 @@ class PdfGenerator {
       QuerySnapshot clientQuery = await FirebaseFirestore.instance
           .collection('clients')
           .where('gstin', isEqualTo: clientGstin)
-          .limit(1)
+          .limit(10)
           .get();
 
       if (clientQuery.docs.isNotEmpty) {

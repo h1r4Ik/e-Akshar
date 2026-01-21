@@ -3,6 +3,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:e_akshar/pages/add_clients.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:open_file/open_file.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class Clients extends StatefulWidget {
   const Clients({super.key});
@@ -20,6 +23,8 @@ enum RightPaneMode {
 class _ClientsState extends State<Clients> {
   String? selectedClientId;
   RightPaneMode rightPaneMode = RightPaneMode.empty;
+  TextEditingController searchController = TextEditingController();
+  String searchQuery = '';
 
   Widget _buildRightPaneContent() {
     switch (rightPaneMode) {
@@ -103,6 +108,120 @@ class _ClientsState extends State<Clients> {
                   ),
                   child: Column(
                     children: [
+                      Container(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 20.0,
+                          vertical: 20.0,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10.0, vertical: 8.0),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF8DC6FB), Colors.white],
+                            begin: Alignment.bottomRight,
+                            end: Alignment.topLeft,
+                          ),
+                          border: Border.all(
+                              color: const Color(0xFF8DC6FB), width: 2.0),
+                          borderRadius: BorderRadius.circular(30.0),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.grey.withAlpha(51),
+                              spreadRadius: 3.0,
+                              blurRadius: 8.0,
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          children: [
+                            // First Row
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.start,
+                              children: [
+                                // 3. The icon and text, now without their own Material background
+                                Column(
+                                  children: [
+                                    Container(
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 0.0,
+                                        vertical: 0.0,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10.0,
+                                        vertical: 6.0,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        border: Border.all(
+                                          color: const Color(0xFF1A2D90),
+                                          width: 1.0,
+                                        ),
+                                        borderRadius:
+                                            BorderRadius.circular(25.0),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.grey.withAlpha(51),
+                                            spreadRadius: 3.0,
+                                            blurRadius: 8.0,
+                                          ),
+                                        ],
+                                      ),
+                                      child: const Column(
+                                        children: [
+                                          Icon(
+                                            FontAwesomeIcons.lightbulb,
+                                            color: Color(0xFF1A2D90),
+                                            size: 20.0,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(width: 12.0),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        "Keep your client's ladger details upto date to manage transactions efficiently.",
+                                        style: AppWidget.subTextFieldStyle(),
+                                        softWrap: true,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      // Search Field
+                      Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: TextField(
+                          controller: searchController,
+                          decoration: InputDecoration(
+                            hintText: 'Search clients...',
+                            prefixIcon: const Icon(Icons.search),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                            filled: true,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 12),
+                          ),
+                          onChanged: (value) {
+                            setState(() {
+                              searchQuery = value.toLowerCase();
+                            });
+                          },
+                        ),
+                      ),
                       Expanded(
                         child: StreamBuilder<QuerySnapshot>(
                           stream: FirebaseFirestore.instance
@@ -116,10 +235,59 @@ class _ClientsState extends State<Clients> {
                             }
                             if (!snapshot.hasData ||
                                 snapshot.data!.docs.isEmpty) {
-                              return Center(
-                                  child: Text('No clients yet. Add one!'));
+                              return Container(
+                                height: 200,
+                                padding: const EdgeInsets.all(40),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(15),
+                                ),
+                                child: const Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        Image(
+                                          image: AssetImage(
+                                            "assets/client_emp.png",
+                                          ),
+                                          height: 250.0,
+                                          width: 250.0,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
                             }
-                            final clients = snapshot.data!.docs;
+                            final allClients = snapshot.data!.docs;
+
+                            // Filter clients based on search query
+                            final clients = searchQuery.isEmpty
+                                ? allClients
+                                : allClients.where((client) {
+                                    final data =
+                                        client.data() as Map<String, dynamic>;
+                                    final displayName =
+                                        (data['displayName']?.toString() ?? '')
+                                            .toLowerCase();
+                                    final gstin =
+                                        (data['gstin']?.toString() ?? '')
+                                            .toLowerCase();
+                                    final contactPerson =
+                                        (data['primaryContact']?.toString() ??
+                                                '')
+                                            .toLowerCase();
+
+                                    return displayName.contains(searchQuery) ||
+                                        gstin.contains(searchQuery) ||
+                                        contactPerson.contains(searchQuery);
+                                  }).toList();
+
                             return ListView.builder(
                               itemCount: clients.length,
                               itemBuilder: (context, index) {
@@ -232,6 +400,12 @@ class _ClientsState extends State<Clients> {
     );
   }
 
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
   Widget _emptyState() {
     return Container(
       padding: EdgeInsets.all(40),
@@ -265,16 +439,6 @@ class _ClientsState extends State<Clients> {
         children: [
           Container(
             padding: EdgeInsets.all(32),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                    color: Colors.blue.withOpacity(0.1),
-                    blurRadius: 40,
-                    spreadRadius: 0),
-              ],
-            ),
             child: Column(
               children: [
                 Icon(Iconsax.profile_2user, size: 80, color: Colors.grey),
@@ -343,45 +507,244 @@ class _ClientsState extends State<Clients> {
   // }
 
   Widget _mobileListView() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('clients').snapshots(),
-      builder: (context, snapshot) {
-        return ListView.builder(
-          itemCount: snapshot.data?.docs.length ?? 0,
-          itemBuilder: (context, index) {
-            final client = snapshot.data!.docs[index];
-            return ListTile(
-              leading: CircleAvatar(child: Text('C')),
-              title: Text(client['displayName']),
-              subtitle: Text(client['gstin']),
-              onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ExtendedClientCard(
-                      client: ClientModel(
-                        businessName: client['displayName'] ?? '',
-                        entityType: client['entityType'] ?? '',
-                        industry: client['industry'] ?? '',
-                        contactPerson: client['primaryContact'] ?? '',
-                        primaryEmail: client['primaryEmail'] ?? '',
-                        billingEmail: client['billingEmail'] ?? '',
-                        phone: client['phone'] ?? '',
-                        billingAddress: client['billingAddress'] ?? '',
-                        shippingAddress: client['shippingAddress'] ?? '',
-                        gstin: client['gstin'] ?? '',
-                        pan: client['pan'] ?? '',
-                        creditTerms: client['creditTerms'] ?? '',
-                        openingBalance:
-                            (client['openingBalance'] ?? 0).toDouble(),
-                        balance: (client['balance'] ?? 0).toDouble(),
-                        accountNumber: client['accountNo'] ?? '',
+    return Column(
+      children: [
+        // Search Field
+        Container(
+          margin: const EdgeInsets.symmetric(
+            horizontal: 20.0,
+            vertical: 20.0,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF8DC6FB), Colors.white],
+              begin: Alignment.bottomRight,
+              end: Alignment.topLeft,
+            ),
+            border: Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
+            borderRadius: BorderRadius.circular(30.0),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withAlpha(51),
+                spreadRadius: 3.0,
+                blurRadius: 8.0,
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              // First Row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  // 3. The icon and text, now without their own Material background
+                  Column(
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 0.0,
+                          vertical: 0.0,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10.0,
+                          vertical: 6.0,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(
+                            color: const Color(0xFF1A2D90),
+                            width: 1.0,
+                          ),
+                          borderRadius: BorderRadius.circular(25.0),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.grey.withAlpha(51),
+                              spreadRadius: 3.0,
+                              blurRadius: 8.0,
+                            ),
+                          ],
+                        ),
+                        child: const Column(
+                          children: [
+                            Icon(
+                              FontAwesomeIcons.lightbulb,
+                              color: Color(0xFF1A2D90),
+                              size: 20.0,
+                            ),
+                          ],
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(width: 12.0),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "Keep your client's ladger details upto date to manage transactions efficiently.",
+                          style: AppWidget.subTextFieldStyle(),
+                          softWrap: true,
+                        ),
+                      ],
                     ),
-                  )),
-            );
-          },
-        );
-      },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: TextField(
+            controller: searchController,
+            decoration: InputDecoration(
+              hintText: 'Search clients...',
+              prefixIcon: const Icon(Icons.search),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(30),
+                borderSide: BorderSide.none,
+              ),
+              filled: false,
+              fillColor: Colors.white,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            ),
+            onChanged: (value) {
+              setState(() {
+                searchQuery = value.toLowerCase();
+              });
+            },
+          ),
+        ),
+        Expanded(
+          child: StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('clients')
+                .where('isActive', isEqualTo: true)
+                .orderBy('displayName')
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Text('Error: ${snapshot.error}');
+              }
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                return Container(
+                  height: 200,
+                  padding: const EdgeInsets.all(40),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Image(
+                            image: AssetImage(
+                              "assets/client_emp.png",
+                            ),
+                            height: 250.0,
+                            width: 250.0,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              }
+
+                final allClients = snapshot.data!.docs;
+
+              // Filter clients based on search query
+              final clients = searchQuery.isEmpty
+                  ? allClients
+                  : allClients.where((client) {
+                      final data = client.data() as Map<String, dynamic>;
+                      final displayName =
+                          (data['displayName']?.toString() ?? '').toLowerCase();
+                      final gstin =
+                          (data['gstin']?.toString() ?? '').toLowerCase();
+                      final contactPerson =
+                          (data['primaryContact']?.toString() ?? '')
+                              .toLowerCase();
+
+                      return displayName.contains(searchQuery) ||
+                          gstin.contains(searchQuery) ||
+                          contactPerson.contains(searchQuery);
+                    }).toList();
+
+              return ListView.builder(
+                itemCount: clients.length,
+                itemBuilder: (context, index) {
+                  final client = clients[index];
+                  final data = client.data() as Map<String, dynamic>;
+
+                  final displayName =
+                      data['displayName']?.toString() ?? 'Unnamed Client';
+                  final gstin = data['gstin']?.toString() ?? 'No GSTIN';
+                  final selected = selectedClientId == client.id;
+
+                  return Container(
+                      margin:
+                          const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(15),
+                        border: selected
+                            ? Border.all(
+                                color: const Color(0xFF8DC6FB),
+                                width: 2,
+                              )
+                            : Border.all(
+                                color: const Color.fromARGB(255, 31, 31, 31),
+                                width: 0.5,
+                              ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.grey.withAlpha(30),
+                            blurRadius: 8,
+                            spreadRadius: 5,
+                          ),
+                        ],
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        title: Text(displayName,
+                            style: AppWidget.settingsubTextFieldStyle()
+                                .copyWith(color: Colors.black, fontSize: 16)),
+                        subtitle: Text(gstin,
+                            style: AppWidget.settingsubTextFieldStyle()
+                                .copyWith(
+                                    color: Colors.grey[600], fontSize: 14)),
+                        onTap: () {
+                          setState(() {
+                            selectedClientId = client.id;
+                            rightPaneMode = RightPaneMode.details;
+
+                          });
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => _buildRightPaneContent(),
+                              ),
+                            );
+                        },
+                      ));
+                },
+              );
+                          
+
+         },
+          ),
+        ),
+      ],
     );
   }
 
@@ -498,7 +861,7 @@ class ExtendedClientCard extends StatelessWidget {
 
   const ExtendedClientCard({super.key, required this.client});
 
-    @override
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
@@ -540,6 +903,17 @@ class ExtendedClientCard extends StatelessWidget {
           }
 
           double runningBalance = client.openingBalance;
+          int PaidBills = 0;
+          int pendingBills = 0;
+
+          for (var bill in bills) {
+            final data = bill.data() as Map<String, dynamic>;
+            if (data['isPaid'] == true) {
+              PaidBills++;
+            } else {
+              pendingBills++;
+            }
+          }
 
           return Column(
             children: [
@@ -549,6 +923,11 @@ class ExtendedClientCard extends StatelessWidget {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.white,
+                  border: Border.all(
+                    color:
+                        const Color.fromARGB(255, 55, 55, 55).withOpacity(0.6),
+                    width: 0.5,
+                  ),
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
@@ -577,8 +956,9 @@ class ExtendedClientCard extends StatelessWidget {
                             '₹${client.openingBalance.toStringAsFixed(2)}'),
                         _buildSummaryItem('Current Balance',
                             '₹${client.balance.toStringAsFixed(2)}'),
+                        _buildSummaryItem('Paid Bills', PaidBills.toString()),
                         _buildSummaryItem(
-                            'Total Bills', bills.length.toString()),
+                            'Pending Bills', pendingBills.toString()),
                       ],
                     ),
                   ],
@@ -597,30 +977,37 @@ class ExtendedClientCard extends StatelessWidget {
                     final date = data['date'] ?? 'N/A';
                     final total =
                         double.tryParse(data['grandTotal'] ?? '0') ?? 0.0;
+                    final isPaid = data['isPaid'] ?? false;
 
-                    // Update running balance (assuming all are debits for simplicity)
-                    runningBalance += total;
+                    // Update running balance only for pending bills
+                    if (!isPaid) {
+                      runningBalance += total;
+                    }
 
                     return Container(
                       margin: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 4),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: const Color.fromARGB(255, 55, 55, 55)
+                              .withOpacity(0.6),
+                          width: 0.5,
+                        ),
+                        borderRadius: BorderRadius.circular(15),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.grey.withOpacity(0.1),
+                            color: Colors.grey.withOpacity(0.2),
                             spreadRadius: 1,
-                            blurRadius: 3,
+                            blurRadius: 4,
                           ),
                         ],
                       ),
                       child: ListTile(
-                        contentPadding: const EdgeInsets.all(16),
+                        contentPadding: const EdgeInsets.all(14),
                         title: Text(
                           'Bill #$billNo',
                           style: const TextStyle(
-                            fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),
                         ),
@@ -628,16 +1015,51 @@ class ExtendedClientCard extends StatelessWidget {
                           'Date: $date',
                           style: TextStyle(color: Colors.grey[600]),
                         ),
+                        leading: GestureDetector(
+                          onTap: () async {
+                            final currentStatus = data['isPaid'] ?? false;
+                            await FirebaseFirestore.instance
+                                .collection('bills')
+                                .doc(bill.id)
+                                .update({'isPaid': !currentStatus});
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(currentStatus
+                                    ? 'Marked as pending'
+                                    : 'Marked as Paid'),
+                              ),
+                            );
+                          },
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                  data['isPaid'] == true
+                                      ? Iconsax.tick_circle
+                                      : Iconsax.clock,
+                                  size: 30,
+                                  color: data['isPaid'] == true
+                                      ? Colors.green
+                                      : Colors.blue),
+                            ],
+                          ),
+                        ),
                         trailing: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
                               '₹${total.toStringAsFixed(2)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.red,
+                                color: data['isPaid'] == true
+                                    ? Colors.green
+                                    : Colors.red,
+                                decoration: data['isPaid'] == true
+                                    ? TextDecoration.lineThrough
+                                    : null,
                               ),
                             ),
                             Text(
@@ -649,12 +1071,23 @@ class ExtendedClientCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                        onTap: () {
-                          // Could navigate to bill details
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Bill #$billNo tapped')),
-                          );
-                        },
+                        // onTap: () async {
+                        //   final pdfUrl = bill['pdfUrl'] ?? '';
+                        //   if (pdfUrl.isEmpty) {
+                        //     ScaffoldMessenger.of(
+                        //       context,
+                        //     ).showSnackBar(
+                        //       const SnackBar(
+                        //         content: Text("PDF not available"),
+                        //       ),
+                        //     );
+                        //     return;
+                        //   }
+
+                        //   // Open PDF from Firebase Storage
+                        //   await OpenFile.open(pdfUrl);
+                        //   await launchUrl(Uri.parse(pdfUrl));
+                        // },
                       ),
                     );
                   },
@@ -690,7 +1123,6 @@ class ExtendedClientCard extends StatelessWidget {
     );
   }
 
-
   // void _copyToClipboard(String text, String label) {
   //   // Add clipboard logic here
   //   ScaffoldMessenger.of(context).showSnackBar(
@@ -698,4 +1130,3 @@ class ExtendedClientCard extends StatelessWidget {
   //   );
   // }
 }
-

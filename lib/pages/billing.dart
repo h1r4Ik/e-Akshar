@@ -15,8 +15,16 @@ class Billing extends StatefulWidget {
 
 class _BillingState extends State<Billing> {
   final _firestore = FirebaseFirestore.instance;
+  TextEditingController searchController = TextEditingController();
+  String searchQuery = '';
   bool pressed = false;
   late double maxWidth;
+
+    @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -132,6 +140,34 @@ class _BillingState extends State<Billing> {
                             Text("Saved Bills",
                                 style: AppWidget.boldTextFieldStyle()),
                             const SizedBox(height: 12),
+                                      Padding(
+                              padding: const EdgeInsets.all(16.0),
+                              child: TextField(
+                                controller: searchController,
+                                decoration: InputDecoration(
+                                  hintText: 'Search clients...',
+                                  prefixIcon: const Icon(Icons.search),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(30),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                 
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 25, vertical: 15),
+                                ),
+                                onChanged: (value) {
+                                  setState(() {
+                                    searchQuery = value.toLowerCase();
+                                  });
+                                },
+                              ),
+                            ),
+                            SizedBox(
+                              height: 14,
+                            ),
+     
                             SizedBox(
                               height: MediaQuery.of(context).size.height,
                               child: StreamBuilder<QuerySnapshot>(
@@ -348,7 +384,7 @@ class _BillingState extends State<Billing> {
                     end: Alignment.topLeft,
                   ),
                   border:
-                      Border.all(color: const Color.fromARGB(255, 0, 0, 0), width: 2.0),
+                      Border.all(color:  const Color(0xFF8DC6FB), width: 2.0),
                   borderRadius: BorderRadius.circular(30.0),
                   boxShadow: [
                     BoxShadow(
@@ -404,6 +440,7 @@ class _BillingState extends State<Billing> {
                           ],
                         ),
                         const SizedBox(width: 12.0),
+                    
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -429,6 +466,33 @@ class _BillingState extends State<Billing> {
                   children: [
                     Text("Saved Bills", style: AppWidget.boldTextFieldStyle()),
                     const SizedBox(height: 12),
+                              Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: TextField(
+                        controller: searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Search clients...',
+                          prefixIcon: const Icon(Icons.search),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(30),
+                            borderSide: BorderSide.none,
+                          ),
+                          filled: false,
+                          fillColor: Colors.white,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
+                        ),
+                        onChanged: (value) {
+                          setState(() {
+                            searchQuery = value.toLowerCase();
+                          });
+                        },
+                      ),
+                    ),
+                    SizedBox(
+                      height: 14,
+                    ),
+     
                     SizedBox(
                       height: MediaQuery.of(context).size.height,
                       child: StreamBuilder<QuerySnapshot>(

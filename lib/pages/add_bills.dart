@@ -672,7 +672,7 @@ class _AddBillsState extends State<AddBills> {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           ElevatedButton(
-                            onPressed: _demoBill,
+                            onPressed: _generateBill,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF1A2D90),
                               foregroundColor: Colors.white,
