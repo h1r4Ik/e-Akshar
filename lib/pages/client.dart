@@ -886,21 +886,7 @@ class ExtendedClientCard extends StatelessWidget {
 
           final bills = snapshot.data!.docs;
 
-          if (bills.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.receipt_long, size: 64, color: Colors.grey),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No transactions found',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 16),
-                  ),
-                ],
-              ),
-            );
-          }
+         
 
           double runningBalance = client.openingBalance;
           int PaidBills = 0;
@@ -964,7 +950,30 @@ class ExtendedClientCard extends StatelessWidget {
                   ],
                 ),
               ),
-
+               if (bills.isEmpty) ...[
+                Expanded(
+               
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  
+                  Icon(Icons.receipt_long, size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  Text(
+                    'No transactions found',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                  ),
+                ],
+              ),
+                ),
+               ]
+            
+          
+          
+                
+            
+               
+               else
               // Transactions List
               Expanded(
                 child: ListView.builder(
@@ -1011,6 +1020,23 @@ class ExtendedClientCard extends StatelessWidget {
                             fontSize: 16,
                           ),
                         ),
+                         onTap: () async {
+                          final pdfUrl = bill['pdfUrl'] ?? '';
+                          if (pdfUrl.isEmpty) {
+                            ScaffoldMessenger.of(
+                              context,
+                            ).showSnackBar(
+                              const SnackBar(
+                                content: Text("PDF not available"),
+                              ),
+                            );
+                            return;
+                          }
+
+                          // Open PDF from Firebase Storage
+                          await OpenFile.open(pdfUrl);
+                          await launchUrl(Uri.parse(pdfUrl));
+                        },
                         subtitle: Text(
                           'Date: $date',
                           style: TextStyle(color: Colors.grey[600]),
@@ -1071,23 +1097,7 @@ class ExtendedClientCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                        // onTap: () async {
-                        //   final pdfUrl = bill['pdfUrl'] ?? '';
-                        //   if (pdfUrl.isEmpty) {
-                        //     ScaffoldMessenger.of(
-                        //       context,
-                        //     ).showSnackBar(
-                        //       const SnackBar(
-                        //         content: Text("PDF not available"),
-                        //       ),
-                        //     );
-                        //     return;
-                        //   }
-
-                        //   // Open PDF from Firebase Storage
-                        //   await OpenFile.open(pdfUrl);
-                        //   await launchUrl(Uri.parse(pdfUrl));
-                        // },
+                       
                       ),
                     );
                   },

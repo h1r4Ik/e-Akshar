@@ -34,7 +34,7 @@ class DesktopSidebar extends StatelessWidget {
                 _buildNavItem(Iconsax.money_recive, 'Transactions', index: 3),
                 _buildNavItem(Iconsax.box, 'Inventory', index: 4),
                 _buildNavItem(Iconsax.buildings, 'Agencies', index: 5),
-                _buildNavItem(Iconsax.calendar1, 'Reports', index: 6),
+                _buildNavItem(Iconsax.calendar_1, 'Reports', index: 6),
                 _buildNavItem(Iconsax.money_add, 'Salary', index: 7),
               ],
             ),

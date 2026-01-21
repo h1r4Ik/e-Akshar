@@ -118,7 +118,7 @@ class _ProfileState extends State<Profile> {
         );
       } else {
         return Scaffold(
-          backgroundColor: Colors.black.withOpacity(0.4),
+          backgroundColor: Colors.black.withOpacity(0.1),
           body: Row(
             children: [
               Container(
