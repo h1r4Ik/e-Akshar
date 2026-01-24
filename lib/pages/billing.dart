@@ -20,11 +20,72 @@ class _BillingState extends State<Billing> {
   bool pressed = false;
   late double maxWidth;
 
-    @override
+  @override
   void dispose() {
     searchController.dispose();
     super.dispose();
   }
+
+  Future<void> _confirmDeleteBill(
+    BuildContext context,
+    String billDocId,
+    String billLabel,
+  ) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete bill'),
+        content: Text('Are you sure you want to delete "$billLabel"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldDelete == true) {
+      await FirebaseFirestore.instance
+          .collection('bills')
+          .doc(billDocId)
+          .delete(); // or update({'isActive': false});
+    }
+  }
+
+  void _showBillContextMenu(
+    BuildContext context,
+    Offset position,
+    String billId,
+    String billLabel,
+  ) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        position.dx,
+        position.dy,
+        overlay.size.width - position.dx,
+        overlay.size.height - position.dy,
+      ),
+      items: const [
+        PopupMenuItem(
+          value: 'delete',
+          child: Text('Delete bill'),
+        ),
+      ],
+    );
+
+    if (selected == 'delete') {
+      _confirmDeleteBill(context, billId, billLabel);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -39,9 +100,7 @@ class _BillingState extends State<Billing> {
               SizedBox(
                 width: constraints.maxWidth * 0.4,
                 child: SingleChildScrollView(
-                  
                   child: Column(
-                    
                     children: [
                       Container(
                         margin: const EdgeInsets.symmetric(
@@ -140,18 +199,17 @@ class _BillingState extends State<Billing> {
                             Text("Saved Bills",
                                 style: AppWidget.boldTextFieldStyle()),
                             const SizedBox(height: 12),
-                                      Padding(
+                            Padding(
                               padding: const EdgeInsets.all(16.0),
                               child: TextField(
                                 controller: searchController,
                                 decoration: InputDecoration(
-                                  hintText: 'Search clients...',
+                                  hintText: 'Search Bills...',
                                   prefixIcon: const Icon(Icons.search),
                                   border: OutlineInputBorder(
                                     borderRadius: BorderRadius.circular(30),
                                     borderSide: BorderSide.none,
                                   ),
-                                 
                                   filled: true,
                                   fillColor: Colors.white,
                                   contentPadding: const EdgeInsets.symmetric(
@@ -167,7 +225,6 @@ class _BillingState extends State<Billing> {
                             SizedBox(
                               height: 14,
                             ),
-     
                             SizedBox(
                               height: MediaQuery.of(context).size.height,
                               child: StreamBuilder<QuerySnapshot>(
@@ -218,10 +275,31 @@ class _BillingState extends State<Billing> {
                                   }
 
                                   final docs = snapshot.data!.docs;
+                                  // apply client-side filtering using searchQuery
+                                  final filtered = searchQuery.isEmpty
+                                      ? docs
+                                      : docs.where((d) {
+                                          final bill =
+                                              d.data() as Map<String, dynamic>;
+                                          final billNo = (bill['billNo'] ?? '')
+                                              .toString()
+                                              .toLowerCase();
+                                          final clientName =
+                                              (bill['clientName'] ?? '')
+                                                  .toString()
+                                                  .toLowerCase();
+                                          final date = (bill['date'] ?? '')
+                                              .toString()
+                                              .toLowerCase();
+                                          return billNo.contains(searchQuery) ||
+                                              clientName
+                                                  .contains(searchQuery) ||
+                                              date.contains(searchQuery);
+                                        }).toList();
                                   return ListView.builder(
-                                    itemCount: docs.length,
+                                    itemCount: filtered.length,
                                     itemBuilder: (context, index) {
-                                      final bill = docs[index].data()
+                                      final bill = filtered[index].data()
                                           as Map<String, dynamic>;
                                       final billNo = bill['billNo'] ?? 'N/A';
                                       final clientName =
@@ -291,6 +369,13 @@ class _BillingState extends State<Billing> {
                                             await OpenFile.open(pdfUrl);
                                             await launchUrl(Uri.parse(pdfUrl));
                                           },
+                                          onLongPress: () {
+                                            // Long press delete on desktop also, if you want
+                                            _confirmDeleteBill(
+                                                context,
+                                                filtered[index].id,
+                                                'Bill #$billNo');
+                                          },
                                         ),
                                       );
                                     },
@@ -305,28 +390,25 @@ class _BillingState extends State<Billing> {
                   ),
                 ),
               ),
-             
-                Expanded(
-                  
-                  child: Expanded(
-                   
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      transitionBuilder:
-                          (Widget child, Animation<double> animation) {
-                        return SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(1.0, 0.0),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        );
-                      },
-                      child: AddBills(),
-                    ),
+              Expanded(
+                child: Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    transitionBuilder:
+                        (Widget child, Animation<double> animation) {
+                      return SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(1.0, 0.0),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      );
+                    },
+                    child: AddBills(),
                   ),
-                  // Divider
-                )
+                ),
+                // Divider
+              )
             ],
 
             // bottom spacin
@@ -340,9 +422,6 @@ class _BillingState extends State<Billing> {
         padding: EdgeInsetsGeometry.only(bottom: 20, right: 10),
         child: FloatingActionButton(
           onPressed: () {
-            
-            
-
             if (maxWidth <= 1024) {
               Navigator.push(
                 context,
@@ -350,7 +429,7 @@ class _BillingState extends State<Billing> {
               );
             }
           },
-          
+
           backgroundColor: Color(0xFF1A2D90),
           shape: const CircleBorder(
             side: BorderSide.none, // Optional: no border
@@ -364,7 +443,6 @@ class _BillingState extends State<Billing> {
 
   Widget _mobileListView() {
     return Scaffold(
-     
       body: SingleChildScrollView(
         child: Container(
           color: const Color(0xFFf9fdff),
@@ -384,7 +462,7 @@ class _BillingState extends State<Billing> {
                     end: Alignment.topLeft,
                   ),
                   border:
-                      Border.all(color:  const Color(0xFF8DC6FB), width: 2.0),
+                      Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
                   borderRadius: BorderRadius.circular(30.0),
                   boxShadow: [
                     BoxShadow(
@@ -440,7 +518,7 @@ class _BillingState extends State<Billing> {
                           ],
                         ),
                         const SizedBox(width: 12.0),
-                    
+
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -466,12 +544,12 @@ class _BillingState extends State<Billing> {
                   children: [
                     Text("Saved Bills", style: AppWidget.boldTextFieldStyle()),
                     const SizedBox(height: 12),
-                              Padding(
+                    Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: TextField(
                         controller: searchController,
                         decoration: InputDecoration(
-                          hintText: 'Search clients...',
+                          hintText: 'Search Bills...',
                           prefixIcon: const Icon(Icons.search),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(30),
@@ -492,7 +570,6 @@ class _BillingState extends State<Billing> {
                     SizedBox(
                       height: 14,
                     ),
-     
                     SizedBox(
                       height: MediaQuery.of(context).size.height,
                       child: StreamBuilder<QuerySnapshot>(
@@ -541,71 +618,96 @@ class _BillingState extends State<Billing> {
                           }
 
                           final docs = snapshot.data!.docs;
+                          final filtered = searchQuery.isEmpty
+                              ? docs
+                              : docs.where((d) {
+                                  final bill = d.data() as Map<String, dynamic>;
+                                  final billNo = (bill['billNo'] ?? '')
+                                      .toString()
+                                      .toLowerCase();
+                                  final clientName = (bill['clientName'] ?? '')
+                                      .toString()
+                                      .toLowerCase();
+                                  final date = (bill['date'] ?? '')
+                                      .toString()
+                                      .toLowerCase();
+                                  return billNo.contains(searchQuery) ||
+                                      clientName.contains(searchQuery) ||
+                                      date.contains(searchQuery);
+                                }).toList();
                           return ListView.builder(
-                            itemCount: docs.length,
+                            itemCount: filtered.length,
                             itemBuilder: (context, index) {
-                              final bill =
-                                  docs[index].data() as Map<String, dynamic>;
+                              final bill = filtered[index].data()
+                                  as Map<String, dynamic>;
                               final billNo = bill['billNo'] ?? 'N/A';
                               final clientName =
                                   bill['clientName'] ?? 'Unknown';
                               final date = bill['date'] ?? 'N/A';
                               final grandTotal = bill['grandTotal'] ?? '0';
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(15),
-                                  border: Border.all(
-                                    color: const Color(0xFF8DC6FB),
-                                    width: 1.5,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.grey.withAlpha(30),
-                                      blurRadius: 8,
-                                      spreadRadius: 5,
-                                    ),
-                                  ],
-                                ),
-                                child: ListTile(
-                                  contentPadding: const EdgeInsets.all(16),
-                                  title: Text(
-                                    "Bill #$billNo",
-                                    style: AppWidget.headerTextFieldStyle(),
-                                  ),
-                                  subtitle: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        "$clientName",
-                                        style: AppWidget.lightTextFieldStyle(),
+                              return GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () async {
+                                  final pdfUrl = bill['pdfUrl'] ?? '';
+                                  if (pdfUrl.isEmpty) {
+                                    ScaffoldMessenger.of(
+                                      context,
+                                    ).showSnackBar(
+                                      const SnackBar(
+                                        content: Text("PDF not available"),
                                       ),
-                                      Text("$date"),
+                                    );
+                                    return;
+                                  }
+
+                                  // Open PDF from Firebase Storage
+                                  await OpenFile.open(pdfUrl);
+                                  await launchUrl(Uri.parse(pdfUrl));
+                                },
+                                onSecondaryTapDown: (details) {
+                                  _showBillContextMenu(context, Offset.zero,
+                                      filtered[index].id, 'Bill #$billNo');
+                                },
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(15),
+                                    border: Border.all(
+                                      color: const Color(0xFF8DC6FB),
+                                      width: 1.5,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.grey.withAlpha(30),
+                                        blurRadius: 8,
+                                        spreadRadius: 5,
+                                      ),
                                     ],
                                   ),
-                                  trailing: Text(
-                                    "₹ $grandTotal",
-                                    style: AppWidget.headerTextFieldStyle(),
-                                  ),
-                                  onTap: () async {
-                                    final pdfUrl = bill['pdfUrl'] ?? '';
-                                    if (pdfUrl.isEmpty) {
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text("PDF not available"),
+                                  child: ListTile(
+                                    contentPadding: const EdgeInsets.all(16),
+                                    title: Text(
+                                      "Bill #$billNo",
+                                      style: AppWidget.headerTextFieldStyle(),
+                                    ),
+                                    subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          "$clientName",
+                                          style:
+                                              AppWidget.lightTextFieldStyle(),
                                         ),
-                                      );
-                                      return;
-                                    }
-
-                                    // Open PDF from Firebase Storage
-                                    await OpenFile.open(pdfUrl);
-                                    await launchUrl(Uri.parse(pdfUrl));
-                                  },
+                                        Text("$date"),
+                                      ],
+                                    ),
+                                    trailing: Text(
+                                      "₹ $grandTotal",
+                                      style: AppWidget.headerTextFieldStyle(),
+                                    ),
+                                  ),
                                 ),
                               );
                             },
@@ -622,7 +724,6 @@ class _BillingState extends State<Billing> {
           ),
         ),
       ),
-    
       floatingActionButton: Padding(
         padding: EdgeInsetsGeometry.only(bottom: 20, right: 10),
         child: FloatingActionButton(

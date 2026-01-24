@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:e_akshar/utils/pdf_generator.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 
 class Product {
@@ -133,7 +134,36 @@ class _AddBillsState extends State<AddBills> {
     _sgstController.addListener(_calculateGrandTotal);
     _cgstController.addListener(_calculateGrandTotal);
     _igstController.addListener(_calculateGrandTotal);
+    // Listen to clients collection for autocomplete suggestions
+    FirebaseFirestore.instance.collection('clients').snapshots().listen(
+      (snapshot) {
+        try {
+          final loaded = <Map<String, dynamic>>[];
+          for (var d in snapshot.docs) {
+            final data = d.data();
+            // ensure map type
+            loaded.add(Map<String, dynamic>.from(data as Map));
+          }
+          setState(() {
+            _clients = loaded;
+          });
+          // debug: print loaded client names
+          // ignore: avoid_print
+          print('Loaded clients: ${_clients
+                  .map((c) =>
+                      (c['displayName'] ?? c['legalName'] ?? '').toString())
+                  .join(', ')}');
+        } catch (e, st) {
+          // ignore errors from unexpected data shapes
+          // ignore: avoid_print
+          print('Error loading clients: $e\n$st');
+        }
+      },
+    );
   }
+
+  List<Map<String, dynamic>> _clients = [];
+  TextEditingController? _autocompleteController;
 
   void _setupProductListeners(Product product) {
     product.rateController.addListener(() => _calculateAmount(product));
@@ -142,6 +172,8 @@ class _AddBillsState extends State<AddBills> {
 
   @override
   void dispose() {
+    // Clear our reference to the Autocomplete controller; listener will be GC'd.
+    _autocompleteController = null;
     _billNoController.dispose();
     _dateController.dispose();
     _lrNoController.dispose();
@@ -205,7 +237,7 @@ class _AddBillsState extends State<AddBills> {
     );
     if (picked != null) {
       setState(() {
-        _dateController.text = DateFormat.yMd().format(picked);
+        _dateController.text = DateFormat('dd/MM/yyyy').format(picked);
       });
     }
   }
@@ -482,11 +514,85 @@ class _AddBillsState extends State<AddBills> {
                       ),
                       const SizedBox(height: 16),
 
-                      MyStyledTextField(
-                        controller: _clientNameController,
-                        label: 'Client Name',
-                        validator: (v) =>
-                            v?.isEmpty ?? true ? 'Enter client name' : null,
+                      Autocomplete<Map<String, dynamic>>(
+                        optionsBuilder: (TextEditingValue textEditingValue) {
+                          if (textEditingValue.text == '') {
+                            return const Iterable.empty();
+                          }
+                          final query = textEditingValue.text.toLowerCase();
+                          return _clients.where((c) {
+                            final name =
+                                (c['displayName'] ?? c['legalName'] ?? '')
+                                    .toString()
+                                    .toLowerCase();
+                            return name.contains(query);
+                          });
+                        },
+                        displayStringForOption: (option) =>
+                            (option['displayName'] ?? option['legalName'] ?? '')
+                                .toString(),
+                        fieldViewBuilder: (context, textEditingController,
+                            focusNode, onFieldSubmitted) {
+                          // Attach a single Autocomplete controller and keep our _clientNameController in sync
+                          if (_autocompleteController == null) {
+                            _autocompleteController = textEditingController;
+                            _autocompleteController!.addListener(() {
+                              _clientNameController.text =
+                                  _autocompleteController!.text;
+                            });
+                          }
+                          return TextFormField(
+                            controller: textEditingController,
+                            focusNode: focusNode,
+                            decoration: InputDecoration(
+                              labelText: 'Client Name',
+                              labelStyle: TextStyle(
+                                color: Colors.grey[600],
+                                fontFamily: 'Poppins',
+                                fontWeight: FontWeight.normal,
+                                fontSize: 13.0,
+                              ),
+                              filled: true,
+                              fillColor:
+                                  const Color.fromARGB(255, 239, 239, 239),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: Color.fromARGB(255, 141, 198, 251),
+                                  width: 1.5,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(15),
+                                borderSide: const BorderSide(
+                                    color: Color(0xFF1A2D90), width: 1.5),
+                              ),
+                            ),
+                            validator: (v) =>
+                                v?.isEmpty ?? true ? 'Enter client name' : null,
+                          );
+                        },
+                        onSelected: (selection) {
+                          setState(() {
+                            final name = (selection['displayName'] ??
+                                    selection['legalName'] ??
+                                    '')
+                                .toString();
+                            _clientNameController.text = name;
+                            _clientGstinController.text =
+                                (selection['gstin'] ?? selection['gstin'] ?? '')
+                                    .toString();
+                            _clientAdressController.text =
+                                (selection['billingAddress'] ??
+                                        selection['billingAddress'] ??
+                                        '')
+                                    .toString();
+                          });
+                        },
                       ),
                       const SizedBox(height: 16),
 
@@ -672,6 +778,7 @@ class _AddBillsState extends State<AddBills> {
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           ElevatedButton(
+                            // onPressed: _generateBill,
                             onPressed: _generateBill,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF1A2D90),

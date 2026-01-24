@@ -20,7 +20,9 @@ class _ReportsState extends State<Reports> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
 
-  
+  bool _isSelectionMode = false;
+  final Set<String> _selectedDocIds = {};
+
   Future<void> _pickAndUploadFile() async {
     FilePickerResult? result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
@@ -48,7 +50,8 @@ class _ReportsState extends State<Reports> {
 
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('File uploaded successfully!')));
+        ).showSnackBar(
+            const SnackBar(content: Text('File uploaded successfully!')));
       } catch (e) {
         ScaffoldMessenger.of(
           context,
@@ -73,12 +76,89 @@ class _ReportsState extends State<Reports> {
     }
   }
 
+  void _toggleSelectionMode() {
+    setState(() {
+      _isSelectionMode = !_isSelectionMode;
+      if (!_isSelectionMode) {
+        _selectedDocIds.clear();
+      }
+    });
+  }
+
+  void _toggleSelection(String docId) {
+    setState(() {
+      if (_selectedDocIds.contains(docId)) {
+        _selectedDocIds.remove(docId);
+      } else {
+        _selectedDocIds.add(docId);
+      }
+    });
+  }
+
+  Future<void> _deleteSelectedReports() async {
+    if (_selectedDocIds.isEmpty) return;
+
+    bool confirm = await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Delete Reports'),
+            content: Text(
+                'Are you sure you want to delete ${_selectedDocIds.length} selected report(s)?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+
+    if (!confirm) return;
+
+    try {
+      for (String docId in _selectedDocIds) {
+        DocumentSnapshot doc =
+            await _firestore.collection('reports').doc(docId).get();
+        String downloadURL = doc['downloadURL'];
+        Reference ref = _storage.refFromURL(downloadURL);
+        await ref.delete();
+        await _firestore.collection('reports').doc(docId).delete();
+      }
+      setState(() {
+        _selectedDocIds.clear();
+        _isSelectionMode = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Selected reports deleted successfully!')),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to delete reports: $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        
         title: Text("Year-Vise Reports", style: AppWidget.boldTextFieldStyle()),
+        actions: [
+          if (_isSelectionMode)
+            IconButton(
+              icon: const Icon(Icons.delete),
+              onPressed: _deleteSelectedReports,
+            ),
+          IconButton(
+            icon: Icon(_isSelectionMode ? Icons.close : Icons.select_all),
+            onPressed: _toggleSelectionMode,
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Container(
@@ -90,14 +170,16 @@ class _ReportsState extends State<Reports> {
                   horizontal: 20.0,
                   vertical: 20.0,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF8DC6FB), Colors.white],
                     begin: Alignment.bottomRight,
                     end: Alignment.topLeft,
                   ),
-                  border: Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
+                  border:
+                      Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
                   borderRadius: BorderRadius.circular(30.0),
                   boxShadow: [
                     BoxShadow(
@@ -199,31 +281,45 @@ class _ReportsState extends State<Reports> {
                             horizontal: 20,
                             vertical: 10,
                           ),
-                          child: ListTile(
-                            leading: const Icon(
-                              Icons.description,
-                              color: Color(0xFF1A2D90),
-                            ),
-                            title: Text(
-                              doc['fileName'],
-                              style: AppWidget.subTextFieldStyle(),
-                            ),
-                            onTap: () =>
-                                _openFile(doc['downloadURL'], doc['fileName']),
-                          ),
+                          child: _isSelectionMode
+                              ? CheckboxListTile(
+                                  value: _selectedDocIds.contains(doc.id),
+                                  onChanged: (bool? value) =>
+                                      _toggleSelection(doc.id),
+                                  title: Text(
+                                    doc['fileName'],
+                                    style: AppWidget.subTextFieldStyle(),
+                                  ),
+                                  secondary: const Icon(
+                                    Icons.description,
+                                    color: Color(0xFF1A2D90),
+                                  ),
+                                )
+                              : ListTile(
+                                  leading: const Icon(
+                                    Icons.description,
+                                    color: Color(0xFF1A2D90),
+                                  ),
+                                  title: Text(
+                                    doc['fileName'],
+                                    style: AppWidget.subTextFieldStyle(),
+                                  ),
+                                  onTap: () => _openFile(
+                                      doc['downloadURL'], doc['fileName']),
+                                ),
                         );
                       },
                     );
                   },
                 ),
               ),
-
               Container(
                 margin: const EdgeInsets.symmetric(
                   horizontal: 20.0,
                   vertical: 50.0,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
                 child: Column(
                   children: [
                     Row(

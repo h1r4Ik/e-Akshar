@@ -13,6 +13,7 @@ class Profile extends StatefulWidget {
 }
 
 class _ProfileState extends State<Profile> {
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
@@ -142,6 +143,9 @@ class _ProfileState extends State<Profile> {
     });
   }
 
+
+  
+
   List<Widget> _buildProfileOptions(BuildContext context) {
     final options = {
       'Linked bank accounts': Icons.account_balance_wallet_outlined,
@@ -169,14 +173,7 @@ class _ProfileState extends State<Profile> {
             : null,
         onTap: () async {
           if (isLogout) {
-            SharedPreferences prefs = await SharedPreferences.getInstance();
-            await prefs.setBool('isLoggedIn', false);
-            await FirebaseAuth.instance.signOut();
-            Navigator.pushAndRemoveUntil(
-              context,
-              MaterialPageRoute(builder: (context) => const LogIn()),
-              (route) => false,
-            );
+            await _confirmDeleteClient(context, '', '');
           } else if (entry.key == 'Settings') {
             Navigator.push(
               context,
@@ -190,6 +187,39 @@ class _ProfileState extends State<Profile> {
     }).toList();
   }
 
+
+  Future<void> _confirmDeleteClient(
+      BuildContext context, String clientId, String displayName) async {
+    final shouldLogOut = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Log Out'),
+        content: Text('Are you sure you want to log out?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Log Out', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldLogOut == true) {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('isLoggedIn', false);
+      await FirebaseAuth.instance.signOut();
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => const LogIn()),
+        (route) => false,
+      );
+    }
+  }
+}
   Widget _buildFooter() {
     return Column(
       children: [
@@ -216,4 +246,4 @@ class _ProfileState extends State<Profile> {
       ],
     );
   }
-}
+

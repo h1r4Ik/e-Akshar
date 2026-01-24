@@ -4,8 +4,9 @@ import 'package:e_akshar/widget/widget_support.dart';
 import 'package:e_akshar/pages/add_clients.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:open_file/open_file.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:intl/intl.dart';
+
+enum PaymentFilter { all, due, completed }
 
 class Clients extends StatefulWidget {
   const Clients({super.key});
@@ -25,6 +26,7 @@ class _ClientsState extends State<Clients> {
   RightPaneMode rightPaneMode = RightPaneMode.empty;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
+  PaymentFilter _selectedFilter = PaymentFilter.all;
 
   Widget _buildRightPaneContent() {
     switch (rightPaneMode) {
@@ -80,6 +82,63 @@ class _ClientsState extends State<Clients> {
           },
         );
     }
+  }
+
+  Future<void> _confirmDeleteClient(
+      BuildContext context, String clientId, String displayName) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete client'),
+        content: Text('Are you sure you want to delete "$displayName"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldDelete == true) {
+      await FirebaseFirestore.instance
+          .collection('clients')
+          .doc(clientId)
+          .delete(); // or update({'isActive': false});
+    }
+  }
+
+  void _showClientContextMenu(
+    BuildContext context,
+    Offset position,
+    String clientId,
+    String displayName,
+  ) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+
+    await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        position.dx,
+        position.dy,
+        overlay.size.width - position.dx,
+        overlay.size.height - position.dy,
+      ),
+      items: [
+        const PopupMenuItem(
+          value: 'delete',
+          child: Text('Delete client'),
+        ),
+      ],
+    ).then((selected) {
+      if (selected == 'delete') {
+        _confirmDeleteClient(context, clientId, displayName);
+      }
+    });
   }
 
   @override
@@ -222,6 +281,52 @@ class _ClientsState extends State<Clients> {
                           },
                         ),
                       ),
+                      // Filter Buttons
+                      Container(
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 16.0, vertical: 8.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            ElevatedButton(
+                              onPressed: () => setState(
+                                  () => _selectedFilter = PaymentFilter.all),
+                              child: const Text('All'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor:
+                                    _selectedFilter == PaymentFilter.all
+                                        ? const Color.fromARGB(255, 187, 187, 187)
+                                        : const Color.fromARGB(255, 255, 255, 255),
+                                
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            ElevatedButton(
+                              onPressed: () => setState(
+                                  () => _selectedFilter = PaymentFilter.due),
+                              child: const Text('Due Payments'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor:
+                                    _selectedFilter == PaymentFilter.due
+                                       ? const Color.fromARGB(255, 175, 175, 175)
+                                    : const Color.fromARGB(255, 255, 255, 255),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            ElevatedButton(
+                              onPressed: () => setState(() =>
+                                  _selectedFilter = PaymentFilter.completed),
+                              child: const Text('Completed'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor:
+                                    _selectedFilter == PaymentFilter.completed
+                                       ? const Color.fromARGB(255, 173, 173, 173)
+                                    : const Color.fromARGB(255, 255, 255, 255),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       Expanded(
                         child: StreamBuilder<QuerySnapshot>(
                           stream: FirebaseFirestore.instance
@@ -267,7 +372,7 @@ class _ClientsState extends State<Clients> {
                             final allClients = snapshot.data!.docs;
 
                             // Filter clients based on search query
-                            final clients = searchQuery.isEmpty
+                            var clients = searchQuery.isEmpty
                                 ? allClients
                                 : allClients.where((client) {
                                     final data =
@@ -288,6 +393,19 @@ class _ClientsState extends State<Clients> {
                                         contactPerson.contains(searchQuery);
                                   }).toList();
 
+                            // Filter based on payment status
+                            if (_selectedFilter != PaymentFilter.all) {
+                              clients = clients.where((client) {
+                                final data =
+                                    client.data() as Map<String, dynamic>;
+                                final balance =
+                                    (data['balance'] ?? 0).toDouble();
+                                return _selectedFilter == PaymentFilter.due
+                                    ? balance > 0
+                                    : balance <= 0;
+                              }).toList();
+                            }
+
                             return ListView.builder(
                               itemCount: clients.length,
                               itemBuilder: (context, index) {
@@ -300,55 +418,87 @@ class _ClientsState extends State<Clients> {
                                         'Unnamed Client';
                                 final gstin =
                                     data['gstin']?.toString() ?? 'No GSTIN';
+                                final balance =
+                                    (data['balance'] ?? 0).toDouble();
                                 final selected = selectedClientId == client.id;
+                                return GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      setState(() {
+                                        selectedClientId = client.id;
+                                        rightPaneMode = RightPaneMode.details;
+                                      });
+                                    },
+                                    onSecondaryTapDown: (details) {
+                                      // Right click: select this client
+                                      setState(() {
+                                        selectedClientId = client.id;
+                                        rightPaneMode = RightPaneMode.details;
+                                      });
 
-                                return Container(
-                                    margin: const EdgeInsets.only(
-                                        left: 16, right: 16, bottom: 8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(15),
-                                      border: selected
-                                          ? Border.all(
-                                              color: const Color(0xFF8DC6FB),
-                                              width: 2,
-                                            )
-                                          : Border.all(
-                                              color: const Color.fromARGB(
-                                                  255, 31, 31, 31),
-                                              width: 0.5,
+                                      // Optional: show a small context menu near cursor
+                                      _showClientContextMenu(
+                                          context,
+                                          details.globalPosition,
+                                          client.id,
+                                          displayName);
+                                    },
+                                    child: Container(
+                                        margin: const EdgeInsets.only(
+                                            left: 16, right: 16, bottom: 8),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius:
+                                              BorderRadius.circular(15),
+                                          border: selected
+                                              ? Border.all(
+                                                  color:
+                                                      const Color(0xFF8DC6FB),
+                                                  width: 2,
+                                                )
+                                              : Border.all(
+                                                  color: const Color.fromARGB(
+                                                      255, 31, 31, 31),
+                                                  width: 0.5,
+                                                ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.grey.withAlpha(30),
+                                              blurRadius: 8,
+                                              spreadRadius: 5,
                                             ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.grey.withAlpha(30),
-                                          blurRadius: 8,
-                                          spreadRadius: 5,
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                    child: ListTile(
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                              horizontal: 16, vertical: 8),
-                                      title: Text(displayName,
-                                          style: AppWidget
-                                                  .settingsubTextFieldStyle()
-                                              .copyWith(
-                                                  color: Colors.black,
-                                                  fontSize: 16)),
-                                      subtitle: Text(gstin,
-                                          style: AppWidget
-                                                  .settingsubTextFieldStyle()
-                                              .copyWith(
-                                                  color: Colors.grey[600],
-                                                  fontSize: 14)),
-                                      onTap: () {
-                                        setState(() {
-                                          selectedClientId = client.id;
-                                          rightPaneMode = RightPaneMode.details;
-                                        });
-                                      },
-                                    ));
+                                        child: ListTile(
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                  horizontal: 16, vertical: 8),
+                                          title: Text(displayName,
+                                              style: AppWidget
+                                                      .settingsubTextFieldStyle()
+                                                  .copyWith(
+                                                      color: Colors.black,
+                                                      fontSize: 16)),
+                                          subtitle: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(gstin,
+                                                  style: AppWidget
+                                                          .settingsubTextFieldStyle()
+                                                      .copyWith(
+                                                          color:
+                                                              Colors.grey[600],
+                                                          fontSize: 14)),
+                                                if (balance > 0)
+                                              Text(
+                                                  'Balance: ₹${balance.toStringAsFixed(2)}',
+                                                  style: TextStyle(
+                                                      color: Colors.red,
+                                                      fontSize: 12)),
+                                            ],
+                                          ),
+                                        )));
                               },
                             );
                           },
@@ -659,7 +809,7 @@ class _ClientsState extends State<Clients> {
                 );
               }
 
-                final allClients = snapshot.data!.docs;
+              final allClients = snapshot.data!.docs;
 
               // Filter clients based on search query
               final clients = searchQuery.isEmpty
@@ -723,25 +873,25 @@ class _ClientsState extends State<Clients> {
                             style: AppWidget.settingsubTextFieldStyle()
                                 .copyWith(
                                     color: Colors.grey[600], fontSize: 14)),
+                        onLongPress: () {
+                          _confirmDeleteClient(context, client.id, displayName);
+                        },
                         onTap: () {
                           setState(() {
                             selectedClientId = client.id;
                             rightPaneMode = RightPaneMode.details;
-
                           });
                           Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => _buildRightPaneContent(),
-                              ),
-                            );
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => _buildRightPaneContent(),
+                            ),
+                          );
                         },
                       ));
                 },
               );
-                          
-
-         },
+            },
           ),
         ),
       ],
@@ -856,25 +1006,128 @@ class ClientModel {
   });
 }
 
-class ExtendedClientCard extends StatelessWidget {
+class ExtendedClientCard extends StatefulWidget {
   final ClientModel client;
 
   const ExtendedClientCard({super.key, required this.client});
 
   @override
+  State<ExtendedClientCard> createState() => _ExtendedClientCardState();
+}
+
+class _ExtendedClientCardState extends State<ExtendedClientCard> {
+  Future<void> _addPayment() async {
+    final amountController = TextEditingController();
+    final descriptionController = TextEditingController();
+    final dateController = TextEditingController();
+    DateTime selectedDate = DateTime.now();
+
+    await showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add Payment'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: amountController,
+              decoration: const InputDecoration(labelText: 'Amount'),
+              keyboardType: TextInputType.number,
+            ),
+            TextField(
+              controller: descriptionController,
+              decoration: const InputDecoration(labelText: 'Description'),
+            ),
+            TextField(
+              controller: dateController,
+              decoration: const InputDecoration(labelText: 'Date'),
+              readOnly: true,
+              onTap: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: selectedDate,
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime.now(),
+                );
+                if (picked != null) {
+                  selectedDate = picked;
+                  dateController.text = picked.toIso8601String().split('T')[0];
+                }
+              },
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final amount = double.tryParse(amountController.text) ?? 0;
+              if (amount > 0) {
+                await FirebaseFirestore.instance.collection('payments').add({
+                  'clientGstin': widget.client.gstin,
+                  'amount': amount,
+                  'description': descriptionController.text,
+                  'date': selectedDate,
+                  'createdAt': FieldValue.serverTimestamp(),
+                });
+
+                // Update client's balance
+                final clientQuery = await FirebaseFirestore.instance
+                    .collection('clients')
+                    .where('gstin', isEqualTo: widget.client.gstin)
+                    .get();
+                if (clientQuery.docs.isNotEmpty) {
+                  final clientDoc = clientQuery.docs.first;
+                  final currentBalance = (clientDoc['balance'] ?? 0).toDouble();
+                  await clientDoc.reference.update({
+                    'balance': currentBalance - amount,
+                  });
+                }
+
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Payment added successfully')),
+                );
+              }
+            },
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("${client.businessName} - Ledger",
+        title: Text("${widget.client.businessName} - Ledger",
             style: AppWidget.boldTextFieldStyle()),
         backgroundColor: const Color.fromARGB(87, 255, 255, 255),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: _addPayment,
+            tooltip: 'Add Payment',
+          ),
+        ],
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('bills')
-            .where('clientGstin', isEqualTo: client.gstin)
-            .orderBy('date', descending: true)
-            .snapshots(),
+      body: FutureBuilder<List<QuerySnapshot>>(
+        future: Future.wait([
+          FirebaseFirestore.instance
+              .collection('bills')
+              .where('clientGstin', isEqualTo: widget.client.gstin)
+              .orderBy('date', descending: false)
+              .get(),
+          FirebaseFirestore.instance
+              .collection('payments')
+              .where('clientGstin', isEqualTo: widget.client.gstin)
+              .orderBy('date', descending: false)
+              .get(),
+        ]),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
@@ -884,21 +1137,63 @@ class ExtendedClientCard extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final bills = snapshot.data!.docs;
+          final billsSnapshot = snapshot.data![0];
+          final paymentsSnapshot = snapshot.data![1];
 
-         
+          final transactions = <Map<String, dynamic>>[];
 
-          double runningBalance = client.openingBalance;
-          int PaidBills = 0;
-          int pendingBills = 0;
-
-          for (var bill in bills) {
-            final data = bill.data() as Map<String, dynamic>;
-            if (data['isPaid'] == true) {
-              PaidBills++;
-            } else {
-              pendingBills++;
+          for (var doc in billsSnapshot.docs) {
+            final data = doc.data() as Map<String, dynamic>;
+            DateTime date;
+            try {
+              date = DateFormat('dd/MM/yyyy').parse(data['date'] ?? '');
+            } catch (e) {
+              date = DateTime.now();
             }
+            transactions.add({
+              'id': doc.id,
+              'type': 'Bill',
+              'date': date,
+              'debit': double.tryParse(data['grandTotal'] ?? '0') ?? 0.0,
+              'credit': 0.0,
+              'description': 'Bill #${data['billNo'] ?? ''}',
+              'doc': doc,
+            });
+          }
+
+          for (var doc in paymentsSnapshot.docs) {
+            final data = doc.data() as Map<String, dynamic>;
+            DateTime date;
+            if (data['date'] is Timestamp) {
+              date = (data['date'] as Timestamp).toDate();
+            } else if (data['date'] is String) {
+              try {
+                date = DateFormat('dd/MM/yyyy').parse(data['date']);
+              } catch (e) {
+                date = DateTime.now();
+              }
+            } else {
+              date = DateTime.now();
+            }
+            transactions.add({
+              'id': doc.id,
+              'type': 'Payment',
+              'date': date,
+              'debit': 0.0,
+              'credit': data['amount'] ?? 0.0,
+              'description': data['description'] ?? 'Payment',
+              'doc': doc,
+            });
+          }
+
+          transactions.sort((a, b) =>
+              (a['date'] as DateTime).compareTo(b['date'] as DateTime));
+
+          double runningBalance = widget.client.openingBalance;
+          double currentBalance = widget.client.openingBalance;
+
+          for (var transaction in transactions) {
+            currentBalance += transaction['debit'] - transaction['credit'];
           }
 
           return Column(
@@ -939,170 +1234,71 @@ class ExtendedClientCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         _buildSummaryItem('Opening Balance',
-                            '₹${client.openingBalance.toStringAsFixed(2)}'),
+                            '₹${widget.client.openingBalance.toStringAsFixed(2)}'),
                         _buildSummaryItem('Current Balance',
-                            '₹${client.balance.toStringAsFixed(2)}'),
-                        _buildSummaryItem('Paid Bills', PaidBills.toString()),
-                        _buildSummaryItem(
-                            'Pending Bills', pendingBills.toString()),
+                            '₹${currentBalance.toStringAsFixed(2)}'),
                       ],
                     ),
                   ],
                 ),
               ),
-               if (bills.isEmpty) ...[
+              if (transactions.isEmpty) ...[
                 Expanded(
-               
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  
-                  Icon(Icons.receipt_long, size: 64, color: Colors.grey),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No transactions found',
-                    style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.receipt_long, size: 64, color: Colors.grey),
+                      const SizedBox(height: 16),
+                      Text(
+                        'No transactions found',
+                        style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                      ),
+                    ],
                   ),
-                ],
-              ),
                 ),
-               ]
-            
-          
-          
-                
-            
-               
-               else
-              // Transactions List
-              Expanded(
-                child: ListView.builder(
-                  itemCount: bills.length,
-                  itemBuilder: (context, index) {
-                    final bill = bills[index];
-                    final data = bill.data() as Map<String, dynamic>;
-
-                    final billNo = data['billNo'] ?? '';
-                    final date = data['date'] ?? 'N/A';
-                    final total =
-                        double.tryParse(data['grandTotal'] ?? '0') ?? 0.0;
-                    final isPaid = data['isPaid'] ?? false;
-
-                    // Update running balance only for pending bills
-                    if (!isPaid) {
-                      runningBalance += total;
-                    }
-
-                    return Container(
-                      margin: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(
-                          color: const Color.fromARGB(255, 55, 55, 55)
-                              .withOpacity(0.6),
-                          width: 0.5,
-                        ),
-                        borderRadius: BorderRadius.circular(15),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.grey.withOpacity(0.2),
-                            spreadRadius: 1,
-                            blurRadius: 4,
-                          ),
-                        ],
-                      ),
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(14),
-                        title: Text(
-                          'Bill #$billNo',
-                          style: const TextStyle(
-                            fontSize: 16,
-                          ),
-                        ),
-                         onTap: () async {
-                          final pdfUrl = bill['pdfUrl'] ?? '';
-                          if (pdfUrl.isEmpty) {
-                            ScaffoldMessenger.of(
-                              context,
-                            ).showSnackBar(
-                              const SnackBar(
-                                content: Text("PDF not available"),
-                              ),
-                            );
-                            return;
-                          }
-
-                          // Open PDF from Firebase Storage
-                          await OpenFile.open(pdfUrl);
-                          await launchUrl(Uri.parse(pdfUrl));
-                        },
-                        subtitle: Text(
-                          'Date: $date',
-                          style: TextStyle(color: Colors.grey[600]),
-                        ),
-                        leading: GestureDetector(
-                          onTap: () async {
-                            final currentStatus = data['isPaid'] ?? false;
-                            await FirebaseFirestore.instance
-                                .collection('bills')
-                                .doc(bill.id)
-                                .update({'isPaid': !currentStatus});
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(currentStatus
-                                    ? 'Marked as pending'
-                                    : 'Marked as Paid'),
-                              ),
-                            );
-                          },
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                  data['isPaid'] == true
-                                      ? Iconsax.tick_circle
-                                      : Iconsax.clock,
-                                  size: 30,
-                                  color: data['isPaid'] == true
-                                      ? Colors.green
-                                      : Colors.blue),
-                            ],
-                          ),
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              '₹${total.toStringAsFixed(2)}',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: data['isPaid'] == true
-                                    ? Colors.green
-                                    : Colors.red,
-                                decoration: data['isPaid'] == true
-                                    ? TextDecoration.lineThrough
-                                    : null,
-                              ),
-                            ),
-                            Text(
-                              'Balance: ₹${runningBalance.toStringAsFixed(2)}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[600],
-                              ),
-                            ),
+              ] else
+                // Transactions Table
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: DataTable(
+                      columns: const [
+                        DataColumn(label: Text('Date')),
+                        DataColumn(label: Text('Type')),
+                        DataColumn(label: Text('Description')),
+                        DataColumn(label: Text('Debit')),
+                        DataColumn(label: Text('Credit')),
+                        DataColumn(label: Text('Balance')),
+                      ],
+                      rows: transactions.map((transaction) {
+                        runningBalance +=
+                            transaction['debit'] - transaction['credit'];
+                        return DataRow(
+                          cells: [
+                            DataCell(Text(DateFormat('dd/MM/yyyy')
+                                .format(transaction['date']))),
+                            DataCell(Text(transaction['type'])),
+                            DataCell(Text(transaction['description'])),
+                            DataCell(Text(
+                              transaction['debit'] > 0
+                                  ? '₹${transaction['debit'].toStringAsFixed(2)}'
+                                  : '',
+                              style: TextStyle(color: Colors.red),
+                            )),
+                            DataCell(Text(
+                              transaction['credit'] > 0
+                                  ? '₹${transaction['credit'].toStringAsFixed(2)}'
+                                  : '',
+                              style: TextStyle(color: const Color(0xFF1A2D90)),
+                            )),
+                            DataCell(
+                                Text('₹${runningBalance.toStringAsFixed(2)}')),
                           ],
-                        ),
-                       
-                      ),
-                    );
-                  },
+                        );
+                      }).toList(),
+                    ),
+                  ),
                 ),
-              ),
             ],
           );
         },
