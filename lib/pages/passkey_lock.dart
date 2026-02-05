@@ -107,7 +107,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1E3A5F),
+      backgroundColor: const Color.fromARGB(255, 233, 233, 233),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(54.0),
@@ -117,26 +117,14 @@ class _PasskeyLockState extends State<PasskeyLock> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 // App Logo/Title
-                const Icon(
-                  Icons.lock_outline,
-                size: 80,
-                color: Color(0xFF8DC6FB),
-              ),
+               Image.asset('assets/logo_tr.png',
+                                width: 200),
               const SizedBox(height: 24),
-              const Text(
-                'e-Akshar',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
+            const Text(
                 'Enter your passkey to unlock',
                 style: TextStyle(
                   fontSize: 16,
-                  color: Color(0xFFB0C4DE),
+                  color: Color.fromARGB(255, 41, 41, 41),
                 ),
               ),
               const SizedBox(height: 40),
@@ -148,15 +136,13 @@ class _PasskeyLockState extends State<PasskeyLock> {
                 enabled: !_isLoading,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: Color.fromARGB(255, 41, 41, 41),
                   fontSize: 18,
                   letterSpacing: 2,
                 ),
                 decoration: InputDecoration(
-                  hintText: '••••••••',
-                  hintStyle: const TextStyle(color: Color(0xFF708090)),
                   filled: true,
-                  fillColor: const Color(0xFF0F172A),
+                  fillColor: const Color.fromARGB(255, 255, 255, 255),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: const BorderSide(color: Color(0xFF8DC6FB)),
@@ -171,8 +157,8 @@ class _PasskeyLockState extends State<PasskeyLock> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: const BorderSide(
-                      color: Color(0xFF8DC6FB),
-                      width: 2,
+                      color: Color.fromARGB(255, 33, 33, 33),
+                      width: 1,
                     ),
                   ),
                   suffixIcon: IconButton(
@@ -219,7 +205,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _verifyPasskey,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF8DC6FB),
+                    backgroundColor: const Color.fromARGB(255, 176, 176, 176),
                     disabledBackgroundColor: const Color(0xFF708090),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -237,7 +223,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                           ),
                         )
                       : const Text(
-                          'Unlock',
+                          'Log In',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -258,14 +244,14 @@ class _PasskeyLockState extends State<PasskeyLock> {
                       children: [
                         Icon(
                           Icons.fingerprint,
-                          color: Color(0xFF8DC6FB),
+                          color: Color.fromARGB(255, 55, 55, 55),
                           size: 24,
                         ),
                         SizedBox(width: 8),
                         Text(
                           'Use Biometric',
                           style: TextStyle(
-                            color: Color(0xFF8DC6FB),
+                            color: Color.fromARGB(255, 56, 56, 56),
                             fontSize: 16,
                           ),
                         ),
