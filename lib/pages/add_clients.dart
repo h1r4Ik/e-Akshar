@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Add this import
 import 'package:firebase_auth/firebase_auth.dart'; // For current user ID
+import 'package:e_akshar/widget/snakebar.dart';
 
 class MyStyledTextField extends StatelessWidget {
   final TextEditingController controller;
@@ -184,15 +185,17 @@ class _AddClientsBodyState extends State<AddClientsBody> {
           'isActive': true,
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('✅ Client saved!'), backgroundColor: Colors.green),
+   CustomSnackBar.show(
+          context,
+          message: 'Client Saved Successfully',
+          type: SnackBarType.success,
         );
-
         Navigator.pop(context); // Go back to clients list
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+       CustomSnackBar.show(
+          context,
+          message: 'Error: $e',
+          type: SnackBarType.error,
         );
       }
     }

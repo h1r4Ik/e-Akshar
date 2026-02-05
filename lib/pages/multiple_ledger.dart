@@ -1,0 +1,977 @@
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:e_akshar/widget/widget_support.dart';
+import 'package:iconsax/iconsax.dart';
+import 'package:e_akshar/widget/snakebar.dart';
+import 'package:e_akshar/utils/responsive_utils.dart';
+
+class MultipleLedgerScreen extends StatefulWidget {
+  const MultipleLedgerScreen({super.key});
+
+  @override
+  State<MultipleLedgerScreen> createState() => _MultipleLedgerScreenState();
+}
+
+enum RightPaneMode {
+  empty,
+  details,
+  add,
+  edit,
+}
+
+class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
+  String? selectedLedgerId;
+  String? selectedGroupName;
+  RightPaneMode rightPaneMode = RightPaneMode.empty;
+  TextEditingController groupSearchController = TextEditingController();
+  TextEditingController ledgerSearchController = TextEditingController();
+  String groupSearchQuery = '';
+  String ledgerSearchQuery = '';
+
+  // Form controllers
+  final TextEditingController nameController = TextEditingController();
+  final TextEditingController addressController = TextEditingController();
+  final TextEditingController stateController = TextEditingController();
+  final TextEditingController pinController = TextEditingController();
+  final TextEditingController panItController = TextEditingController();
+  final TextEditingController salesTaxController = TextEditingController();
+  final TextEditingController bankAcController = TextEditingController();
+  final TextEditingController openingBalanceController =
+      TextEditingController();
+  String? selectedParentFolder;
+
+  @override
+  void dispose() {
+    groupSearchController.dispose();
+    ledgerSearchController.dispose();
+    nameController.dispose();
+    addressController.dispose();
+    stateController.dispose();
+    pinController.dispose();
+    panItController.dispose();
+    salesTaxController.dispose();
+    bankAcController.dispose();
+    openingBalanceController.dispose();
+    super.dispose();
+  }
+
+  void _clearForm() {
+    nameController.clear();
+    addressController.clear();
+    stateController.clear();
+    pinController.clear();
+    panItController.clear();
+    salesTaxController.clear();
+    bankAcController.clear();
+    openingBalanceController.clear();
+    selectedParentFolder = null;
+  }
+
+  Future<void> _loadLedgerForEdit() async {
+    if (selectedLedgerId == null) return;
+    final doc = await FirebaseFirestore.instance
+        .collection('ledgers')
+        .doc(selectedLedgerId)
+        .get();
+    if (!doc.exists) return;
+    final data = doc.data()!;
+    nameController.text = data['name'] ?? '';
+    addressController.text = data['address'] ?? '';
+    stateController.text = data['state'] ?? '';
+    pinController.text = data['pin'] ?? '';
+    panItController.text = data['panItNo'] ?? '';
+    salesTaxController.text = data['salesTaxNo'] ?? '';
+    bankAcController.text = data['bankAcNo'] ?? '';
+    openingBalanceController.text = data['openingBalance']?.toString() ?? '';
+    selectedParentFolder = data['parentFolder'];
+    setState(() {});
+  }
+
+  Widget _buildRightPaneContent() {
+    switch (rightPaneMode) {
+      case RightPaneMode.empty:
+        return _emptyState();
+      case RightPaneMode.add:
+        _clearForm();
+        return Container(
+          color: const Color(0xFFF8FAFF),
+          padding: const EdgeInsets.all(40),
+          child: _buildLedgerForm(isEdit: false),
+        );
+      case RightPaneMode.edit:
+        if (selectedLedgerId == null) return _emptyState();
+        _loadLedgerForEdit();
+        return Container(
+          color: const Color(0xFFF8FAFF),
+          padding: const EdgeInsets.all(40),
+          child: _buildLedgerForm(isEdit: true),
+        );
+      case RightPaneMode.details:
+        if (selectedLedgerId == null) return _emptyState();
+        return StreamBuilder<DocumentSnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('ledgers')
+              .doc(selectedLedgerId)
+              .snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (!snapshot.hasData || !snapshot.data!.exists) {
+              return _emptyState();
+            }
+            final ledger = snapshot.data!.data() as Map<String, dynamic>;
+            return SingleChildScrollView(
+              child: Container(
+              color: const Color(0xFFF8FAFF),
+              padding: const EdgeInsets.all(40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Iconsax.arrow_left),
+                        onPressed: () {
+                          setState(() {
+                            rightPaneMode = RightPaneMode.empty;
+                            selectedLedgerId = null;
+                          });
+                        },
+                      ),
+                    SizedBox(width: 10,),
+                  Text('Ledger Details',
+                      style: AppWidget.headerTextFieldStyle()),
+                    ]
+                  ),
+                  const SizedBox(height: 20),
+                  _buildDetailRow('Name', ledger['name'] ?? 'N/A'),
+                  _buildDetailRow(
+                      'Parent Folder', ledger['parentFolder'] ?? 'N/A'),
+                  _buildDetailRow('Address', ledger['address'] ?? 'N/A'),
+                  _buildDetailRow('State', ledger['state'] ?? 'N/A'),
+                  _buildDetailRow('PIN', ledger['pin'] ?? 'N/A'),
+                  _buildDetailRow('PAN/IT No.', ledger['panItNo'] ?? 'N/A'),
+                  _buildDetailRow(
+                      'Sales Tax No.', ledger['salesTaxNo'] ?? 'N/A'),
+                  _buildDetailRow('Bank A/c No.', ledger['bankAcNo'] ?? 'N/A'),
+                  _buildDetailRow('Opening Balance',
+                      ledger['openingBalance']?.toString() ?? '0'),
+                  _buildDetailRow('Created',
+                      ledger['createdAt']?.toDate().toString() ?? 'N/A'),
+                  const SizedBox(height: 30),
+                  Row(
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            rightPaneMode = RightPaneMode.edit;
+                          });
+                        },
+                        icon: const Icon(Iconsax.edit),
+                        label: const Text('Edit Ledger'),
+                        style: ElevatedButton.styleFrom(
+                         
+                          foregroundColor: const Color.fromARGB(255, 43, 43, 43),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ElevatedButton.icon(
+                        onPressed: () => _deleteLedger(selectedLedgerId!),
+                        icon: const Icon(Iconsax.trash),
+                        label: const Text('Delete'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color.fromARGB(181, 244, 67, 54),
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              ),
+            );
+          },
+        );
+    }
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+              color: const Color.fromARGB(255, 180, 180, 180), width: 0.5),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 160,
+            child: Text('$label:', style: AppWidget.settingTextFieldStyle().copyWith(color: Colors.black)),
+          ),
+          Expanded(
+            child: Text(value, style: AppWidget.lightTextFieldStyle()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLedgerForm({required bool isEdit}) {
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(isEdit ? 'Edit Ledger' : 'Add New Ledger',
+              style: AppWidget.headerTextFieldStyle()),
+          const SizedBox(height: 20),
+          TextField(
+            controller: nameController,
+            decoration: const InputDecoration(
+              labelText: 'Name *',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 15),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('groups')
+                .where('category', isEqualTo: 'multiple')
+                .snapshots(),
+            builder: (context, snapshot) {
+              final groups = snapshot.data?.docs ?? [];
+              final groupNames =
+                  [''] + groups.map((doc) => doc['name'] as String).toList();
+              return DropdownButtonFormField<String>(
+                initialValue: selectedParentFolder ?? '',
+                decoration: const InputDecoration(
+                  labelText: 'Parent Folder (optional)',
+                  border: OutlineInputBorder(),
+                ),
+                items: groupNames.map((name) {
+                  return DropdownMenuItem<String>(
+                    value: name,
+                    child: Text(name.isEmpty ? 'None (Root Level)' : name),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    selectedParentFolder =
+                        (value != null && value.isNotEmpty) ? value : null;
+                  });
+                },
+              );
+            },
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: addressController,
+            decoration: const InputDecoration(
+              labelText: 'Address',
+              border: OutlineInputBorder(),
+            ),
+            maxLines: 2,
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: stateController,
+            decoration: const InputDecoration(
+              labelText: 'State',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: pinController,
+            decoration: const InputDecoration(
+              labelText: 'PIN',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.number,
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: panItController,
+            decoration: const InputDecoration(
+              labelText: 'PAN/IT No.',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: salesTaxController,
+            decoration: const InputDecoration(
+              labelText: 'Sales Tax No.',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: bankAcController,
+            decoration: const InputDecoration(
+              labelText: 'Bank A/c No.',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: openingBalanceController,
+            decoration: const InputDecoration(
+              labelText: 'Opening Balance',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+          const SizedBox(height: 30),
+          Row(
+            children: [
+              ElevatedButton(
+                onPressed: () => _saveLedger(isEdit: isEdit),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1A2D90),
+                  foregroundColor: Colors.white,
+                ),
+                child: Text(isEdit ? 'Update Ledger' : 'Save Ledger'),
+              ),
+              const SizedBox(width: 10),
+              TextButton(
+                onPressed: () {
+                  setState(() {
+                    rightPaneMode = RightPaneMode.empty;
+                    selectedLedgerId = null;
+                  });
+                },
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyState() {
+    return Container(
+      color: const Color(0xFFF8FAFF),
+      child: const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Iconsax.folder_open, size: 64, color: Colors.grey),
+            SizedBox(height: 16),
+            Text('Select a ledger to view details',
+                style: TextStyle(color: Colors.grey, fontSize: 16)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Row(
+        children: [
+          // LEFT PANE: Groups List
+          Expanded(
+            flex: 2,
+            child: Container(
+              color: Colors.white,
+              child: Column(
+                children: [
+                  // Header
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                          bottom: BorderSide(color: Colors.grey, width: 0.5)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Groups', style: AppWidget.boldTextFieldStyle()),
+                      ],
+                    ),
+                  ),
+
+                  // Search Groups
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: TextField(
+                      controller: groupSearchController,
+                      onChanged: (value) {
+                        setState(() {
+                          groupSearchQuery = value.toLowerCase();
+                        });
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Search groups...',
+                        prefixIcon: const Icon(Icons.search),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Groups List
+                  Expanded(
+                    child: StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('groups')
+                          .where('category', isEqualTo: 'multiple')
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Center(
+                              child: CircularProgressIndicator());
+                        }
+
+                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                          return const Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Iconsax.folder_2,
+                                    size: 48, color: Colors.grey),
+                                SizedBox(height: 16),
+                                Text('No groups found',
+                                    style: TextStyle(color: Colors.grey)),
+                              ],
+                            ),
+                          );
+                        }
+
+                        final filteredDocs = snapshot.data!.docs.where((doc) {
+                          final data = doc.data() as Map<String, dynamic>;
+                          final name =
+                              data['name']?.toString().toLowerCase() ?? '';
+                          return name.contains(groupSearchQuery);
+                        }).toList();
+
+                        return ListView.builder(
+                          itemCount: filteredDocs.length,
+                          itemBuilder: (context, index) {
+                            final doc = filteredDocs[index];
+                            final data = doc.data() as Map<String, dynamic>;
+                            final name = data['name'] ?? 'Unnamed Group';
+                            final isSelected = selectedGroupName == name;
+                            final hasParent = data['parentGroup'] != null &&
+                                data['parentGroup'].toString().isNotEmpty;
+                            final subGroupsCount =
+                                data['subGroups']?.length ?? 0;
+
+                            return Container(
+                              margin: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? const Color.fromARGB(130, 227, 242, 253)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color:  Colors.grey.shade300,
+                                  width: isSelected ? 1: 1,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(flex: 1,
+                                    child:    Material(
+                                      elevation: 2,
+                                      color: Colors.black,
+                                      borderRadius: BorderRadius.only(
+                                          topRight: Radius.circular(20),
+                                          bottomRight: Radius.circular(20),
+                                          topLeft: Radius.circular(8),
+                                          bottomLeft: Radius.circular(8)),
+                                      shadowColor: Colors.black,
+                                      child: Container(
+                                  margin: EdgeInsets.all(0),
+                                  padding: EdgeInsets.symmetric(vertical: 20,horizontal: 0),
+                                  decoration: BoxDecoration(
+                                      color:  const Color.fromARGB(255, 216, 216, 216),
+                                      borderRadius:BorderRadius.only(topRight: Radius.circular(20),bottomRight: Radius.circular(20),topLeft: Radius.circular(8),bottomLeft: Radius.circular(8))
+                                      
+                                  ),
+                                  child: 
+                                Icon(
+                                  hasParent ? Iconsax.folder : Iconsax.folder_2,
+                                  color: isSelected
+                                      ? const Color.fromARGB(255, 3, 10, 42)
+                                      : Colors.grey,
+                                size: 25,),
+                                ),),),
+                                Expanded(flex: 6, 
+                                child:
+                              ListTile(
+                               
+                             
+                                title: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        name,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.normal,
+                                          color: Colors.black,
+                                        ),
+                                      ),
+                                    ),
+                                    if (subGroupsCount > 0)
+                                           Material(
+                                              elevation: 2,
+                                              color: Colors.black,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                              shadowColor: Colors.black,
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 5),
+                                                decoration: BoxDecoration(
+                                                  color: const Color.fromARGB(
+                                                      255, 216, 216, 216),
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                                child: Text(
+                                                  '+$subGroupsCount',
+                                                  style: const TextStyle(
+                                                    fontSize: 10,
+                                                    color: Color.fromARGB(
+                                                        255, 39, 39, 39),
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                         
+                               ],
+                                ),
+                                subtitle: Text(
+                                  data['type'] ?? 'No type',
+                                  style: TextStyle(
+                                    color:  Colors.grey,
+                                  ),
+                                ),
+                                onTap: () {
+                                  setState(() {
+                                    selectedGroupName = name;
+                                    selectedLedgerId = null;
+                                    rightPaneMode = RightPaneMode.empty;
+                                  });
+                                },
+                              ),
+                                ),
+                                ],
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // RIGHT PANE: Ledgers + CRUD
+          Expanded(
+            flex: 3,
+            child: Container(
+              color: const Color(0xFFF8FAFF),
+              child: Column(
+                children: [
+                  // Ledger Header
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: const BoxDecoration(
+                      border: Border(
+                          bottom: BorderSide(color: Colors.grey, width: 0.5)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Multiple Ledgers',
+                            style: AppWidget.boldTextFieldStyle()),
+                          IconButton(
+                          onPressed: () {
+                            setState(() {
+                              rightPaneMode = RightPaneMode.add;
+                              selectedLedgerId = null;
+                            });
+                          },
+                          icon: const Icon(
+                            Iconsax.add,
+                            size: 28,
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            foregroundColor:
+                                const Color.fromARGB(255, 45, 45, 45),
+                          ),
+                        ),
+                     
+                     ],
+                    ),
+                  ),
+
+                  // Ledger Search
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: TextField(
+                      controller: ledgerSearchController,
+                      onChanged: (value) {
+                        setState(() {
+                          ledgerSearchQuery = value.toLowerCase();
+                        });
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Search ledgers...',
+                        prefixIcon: const Icon(Icons.search),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Ledger List or Details/Form
+                  Expanded(
+                    child: rightPaneMode != RightPaneMode.empty
+                        ? _buildRightPaneContent()
+                        : (selectedGroupName == null
+                            ? const Center(
+                                child: Text(
+                                  'Select a group from left to view ledgers',
+                                  style: TextStyle(color: Colors.grey),
+                                ),
+                              )
+                            : StreamBuilder<QuerySnapshot>(
+                                stream: FirebaseFirestore.instance
+                                    .collection('ledgers')
+                                    .where('groupPath',
+                                        arrayContains: selectedGroupName)
+                                    .snapshots(),
+                                builder: (context, snapshot) {
+                                  if (snapshot.connectionState ==
+                                      ConnectionState.waiting) {
+                                    return const Center(
+                                        child: CircularProgressIndicator());
+                                  }
+
+                                  if (!snapshot.hasData ||
+                                      snapshot.data!.docs.isEmpty) {
+                                    return const Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(Iconsax.folder_2,
+                                              size: 48, color: Colors.grey),
+                                          SizedBox(height: 16),
+                                          Text('No ledgers found',
+                                              style: TextStyle(
+                                                  color: Colors.grey)),
+                                        ],
+                                      ),
+                                    );
+                                  }
+
+                                  final filteredDocs =
+                                      snapshot.data!.docs.where((doc) {
+                                    final data =
+                                        doc.data() as Map<String, dynamic>;
+                                    final name = data['name']
+                                            ?.toString()
+                                            .toLowerCase() ??
+                                        '';
+                                    return name.contains(ledgerSearchQuery);
+                                  }).toList();
+
+                                  if (filteredDocs.isEmpty) {
+                                    return const Center(
+                                      child: Text('No matching ledgers',
+                                          style: TextStyle(color: Colors.grey)),
+                                    );
+                                  }
+
+                                  return ListView.builder(
+                                    itemCount: filteredDocs.length,
+                                    itemBuilder: (context, index) {
+                                      final doc = filteredDocs[index];
+                                      final data =
+                                          doc.data() as Map<String, dynamic>;
+                                      final isSelected =
+                                          selectedLedgerId == doc.id;
+
+                                       return Container(
+                              margin: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? const Color.fromARGB(130, 227, 242, 253)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color:  Colors.grey.shade300,
+                                  width: isSelected ? 1: 1,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(flex: 1,
+                                    child:    Material(
+                                      elevation: 2,
+                                      color: Colors.black,
+                                      borderRadius: BorderRadius.only(
+                                          topRight: Radius.circular(20),
+                                          bottomRight: Radius.circular(20),
+                                          topLeft: Radius.circular(8),
+                                          bottomLeft: Radius.circular(8)),
+                                      shadowColor: Colors.black,
+                                      child: Container(
+                                  margin: EdgeInsets.all(0),
+                                  padding: EdgeInsets.symmetric(vertical: 20,horizontal: 0),
+                                  decoration: BoxDecoration(
+                                      color:  const Color.fromARGB(255, 216, 216, 216),
+                                      borderRadius:BorderRadius.only(topRight: Radius.circular(20),bottomRight: Radius.circular(20),topLeft: Radius.circular(8),bottomLeft: Radius.circular(8))
+                                      
+                                  ),
+                                  child: 
+                                Icon(
+                                  Iconsax.profile_2user,
+                                  color: isSelected
+                                      ? const Color.fromARGB(255, 3, 10, 42)
+                                      : Colors.grey,
+                                size: 25,),
+                                ),),),
+                                Expanded(flex: 8, 
+                                child:
+                              ListTile(
+                               
+                             
+                                          title: Row(
+                                            mainAxisAlignment: MainAxisAlignment.start,
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  data['name'] ??
+                                                      'Unnamed Ledger',
+                                                  style: TextStyle(
+                                                    fontWeight: isSelected
+                                                        ? FontWeight.bold
+                                                        : FontWeight.normal,
+                                                    color: isSelected
+                                                        ? const Color(0xFF1A2D90)
+                                                        : Colors.black,
+                                                  ),
+                                                ),
+
+                                              ),
+                                           
+                                             Container(
+                                                margin: const EdgeInsets.only(left: 100),
+                                                child: 
+                                                Text(
+                                                  'Balance: ${data['openingBalance']?.toString() ?? '0'}',
+                                                  style: AppWidget.lightTextFieldStyle().copyWith(
+                                                    fontSize: 12,
+                                                    color: isSelected
+                                                        ? const Color(0xFF1A2D90)
+                                                        : Colors.black,
+                                                  )
+                                                ),
+                                              ),
+
+                                            ],
+                                          ),
+                                          subtitle: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                data['parentFolder'] ?? '',
+                                                style: TextStyle(
+                                                  color: isSelected
+                                                      ? const Color(0xFF1A2D90)
+                                                          .withOpacity(0.7)
+                                                      : Colors.grey,
+                                                ),
+                                              ),
+                                             
+                                            ],
+                                          ),
+                                          onTap: () {
+                                            setState(() {
+                                              selectedLedgerId = doc.id;
+                                              rightPaneMode =
+                                                  RightPaneMode.details;
+                                            });
+                                          },
+                                        ),
+                                ),
+                                ],
+                              ),
+                                      );
+                                    },
+                                  );
+                                },
+                              )),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveLedger({required bool isEdit}) async {
+    if (nameController.text.trim().isEmpty) {
+      CustomSnackBar.show(
+        context,
+        message: 'Ledger name is required',
+        type: SnackBarType.warning,
+      );
+      return;
+    }
+
+    try {
+      // Build group path
+      final groupPath = await _buildGroupPath(selectedParentFolder ?? '');
+
+      final ledgerData = {
+        'name': nameController.text.trim(),
+        'parentFolder': selectedParentFolder ?? '',
+        'groupPath': groupPath,
+        'address': addressController.text.trim(),
+        'state': stateController.text.trim(),
+        'pin': pinController.text.trim(),
+        'panItNo': panItController.text.trim(),
+        'salesTaxNo': salesTaxController.text.trim(),
+        'bankAcNo': bankAcController.text.trim(),
+        'openingBalance':
+            double.tryParse(openingBalanceController.text.trim()) ?? 0.0,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      if (isEdit && selectedLedgerId != null) {
+        await FirebaseFirestore.instance
+            .collection('ledgers')
+            .doc(selectedLedgerId)
+            .update(ledgerData);
+         CustomSnackBar.show(
+        context,
+        message: 'Ledger Updated Suceessfully',
+        type: SnackBarType.warning,
+      );
+      return;
+    
+      } else {
+        await FirebaseFirestore.instance.collection('ledgers').add(ledgerData);
+        CustomSnackBar.show(
+        context,
+        message: 'Ledger added successfully',
+        type: SnackBarType.success,
+      );
+      
+    
+      }
+
+      setState(() {
+        rightPaneMode = RightPaneMode.empty;
+        selectedLedgerId = null;
+      });
+    } catch (e) {
+       CustomSnackBar.show(
+        context,
+        message: 'Error saving ledger!',
+        type: SnackBarType.error,
+      );
+    
+    
+    }
+  }
+
+  Future<void> _deleteLedger(String ledgerId) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Ledger'),
+        content: const Text(
+            'Are you sure you want to delete this ledger? This will also remove it from parent groups.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('ledgers')
+            .doc(ledgerId)
+            .delete();
+        setState(() {
+          rightPaneMode = RightPaneMode.empty;
+          selectedLedgerId = null;
+        });
+        CustomSnackBar.show(
+        context,
+        message: 'Ledger deleted successfully',
+        type: SnackBarType.error,
+      );
+   
+    
+      } catch (e) {
+       CustomSnackBar.show(
+          context,
+          message: 'Error deleting ledger : $e',
+          type: SnackBarType.error,
+        );
+      
+      }
+    }
+  }
+
+  Future<List<String>> _buildGroupPath(String parentGroupName) async {
+    if (parentGroupName.isEmpty) return [];
+
+    final q = await FirebaseFirestore.instance
+        .collection('groups')
+        .where('name', isEqualTo: parentGroupName)
+        .where('category', isEqualTo: 'multiple')
+        .limit(1)
+        .get();
+
+    if (q.docs.isEmpty) return [parentGroupName];
+
+    final doc = q.docs.first;
+    final data = doc.data();
+    final parentOfThis = data['parentGroup'] ?? '';
+
+    if (parentOfThis.isEmpty) {
+      return [parentGroupName];
+    }
+
+    final parentPath = await _buildGroupPath(parentOfThis);
+    return [...parentPath, parentGroupName];
+  }
+}

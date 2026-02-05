@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:e_akshar/widget/widget_support.dart';
-import 'package:e_akshar/pages/add_bills.dart';
+import 'package:e_akshar/pages/add_sales.dart';
 
 class Salary extends StatefulWidget {
   const Salary({super.key});

@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:e_akshar/widget/widget_support.dart';
-import 'package:e_akshar/pages/add_bills.dart';
+import 'package:e_akshar/pages/add_sales.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:open_file/open_file.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class Billing extends StatefulWidget {
-  const Billing({super.key});
+class BillingOld extends StatefulWidget {
+  const BillingOld({super.key});
 
   @override
-  State<Billing> createState() => _BillingState();
+  State<BillingOld> createState() => _BillingOldState();
 }
 
-class _BillingState extends State<Billing> {
+class _BillingOldState extends State<BillingOld> {
   final _firestore = FirebaseFirestore.instance;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
@@ -90,7 +90,7 @@ class _BillingState extends State<Billing> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("Billing", style: AppWidget.boldTextFieldStyle()),
+        title: Text("BillingOld", style: AppWidget.boldTextFieldStyle()),
       ),
       body: LayoutBuilder(builder: (context, constraints) {
         maxWidth = constraints.maxWidth;

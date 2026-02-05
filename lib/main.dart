@@ -1,9 +1,8 @@
-import 'package:e_akshar/pages/agencies.dart';
-import 'package:e_akshar/pages/billing.dart';
-import 'package:e_akshar/pages/client.dart';
-import 'package:e_akshar/pages/inventory.dart';
-import 'package:e_akshar/pages/reports.dart';
-import 'package:e_akshar/pages/salary.dart';
+import 'package:e_akshar/pages/accountbook.dart';
+import 'package:e_akshar/pages/add_voucher.dart';
+import 'package:flutter/services.dart';
+import 'package:e_akshar/pages/vouchers.dart';
+import 'package:e_akshar/pages/single_ledger.dart';
 import 'package:e_akshar/pages/txns.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -11,24 +10,44 @@ import 'package:e_akshar/firebase_options.dart';
 import 'package:e_akshar/pages/home.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/login.dart';
+import 'package:e_akshar/pages/passkey_lock.dart';
 import 'package:e_akshar/pages/profile.dart';
 import 'package:e_akshar/widget/sidebar.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/nav_provider.dart';
-import 'package:e_akshar/pages/portfolio.dart';
+import 'package:e_akshar/pages/single_group.dart';
+import 'package:e_akshar/pages/multiple_group.dart';
+import 'package:e_akshar/pages/multiple_ledger.dart';
+import 'package:e_akshar/pages/vouchers_types.dart';
+import 'package:e_akshar/widget/responsive_home.dart';
 // or correct path
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // ✅ Optional: Disable Firestore threading warnings (from earlier fix)
+
   SharedPreferences prefs = await SharedPreferences.getInstance();
   bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
   runApp(MyApp(isLoggedIn: isLoggedIn));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   final bool isLoggedIn;
   const MyApp({super.key, required this.isLoggedIn});
+
+  @override
+  State<MyApp> createState() => _MyAppState();
+}
+
+class _MyAppState extends State<MyApp> {
+  bool _isUnlocked = false;
+
+  void _handleUnlock() {
+    setState(() {
+      _isUnlocked = true;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +65,7 @@ class MyApp extends StatelessWidget {
           elevation: 0, // No shadow for app bar
           iconTheme: IconThemeData(color: Color(0xFF4F5056)),
           titleTextStyle: TextStyle(
-            color: Color(0xFF1A2D90),
+            color: Color(0xFF1E3A5F),
             fontWeight: FontWeight.bold,
             fontSize: 22,
           ),
@@ -57,15 +76,32 @@ class MyApp extends StatelessWidget {
         colorScheme: const ColorScheme.light(
           secondary: Color(0xFF8DC6FB),
           tertiary: Color(0xFF4F5056),
-          primary: Color(0xFF1A2D90),
+          primary: Color(0xFF1E3A5F),
           surface: Colors.white, // Card color
-          
         ),
-        
-    
       ),
       // home: ResponsiveScaffold(),
-      home: isLoggedIn ? ResponsiveScaffold() : const LogIn(),
+
+      builder: (context, child) {
+        return RawKeyboardListener(
+          focusNode: FocusNode()..requestFocus(),
+          autofocus: true,
+          onKey: (event) {
+            // ✅ UNIVERSAL ESC - Works everywhere
+            if (event is RawKeyDownEvent &&
+                event.logicalKey.keyLabel == 'Escape') {
+              // Unfocus any text field
+              FocusScope.of(context).unfocus();
+              // Clear any overlays (snackbars, tooltips)
+              ScaffoldMessenger.of(context).clearSnackBars();
+            }
+          },
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      home: !_isUnlocked
+          ? PasskeyLock(onUnlock: _handleUnlock)
+          : (widget.isLoggedIn ? const ResponsiveHome() : const LogIn()),
     );
   }
 }
@@ -92,23 +128,25 @@ class ResponsiveScaffold extends StatelessWidget {
                     // Listen to changes
                     builder: (context, navProvider, child) {
                       switch (navProvider.currentIndex) {
-                        case 0:
-                          return Billing();
-                        case 1:
-                          return Clients();
-                        case 2:
-                          return Portfolio();
-                        case 3:
-                          return Transactions();
                         case 4:
-                          return Inventory();
+                          return SingleGroup();
                         case 5:
-                          return Agency();
+                          return MultipleGroup();
                         case 6:
-                          return Reports();
+                          return AddVoucher();
                         case 7:
-                          return Salary();
+                          return Billing();
                         case 8:
+                          return SingleLedgerScreen();
+                        case 9:
+                          return MultipleLedgerScreen();
+                        case 10:
+                          return VoucherType();
+                        case 11:
+                          return Transactions();
+                        case 12:
+                          return AccountBook();
+                        case 13:
                           return Profile();
                         default:
                           return Billing();

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:random_string/random_string.dart';
 import 'package:e_akshar/services/database.dart';
+import 'package:e_akshar/widget/snakebar.dart';
 
 class AddInventory extends StatefulWidget {
   const AddInventory({super.key});
@@ -47,13 +48,13 @@ class _AddInventoryState extends State<AddInventory> {
 
       await DatabaseMethods().addProduct(addProduct);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        backgroundColor: Colors.green,
-        content: Text(
-          "Product has been added successfully",
-          style: TextStyle(fontSize: 20.0),
-        ),
-      ));
+       CustomSnackBar.show(
+        context,
+        message: 'Product has been added sucessfully',
+        type: SnackBarType.success,
+      );
+      return;
+    
     }
   }
 

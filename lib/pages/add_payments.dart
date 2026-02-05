@@ -1,0 +1,847 @@
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
+import 'package:e_akshar/widget/widget_support.dart';
+import 'package:flutter/services.dart';
+import 'package:e_akshar/widget/snakebar.dart';
+import '../services/payment_pdf_service.dart'; // Adjust path
+
+
+class AddPayment extends StatefulWidget {
+  final String? paymentId;
+  final Map<String, dynamic>? paymentData;
+
+  const AddPayment({
+    super.key,
+    this.paymentId,
+    this.paymentData,
+  });
+
+  @override
+  State<AddPayment> createState() => _AddPaymentState();
+}
+
+class _AddPaymentState extends State<AddPayment> {
+  final _formKey = GlobalKey<FormState>();
+  final _voucherNoController = TextEditingController();
+  final _dateController = TextEditingController();
+  final _clientNameController = TextEditingController();
+  final _amountController = TextEditingController();
+  final _remarksController = TextEditingController();
+  final _clientGstinController = TextEditingController();
+  final _clientAddressController = TextEditingController();
+
+  bool _isGeneratingPdf = false;
+
+  String _selectedPaymentMode = 'Cash';
+  String _selectedParentFolder = 'Uncategorized';
+  String _selectedLedgerId = '';
+  String _selectedBillId = '';
+  Timestamp updatedAt=Timestamp.now();
+
+  List<Map<String, dynamic>> _ledgers = [];
+  List<Map<String, dynamic>> _pendingBills = [];
+  bool _isLoadingClients = true;
+  bool _isLoadingBills = false;
+  TextEditingController? _autocompleteController;
+ String billAmount = '0';
+  double _ledgerOutstandingBalance = 0;
+
+  bool get isEditMode => widget.paymentId != null;
+
+@override
+  void initState() {
+    super.initState();
+
+    _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
+
+    _loadLedgers().then((_) async {
+      if (isEditMode && widget.paymentData != null) {
+        _loadPaymentData(widget.paymentData!);
+
+        // ✅ After ledgers are loaded, re-select ledger to compute outstanding
+        final ledgerId = widget.paymentData!['ledgerId']?.toString() ?? '';
+        if (ledgerId.isNotEmpty) {
+          final match =
+              _ledgers.where((l) => l['id']?.toString() == ledgerId).toList();
+          if (match.isNotEmpty) {
+            await _onLedgerSelected(
+                match.first); // ✅ this loads outstanding + bills
+          }
+        } else {
+          // Fallback: match by clientName
+          final name = widget.paymentData!['clientName']?.toString() ?? '';
+          final match = _ledgers
+              .where((l) => (l['name']?.toString() ?? '') == name)
+              .toList();
+          if (match.isNotEmpty) {
+            await _onLedgerSelected(match.first);
+          }
+          
+        }
+      }
+        else {
+          _getNextVoucherNumber();
+        }
+    });
+  }
+
+  // ✅ LOAD LEDGERS (Debtors)
+  Future<void> _loadLedgers() async {
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('ledgers')
+   
+          
+          .get();
+
+      setState(() {
+        _ledgers = snapshot.docs.map((doc) {
+          final data = doc.data();
+          return {
+            'id': doc.id,
+            'name': data['name']?.toString() ?? 'Unknown',
+            'gstin': data['salesTaxNo']?.toString() ?? '',
+            'address': data['address']?.toString() ?? '',
+            'parentFolder': data['parentFolder']?.toString() ?? 'Uncategorized',
+            'openingBalance': (data['openingBalance'] ?? 0).toDouble(),
+          };
+        }).toList();
+        _isLoadingClients = false;
+      });
+    } catch (e) {
+      print('❌ Error loading ledgers: $e');
+      setState(() => _isLoadingClients = false);
+    }
+  }
+
+
+  Future<void> _getNextVoucherNumber() async {
+    try {
+      // Get the highest bill number for this voucher type
+      final snapshot = await FirebaseFirestore.instance
+          .collection('payments')
+          .where('voucherType', isEqualTo: 'payments')
+          .orderBy('voucherNo', descending: true)
+          .limit(1)
+          .get();
+
+      int nextNumber = 1; // Start from 1 if no bills exist
+
+      if (snapshot.docs.isNotEmpty) {
+        final lastVoucherNo =
+            snapshot.docs.first.data()['billNo']?.toString() ?? '0';
+        // Extract number from formats like "INV001", "001", or "1"
+        final match = RegExp(r'\d+').firstMatch(lastVoucherNo);
+        if (match != null) {
+          final lastNumber = int.tryParse(match.group(0)!) ?? 0;
+          nextNumber = lastNumber + 1;
+        }
+      }
+
+      setState(() {
+        // Format: INV001, INV002, etc. (or just numbers if you prefer)
+        _voucherNoController.text = nextNumber.toString().padLeft(3, '0');
+        // Alternative formats:
+        // billNoController.text = 'INV${nextNumber.toString().padLeft(3, '0')}';
+        // billNoController.text = nextNumber.toString(); // Plain number
+      });
+
+      
+    } catch (e) {
+      print('❌ Error getting next voucher number: $e');
+      // Fallback to timestamp-based number
+      setState(() {
+        _voucherNoController.text =
+            DateTime.now().millisecondsSinceEpoch.toString().substring(7);
+      });
+    }
+  }
+
+// ✅ FIXED: Auto-fetch ledger details & pending bills
+  Future<void> _onLedgerSelected(Map<String, dynamic> ledger) async {
+      _clientNameController.text = ledger['name']?.toString() ?? '';
+    setState(() {
+      _selectedLedgerId = ledger['id']?.toString() ?? '';
+      _clientGstinController.text = ledger['gstin']?.toString() ?? '';
+      _clientAddressController.text = ledger['address']?.toString() ?? '';
+      _selectedParentFolder =
+          ledger['parentFolder']?.toString() ?? 'Uncategorized';
+      _isLoadingBills = true;
+    });
+
+    // Fetch pending bills for this ledger
+    try {
+      final ledgerName = ledger['name']?.toString() ?? '';
+      if (ledgerName.isEmpty) {
+        setState(() => _isLoadingBills = false);
+        return;
+      }
+
+      final billsSnapshot = await FirebaseFirestore.instance
+          .collection('bills')
+          .where('clientName', isEqualTo: ledgerName)
+          
+          .get();
+
+      final paymentsSnapshot = await FirebaseFirestore.instance
+          .collection('payments')
+          .where('clientName', isEqualTo: ledgerName)
+          .get();
+
+      // Calculate outstanding per bill
+      final billsData = <Map<String, dynamic>>[];
+      double totalOutstanding =
+          (ledger['openingBalance'] as num?)?.toDouble() ?? 0;
+
+      for (var billDoc in billsSnapshot.docs) {
+        final bill = billDoc.data();
+        final billAmount =
+            double.tryParse(bill['grandTotal']?.toString() ?? '0') ?? 0;
+
+        // Check if this bill has any payments
+        double paidAmount = 0;
+        for (var payDoc in paymentsSnapshot.docs) {
+          final payment = payDoc.data();
+          if (payment['billId']?.toString() == billDoc.id) {
+            paidAmount += ((payment['amount'] as num?)?.toDouble() ?? 0);
+          }
+        }
+
+        final outstanding = billAmount - paidAmount;
+        if (outstanding > 0) {
+          billsData.add({
+            'id': billDoc.id,
+            'billNo': bill['billNo']?.toString() ?? 'N/A',
+            'date': bill['date']?.toString() ?? '',
+            'amount': billAmount,
+            'paid': paidAmount,
+            'outstanding': outstanding,
+          });
+          totalOutstanding += outstanding;
+        }
+      }
+
+      setState(() {
+        _pendingBills = billsData;
+        _ledgerOutstandingBalance = totalOutstanding;
+        _isLoadingBills = false;
+      });
+    } catch (e) {
+      print('❌ Error loading bills: $e');
+      setState(() => _isLoadingBills = false);
+    }
+  }
+
+  void _loadPaymentData(Map<String, dynamic> data) {
+    _voucherNoController.text = data['voucherNo'] ?? '';
+    _dateController.text = data['date'] ?? '';
+    _clientNameController.text = data['clientName'] ?? '';
+    _clientGstinController.text = data['clientGstin'] ?? '';
+    _clientAddressController.text = data['clientAddress'] ?? '';
+    _amountController.text = data['amount']?.toString() ?? '';
+    _remarksController.text = data['remarks'] ?? '';
+    _selectedPaymentMode = data['paymentMode'] ?? 'Cash';
+    updatedAt = data['updatedAt']?? Timestamp.now();
+    _selectedParentFolder = data['parentFolder'] ?? 'Uncategorized';
+    _selectedBillId = data['billId'] ?? '';
+    
+  }
+  
+
+  Future<void> _selectDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2030),
+    );
+    if (picked != null) {
+      setState(() {
+        _dateController.text = DateFormat('dd/MM/yyyy').format(picked);
+      });
+    }
+  }
+
+
+Future<void> _savePayment() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isGeneratingPdf = true);
+
+    try {
+      final amount = double.parse(_amountController.text);
+      String billNo = 'General Payment';
+
+      if (_selectedBillId.isNotEmpty) {
+        final matchingBill =
+            _pendingBills.where((b) => b['id'] == _selectedBillId).toList();
+        if (matchingBill.isNotEmpty) {
+          billNo = matchingBill.first['billNo']?.toString() ?? 'N/A';
+          billAmount = matchingBill.first['billAmount']?.toString()?? '0';
+        }
+      }
+
+      final paymentData = {
+        'voucherNo': _voucherNoController.text,
+        'date': _dateController.text,
+        'ledgerId': _selectedLedgerId,
+        'clientName': _clientNameController.text,
+        'clientGstin': _clientGstinController.text,
+        'clientAddress': _clientAddressController.text,
+        'billId': _selectedBillId.isEmpty ? null : _selectedBillId,
+        'billNo': billNo,
+        'amount': amount,
+        'paymentMode': _selectedPaymentMode,
+        'remarks': _remarksController.text,
+        'voucherType': 'Payment',
+        'parentFolder': _selectedParentFolder,
+        'updatedAt': DateTime.now(),
+      };
+
+      String paymentDocId;
+      if (isEditMode) {
+        await FirebaseFirestore.instance
+            .collection('payments')
+            .doc(widget.paymentId)
+            .update(paymentData);
+        paymentDocId = widget.paymentId!;
+      } else {
+        paymentData['createdAt'] = DateTime.now();
+        final docRef = await FirebaseFirestore.instance
+            .collection('payments')
+            .add(paymentData);
+        paymentDocId = docRef.id;
+      }
+
+      // Generate + Upload PDF
+      final pdfBytes = await PaymentPdfService.generatePaymentReceipt(
+        voucherNo: _voucherNoController.text,
+        date: _dateController.text,
+        updatedAt: updatedAt,
+        clientName: _clientNameController.text,
+        clientGstin: _clientGstinController.text,
+        clientAddress: _clientAddressController.text,
+        amount: _amountController.text,
+        paymentMode: _selectedPaymentMode,
+        remarks: _remarksController.text,
+        billNo: billNo,
+        billAmount: billAmount,
+      );
+
+      final pdfUrl = await PaymentPdfService.uploadPaymentPdfToFirebase(
+        pdfBytes: pdfBytes,
+        voucherNo: _voucherNoController.text,
+        clientName: _clientNameController.text,
+      );
+
+      // Save PDF URL to Firestore
+      await FirebaseFirestore.instance
+          .collection('payments')
+          .doc(paymentDocId)
+          .update({
+        'url': pdfUrl,
+        'pdfGeneratedAt': DateTime.now(),
+      });
+
+      if (mounted) {
+        setState(() => _isGeneratingPdf = false);
+       CustomSnackBar.show(
+  context,
+  message: isEditMode?'Payment Voucher updated Successfully':'Payment Voucher saved Successfully',
+  type: SnackBarType.success,
+);
+      }
+    } catch (e) {
+      print('❌ Error: $e');
+      if (mounted) setState(() => _isGeneratingPdf = false);
+     CustomSnackBar.show(
+        context,
+        message: 'error: $e',
+        type: SnackBarType.error,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _voucherNoController.dispose();
+    _dateController.dispose();
+    _clientNameController.dispose();
+    _amountController.dispose();
+    _remarksController.dispose();
+    _clientGstinController.dispose();
+    _clientAddressController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return  Shortcuts(shortcuts: <LogicalKeySet, Intent>{
+        LogicalKeySet(LogicalKeyboardKey.enter): const NextFocusIntent(),
+        LogicalKeySet(LogicalKeyboardKey.numpadEnter): const NextFocusIntent(),
+        LogicalKeySet(LogicalKeyboardKey.tab): const NextFocusIntent(),
+        LogicalKeySet(LogicalKeyboardKey.shift, LogicalKeyboardKey.enter):
+            const PreviousFocusIntent(),
+        LogicalKeySet(LogicalKeyboardKey.shift, LogicalKeyboardKey.tab):
+            const PreviousFocusIntent(),
+      },
+      child:Actions(actions: <Type, Action<Intent>>{
+          NextFocusIntent: CallbackAction<NextFocusIntent>(onInvoke: (intent) {
+            // Normal tab behavior
+            FocusManager.instance.primaryFocus?.nextFocus();
+            return null;
+          }),
+          PreviousFocusIntent:
+              CallbackAction<PreviousFocusIntent>(onInvoke: (_) {
+            FocusManager.instance.primaryFocus?.previousFocus();
+            return null;
+          }),
+        },
+           child: Focus(
+          autofocus: true,
+    child:Scaffold(
+      backgroundColor: const Color(0xFFf9fdff),
+      // appBar: AppBar(
+      //   title: Text(
+      //     isEditMode ? 'Edit Payment' : 'Payment Receipt',
+      //     style: AppWidget.boldTextFieldStyle(),
+      //   ),
+      //   backgroundColor: Colors.white,
+      //   elevation: 0,
+      // ),
+      body: SingleChildScrollView(
+        child: Container(
+          margin: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: const Color(0xFF8DC6FB),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withOpacity(0.15),
+                blurRadius: 8,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Voucher Number & Date
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _voucherNoController,
+                        label: 'Voucher No.',
+                        validator: (v) =>
+                            v?.isEmpty ?? true ? 'Enter voucher no.' : null,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _dateController,
+                        label: 'Date',
+                        readOnly: true,
+                        suffixIcon: const Icon(Icons.calendar_today),
+                        onTap: _selectDate,
+                        validator: (v) =>
+                            v?.isEmpty ?? true ? 'Select date' : null,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // ✅ ledger AUTOCOMPLETE (Auto-fetch details)
+                _isLoadingClients
+                    ? const Center(child: CircularProgressIndicator())
+                    : Autocomplete<Map<String, dynamic>>(
+                        optionsBuilder: (TextEditingValue textEditingValue) {
+                          if (textEditingValue.text.isEmpty) {
+                            return const Iterable.empty();
+                          }
+                          final query = textEditingValue.text.toLowerCase();
+                          return _ledgers.where((ledger) {
+                            final name =
+                                ledger['name'].toString().toLowerCase();
+                            return name.contains(query);
+                          });
+                        },
+                        displayStringForOption: (option) =>
+                            option['name'].toString(),
+                        fieldViewBuilder: (context, textEditingController,
+                            focusNode, onFieldSubmitted) {
+                          if (_autocompleteController == null) {
+                            _autocompleteController = textEditingController;
+                            if (!isEditMode) {
+                              _autocompleteController!.addListener(() {
+                                _clientNameController.text =
+                                    _autocompleteController!.text;
+                              });
+                            }
+                          }
+                          return _buildTextField(
+                            controller: isEditMode?
+                            _clientNameController:
+                             textEditingController,
+                            label: 'Name',
+                            focusNode: focusNode,
+                            validator: (v) =>
+                                v?.isEmpty ?? true ? 'Select Ledger' : null,
+                          );
+                        },
+                        onSelected: (selection) {
+                          _onLedgerSelected(selection);
+                            _clientNameController.text =
+                                    selection['name']?.toString() ?? '';
+                        },
+                      ),
+                const SizedBox(height: 16),
+
+                // ✅ AUTO-POPULATED FIELDS
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildTextField(
+                        controller: _clientGstinController,
+                        label: 'GSTIN',
+                        readOnly: true,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                if (MediaQuery.of(context).size.width > 600)
+
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEBF5FB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: const Color.fromARGB(255, 0, 0, 0),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Outstanding Balance',
+                              style: AppWidget.lightTextFieldStyle().copyWith(
+                                fontSize: 13,
+                              ),
+                            ),
+                            Text(
+                              isEditMode
+                                  ? '₹ ${_ledgerOutstandingBalance.toDouble()}'
+                                  :
+                              '₹ ${_ledgerOutstandingBalance.toStringAsFixed(2)}',
+                              
+                              style: AppWidget.boldTextFieldStyle().copyWith(
+                              
+                                color: Color(0xFF1E3A5F),
+                                fontSize: 17,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  
+                if (MediaQuery.of(context).size.width < 600)
+                         Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEBF5FB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: const Color.fromARGB(255, 0, 0, 0),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Outstanding Balance',
+                              style: AppWidget.lightTextFieldStyle().copyWith(
+                                fontSize: 10,
+                              ),
+                            ),
+                            Text(
+                              isEditMode
+                                  ? '₹ ${_ledgerOutstandingBalance.toDouble()}'
+                                  :
+                              '₹ ${_ledgerOutstandingBalance.toStringAsFixed(2)}',
+                              
+                              style: AppWidget.boldTextFieldStyle().copyWith(
+                              
+                                color: Color(0xFF1E3A5F),
+                                fontSize: 17,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  
+         
+                  
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // ✅ PENDING BILLS DROPDOWN
+            // ✅ FIXED: Pending bills dropdown with null safety
+                if (_isLoadingBills)
+                  const Center(child: CircularProgressIndicator())
+                else if (_pendingBills.isNotEmpty) ...[
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedBillId.isEmpty ? null : _selectedBillId,
+                    borderRadius: BorderRadius.circular(25),
+                    decoration: InputDecoration(
+                      labelText: 'Against Bill (Optional)',
+                      filled: true,
+                      fillColor: const Color(0xFFEFEFEF),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF8DC6FB),
+                          width: 1.5,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(
+                          color: Color(0xFF1A2D90),
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: '',
+                        child: Text('General Payment (No specific bill)'),
+                      ),
+                      ..._pendingBills.map((bill) {
+                        final billNo = bill['billNo']?.toString() ?? 'N/A';
+                        final date = bill['date']?.toString() ?? '';
+                        final outstanding =
+                            (bill['outstanding'] as num?)?.toDouble() ?? 0;
+
+                        return DropdownMenuItem<String>(
+                          value: bill['id']?.toString() ?? '',
+                          child: Text(
+                            '$billNo - $date | Outstanding: ₹${outstanding.toStringAsFixed(2)}',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        );
+                      }),
+                    ],
+                    onChanged: (value) {
+                      setState(() {
+                        _selectedBillId = value ?? '';
+                        if (_selectedBillId.isNotEmpty) {
+                          final matchingBills = _pendingBills
+                              .where((b) => b['id'] == _selectedBillId)
+                              .toList();
+                          if (matchingBills.isNotEmpty) {
+                            final bill = matchingBills.first;
+                            final outstanding =
+                                (bill['outstanding'] as num?)?.toDouble() ?? 0;
+                           
+                          }
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                ],
+
+                // Amount
+                _buildTextField(
+                  controller: _amountController,
+                  label: 'Amount Received',
+                  prefixText: '₹ ',
+                  keyboardType: TextInputType.number,
+                  validator: (v) {
+                    if (v?.isEmpty ?? true) return 'Enter amount';
+                    if (double.tryParse(v!) == null) return 'Invalid amount';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Payment Mode
+                DropdownButtonFormField<String>(
+                  initialValue: _selectedPaymentMode,
+                   borderRadius: BorderRadius.circular(20),
+                   
+                  
+                  decoration: InputDecoration(
+                    labelText: 'Payment Mode',
+                    filled: true,
+                    fillColor: const Color(0xFFEFEFEF),
+                    border: OutlineInputBorder(
+                      
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF8DC6FB),
+                        width: 1.5,
+                      ),
+                      
+                    ),
+                  ),
+                  
+                  items: ['Cash', 'Cheque', 'Bank Transfer', 'UPI', 'Card']
+                      .map((mode) => DropdownMenuItem(
+                                  value: mode,
+                                  
+                                  child: Container(
+                                    
+                                    padding:
+                                    
+                                        const EdgeInsets.symmetric(vertical: 4),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(25),
+                                        ),
+                                    child: Text(
+                                      mode,
+                                      style: AppWidget.settingTextFieldStyle()
+                                          .copyWith(
+                                        fontSize: 15,
+                                        color: Colors.black,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ))
+                            .toList(),
+                  onChanged: (value) {
+                    setState(() => _selectedPaymentMode = value!);
+                  },
+                ),
+                const SizedBox(height: 16),
+
+                // Remarks
+                _buildTextField(
+                  controller: _remarksController,
+                  label: 'Remarks',
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 24),
+
+                // Buttons
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // ElevatedButton(
+                    //   onPressed: () => Navigator.pop(context),
+                    //   style: ElevatedButton.styleFrom(
+                    //     backgroundColor: const Color.fromARGB(255, 217, 217, 217),
+                    //     foregroundColor: const Color.fromARGB(255, 34, 34, 34),
+                    //     padding: const EdgeInsets.symmetric(
+                    //       horizontal: 24,
+                    //       vertical: 12,
+                    //     ),
+                    //     shape: RoundedRectangleBorder(
+                    //       borderRadius: BorderRadius.circular(25),
+                    //     ),
+                    //   ),
+                    //   child: const Text('Cancel'),
+                    // ),
+                    // SizedBox(width: 20),
+                ElevatedButton.icon(
+                            onPressed: _isGeneratingPdf ? null : _savePayment,
+                            icon: _isGeneratingPdf
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation(
+                                            Colors.white)))
+                                :null,
+                            label: Text(_isGeneratingPdf
+                                ? 'Generating PDF...'
+                                : (isEditMode
+                                    ? 'Update Payment'
+                                    : 'Save Payment')),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF1A2D90),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 24, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(25)),
+                            ),
+                          ),
+ ],
+                ),  
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+           ),
+      ),
+    
+    );
+  }
+
+  // ✅ HELPER: Build TextField
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    String? prefixText,
+    bool readOnly = false,
+    Widget? suffixIcon,
+    TextInputType? keyboardType,
+    int maxLines = 1,
+    FocusNode? focusNode,
+    VoidCallback? onTap,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      controller: controller,
+      readOnly: readOnly,
+      keyboardType: keyboardType,
+      maxLines: maxLines,
+      focusNode: focusNode,
+      onTap: onTap,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixText: prefixText,
+        suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: const Color(0xFFEFEFEF),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(
+            color: Color(0xFF8DC6FB),
+            width: 1.5,
+          ),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(
+            color: Color(0xFF1A2D90),
+            width: 1.5,
+          ),
+        ),
+      ),
+      validator: validator,
+    );
+  }
+}

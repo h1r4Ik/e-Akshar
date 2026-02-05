@@ -5,6 +5,7 @@ import 'package:e_akshar/pages/add_clients.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:e_akshar/widget/snakebar.dart';
 
 enum PaymentFilter { all, due, completed }
 
@@ -291,7 +292,6 @@ class _ClientsState extends State<Clients> {
                             ElevatedButton(
                               onPressed: () => setState(
                                   () => _selectedFilter = PaymentFilter.all),
-                              child: const Text('All'),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor:
                                     _selectedFilter == PaymentFilter.all
@@ -299,30 +299,31 @@ class _ClientsState extends State<Clients> {
                                         : const Color.fromARGB(255, 255, 255, 255),
                                 
                               ),
+                              child: const Text('All'),
                             ),
                             const SizedBox(width: 10),
                             ElevatedButton(
                               onPressed: () => setState(
                                   () => _selectedFilter = PaymentFilter.due),
-                              child: const Text('Due Payments'),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor:
                                     _selectedFilter == PaymentFilter.due
                                        ? const Color.fromARGB(255, 175, 175, 175)
                                     : const Color.fromARGB(255, 255, 255, 255),
                               ),
+                              child: const Text('Due Payments'),
                             ),
                             const SizedBox(width: 10),
                             ElevatedButton(
                               onPressed: () => setState(() =>
                                   _selectedFilter = PaymentFilter.completed),
-                              child: const Text('Completed'),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor:
                                     _selectedFilter == PaymentFilter.completed
                                        ? const Color.fromARGB(255, 173, 173, 173)
                                     : const Color.fromARGB(255, 255, 255, 255),
                               ),
+                              child: const Text('Completed'),
                             ),
                           ],
                         ),
@@ -1088,9 +1089,13 @@ class _ExtendedClientCardState extends State<ExtendedClientCard> {
                 }
 
                 Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Payment added successfully')),
-                );
+                CustomSnackBar.show(
+        context,
+        message: 'Payment Addded suceessfully',
+        type: SnackBarType.success
+      );
+      return;
+    
               }
             },
             child: const Text('Add'),

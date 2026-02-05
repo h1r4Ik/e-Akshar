@@ -43,7 +43,6 @@ class AppWidget {
       fontSize: 15.0,
       color: Color.fromARGB(255, 126, 128, 138),
       fontWeight: FontWeight.normal,
-      fontFamily: 'Poppins',
     );
   }
 

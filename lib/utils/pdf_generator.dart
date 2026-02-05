@@ -3,11 +3,12 @@ import 'dart:io';
 // import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/services.dart' show rootBundle; // For loading assets
+import 'package:flutter/services.dart' show rootBundle;
+
+// For loading assets
 
 class PdfGenerator {
   static String _numberToWords(int number) {
@@ -90,6 +91,7 @@ class PdfGenerator {
 
     String words = '${_numberToWords(rupees)} Rupees';
     if (paise > 0) {
+
       words += ' and ${_numberToWords(paise)} Paise';
     }
     words += ' Only';
@@ -111,10 +113,30 @@ class PdfGenerator {
     required String roundOff,
     required String grandTotal,
     required List<Map<String, String>> products,
+     required String voucherType,
+    required String parentFolder,
+    String? existingBillId,
+    Map<String, dynamic>? billData,
   }) async {
+
+      try {
+    // ✅ CHECK FOR DUPLICATE BILL NUMBER (only in create mode)
+    if (existingBillId == null) {
+      final duplicateCheck = await FirebaseFirestore.instance
+          .collection('bills')
+          .where('billNo', isEqualTo: billNo)
+          .limit(1)
+          .get();
+
+      if (duplicateCheck.docs.isNotEmpty) {
+        throw Exception('Bill #$billNo already exists! Please use a different bill number.');
+      }
+    }
     // Load the logo image
+
     final logoData = await rootBundle.load('assets/AksharBill.png');
     final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
+    final PdfPageFormat pageFormat = PdfPageFormat.a4;
 
     final pdf = pw.Document();
 
@@ -147,14 +169,16 @@ class PdfGenerator {
       ),
     );
 
+
+        // ✅ FIXED: Print first, save second
+  
     final bytes = await pdf.save();
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/bill_$billNo.pdf');
     await file.writeAsBytes(bytes);
 
-    await Printing.layoutPdf(
-      onLayout: (PdfPageFormat format) async => await pdf.save(),
-    );
+
+  
 
     // 2) 🔥 UPLOAD PDF TO FIREBASE STORAGE
     try {
@@ -167,62 +191,78 @@ class PdfGenerator {
 
       // 3) SAVE METADATA + PDF URL TO FIRESTORE
       await FirebaseFirestore.instance.collection('bills').add({
-        'billNo': billNo,
+     'billNo':billNo,
         'lrNo': lrNo,
         'date': date,
         'clientName': clientName,
-        'clientAddress': clientAddress,
         'clientGstin': clientGstin,
+        'clientAddress': clientAddress,
+        'voucherType': voucherType,
+        'parentFolder': parentFolder,
         'products': products,
+        'discount': discount,
+        'total': total,
+        'sgst': sgst,
+        'cgst': cgst,
+        'igst': igst,
+        'roundOff': roundOff,
         'grandTotal': grandTotal,
-        'pdfUrl': pdfUrl,
-        'createdAt': FieldValue.serverTimestamp(),
-      }); // 3.5) UPDATE OR CREATE CLIENT LEDGER
 
-      double billAmount = double.tryParse(grandTotal) ?? 0.0;
-      QuerySnapshot clientQuery = await FirebaseFirestore.instance
-          .collection('clients')
-          .where('gstin', isEqualTo: clientGstin)
-          .limit(10)
-          .get();
+        'createdAt': DateTime.now(),
+        'url': pdfUrl, // Placeholder for PDF URL
+        
+      }); //
+       
+        // ✅ DEFINE billData HERE (THIS WAS MISSING!)
+        final Map<String, dynamic> billData = {
+          'billNo': billNo,
+          'lrNo': lrNo,
+          'date': date,
+          'clientName': clientName,
+          'clientGstin': clientGstin,
+          'clientAddress': clientAddress,
+          'voucherType': voucherType,
+          'parentFolder': parentFolder,
+          'products': products,
+          'discount': discount,
+          'total': total,
+          'sgst': sgst,
+          'cgst': cgst,
+          'igst': igst,
+          'roundOff': roundOff,
+          'grandTotal': grandTotal,
+          'url': pdfUrl,
+          'updatedAt': DateTime.now(),
+        };
 
-      if (clientQuery.docs.isNotEmpty) {
-        // Client exists, update balance and last bill date
-        DocumentReference clientRef = clientQuery.docs.first.reference;
-        DocumentSnapshot clientDoc = await clientRef.get();
-        double currentBalance = (clientDoc['balance'] ?? 0).toDouble();
-        double newBalance = currentBalance + billAmount;
-        await clientRef.update({
-          'balance': newBalance,
-          'lastBillDate': FieldValue.serverTimestamp(),
-        });
+
+           // ✅ UPDATE OR CREATE
+      if (existingBillId != null) {
+        // Edit mode: Update existing document
+        await FirebaseFirestore.instance
+            .collection('bills')
+            .doc(existingBillId)
+            .update(billData);
+        print("✅ Bill updated in Firestore");
       } else {
-        // Create new client with bill information
-        await FirebaseFirestore.instance.collection('clients').add({
-          'legalName': clientName,
-          'displayName': clientName,
-          'gstin': clientGstin,
-          'billingAddress': clientAddress,
-          'primaryContact': '', // Will be filled later if needed
-          'primaryEmail': '', // Will be filled later if needed
-          'phone': '', // Will be filled later if needed
-          'entityType': 'Unknown',
-          'industry': 'Unknown',
-          'creditTerms': 'Net 30',
-          'openingBalance': 0.0,
-          'balance': billAmount, // Start with the bill amount as balance
-          'lastBillDate': FieldValue.serverTimestamp(),
-          'createdAt': FieldValue.serverTimestamp(),
-          'createdBy': '', // Current user ID if available
-          'isActive': true,
-        });
+        // Create mode: Add new document
+        billData['createdAt'] = DateTime.now();
+        await FirebaseFirestore.instance
+            .collection('bills')
+            .add(billData);
+        print("✅ Bill created in Firestore");
       }
-
-      print("✅ Bill saved to Firestore + Storage");
     } catch (e) {
-      print("❌ Error: $e");
+      print("❌ Firebase error: $e");
+      rethrow;
     }
+  } catch (e, stackTrace) {
+    print("❌ PDF Generation Error: $e");
+    print("Stack trace: $stackTrace");
+    rethrow;
+  }
 
+  
     // 4) OPEN PDF LOCALLY
   }
 
@@ -356,7 +396,7 @@ class PdfGenerator {
                   pw.SizedBox(height: 10),
                   pw.Row(
                     children: [
-                      pw.SizedBox(width: 20),
+                      pw.SizedBox(width: 40),
                       pw.Text(
                         clientAddress,
                         style: const pw.TextStyle(fontSize: 12),
@@ -706,9 +746,10 @@ class PdfGenerator {
           pw.Expanded(
             flex: 1,
             child: pw.Table(
+           
               border: pw.TableBorder.all(width: 1, color: PdfColors.black),
               columnWidths: const {
-                0: pw.FlexColumnWidth(2),
+                0: pw.FlexColumnWidth(2), 
                 1: pw.FlexColumnWidth(1),
               },
               children: [
@@ -753,72 +794,88 @@ class PdfGenerator {
   }
 
   // ---------- TERMS & SIGNATURE ----------
-  static pw.Widget _buildTermsAndSign(pw.MemoryImage logoImage) {
-    final pdf = pw.Document();
+static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+      decoration: pw.BoxDecoration(
+        border: pw.Border.all(width: 1, color: PdfColors.black),
+      ),
+      child: pw.Column(
+        // ✅ Changed from Row to Column
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          pw.Expanded(
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  'Terms & Condition :',
-                  style: pw.TextStyle(
-                    fontSize: 11,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 2),
-                pw.Text(
-                  '> Goods Once Sold Will Not Be Accepted Back.',
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
-                pw.Text(
-                  '> To Pay Aangadiya Will Not Be Accepted.',
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
-                pw.Text(
-                  '> If Payment Will Be Made After 45 Days, Then 24% Interest Will Be Charged.',
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
-                pw.Text(
-                  '> Sunday & All Holiday\'s Are Closed.',
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
-                pw.Text(
-                  '> Subject To Ahmedabad Jurisdiction.',
-                  style: const pw.TextStyle(fontSize: 10),
-                ),
-              ],
-            ),
-          ),
-          pw.SizedBox(width: 6),
-          pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.end,
+          // Terms section
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pw.Row(
-                children: [
-                  pw.Text(
-                    'For, ',
-                    style: pw.TextStyle(
-                      fontSize: 11,
-                      fontWeight: pw.FontWeight.bold,
+              // Left: Terms & Conditions
+              pw.Expanded(
+                flex: 3,
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      'Terms & Condition :',
+                      style: pw.TextStyle(
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  pw.SizedBox(width: 4),
-                  pw.Image(logoImage, width: 150, height: 50), // Adjust size
-                ],
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      '> Goods Once Sold Will Not Be Accepted Back.',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                    pw.Text(
+                      '> To Pay Aangadiya Will Not Be Accepted.',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                    pw.Text(
+                      '> If Payment Will Be Made After 45 Days, Then 24% Interest Will Be Charged.',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                    pw.Text(
+                      '> Sunday & All Holiday\'s Are Closed.',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                    pw.Text(
+                      '> Subject To Ahmedabad Jurisdiction.',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                  ],
+                ),
               ),
-              pw.SizedBox(height: 20),
-              pw.Text(
-                'Authorised Sign.',
-                style: const pw.TextStyle(fontSize: 10),
+              pw.SizedBox(width: 20),
+              // Right: Logo signature
+              pw.Expanded(
+                flex: 2,
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Text(
+                      'For,',
+                      style: pw.TextStyle(
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                    pw.SizedBox(height: 4),
+                    if (logoImage != null)
+                      pw.Image(logoImage, width: 150, height: 50),
+                  ],
+                ),
               ),
             ],
+          ),
+          pw.SizedBox(height: 8),
+          // Bottom: Computer generated message
+          pw.Center(
+            child: pw.Text(
+              'This is a Computer Generated Bill and Does Not Require Signature.',
+              style: const pw.TextStyle(fontSize: 10,),
+              textAlign: pw.TextAlign.center,
+            ),
           ),
         ],
       ),

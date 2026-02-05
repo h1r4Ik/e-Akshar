@@ -110,10 +110,7 @@ class _ProfileState extends State<Profile> {
         return Scaffold(
           appBar: AppBar(
             title: Text('Profile', style: AppWidget.boldTextFieldStyle()),
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Color(0xFF1A2D90)),
-              onPressed: () => Navigator.pop(context),
-            ),
+           
           ),
           body: content,
         );

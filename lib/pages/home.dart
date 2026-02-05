@@ -1,6 +1,7 @@
+import 'package:e_akshar/pages/accountbook.dart';
+import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/salary.dart';
 import 'package:flutter/material.dart';
-import 'package:e_akshar/pages/billing.dart';
 import 'package:e_akshar/backups/reports_fld.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:iconsax/iconsax.dart';
@@ -12,6 +13,7 @@ import 'package:e_akshar/pages/notification.dart';
 import 'package:e_akshar/pages/portfolio.dart';
 import 'package:e_akshar/pages/txns.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:e_akshar/widget/mobile_billing_page.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -188,7 +190,7 @@ class _HomeState extends State<Home> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const Clients(),
+                                builder: (context) => const AccountBook(),
                               ),
                             );
                           },
@@ -254,104 +256,7 @@ class _HomeState extends State<Home> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20), // Spacer between rows
-                    // Second Row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const Inventory(),
-                              ),
-                            );
-                          },
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Iconsax.box,
-                                color: Color.fromARGB(255, 141, 198, 251),
-                                size: 30.0,
-                              ),
-                              Text(
-                                "Inventory",
-                                style: AppWidget.subTextFieldStyle(),
-                              ),
-                            ],
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) => const Agency()),
-                            );
-                          },
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Iconsax.buildings,
-                                color: Color.fromARGB(255, 141, 198, 251),
-                                size: 30.0,
-                              ),
-                              Text(
-                                "Agencies",
-                                style: AppWidget.subTextFieldStyle(),
-                              ),
-                            ],
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const Billing(),
-                              ),
-                            );
-                          },
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Iconsax.receipt_edit,
-                                color: Color.fromARGB(255, 141, 198, 251),
-                                size: 30.0,
-                              ),
-                              Text(
-                                "Billing",
-                                style: AppWidget.subTextFieldStyle(),
-                              ),
-                            ],
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) => const Salary()),
-                            );
-                          },
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Iconsax.money_add,
-                                color: Color.fromARGB(255, 141, 198, 251),
-                                size: 30.0,
-                              ),
-                              Text(
-                                "Salary",
-                                style: AppWidget.subTextFieldStyle(),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                ],
                 ),
               ),
               Container(
@@ -368,11 +273,12 @@ class _HomeState extends State<Home> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                                builder: (context) => const Billing()),
+                                builder: (context) =>
+                                    const MobileBillingPage()),
                           );
                         },
                         child: Container(
-                          height: 140,
+                          height: 150,
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
@@ -402,7 +308,7 @@ class _HomeState extends State<Home> {
                                 mainAxisAlignment: MainAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Billing',
+                                    'Vouchers',
                                     style: AppWidget.headerTextFieldStyle(),
                                   ),
                                 ],
@@ -413,7 +319,7 @@ class _HomeState extends State<Home> {
                               Row(
                                 children: [
                                   Text(
-                                    'Generate, Download\nPrint',
+                                    'Generate, Download\nPrint, Share',
                                     style: AppWidget.subTextFieldStyle(),
                                   ),
                                 ],
@@ -440,16 +346,21 @@ class _HomeState extends State<Home> {
                     const SizedBox(width: 12), // space between the two
                     // Right inner card
                     Expanded(
+                      child: 
+                      Column(
+                        children: [
+                    
+                   Container(
                       child: GestureDetector(
                         onTap: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                                builder: (context) => const Clients()),
+                                builder: (context) => const AccountBook()),
                           );
                         },
                         child: Container(
-                          height: 140,
+                          height: 70,
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(10),
@@ -467,44 +378,42 @@ class _HomeState extends State<Home> {
                               image: AssetImage('assets/clients.png'),
                               alignment: Alignment.bottomLeft,
                               fit: BoxFit.none,
-                              scale: 3, // change size
+                              scale: 5, // change size
                               opacity: 0.2,
                             ),
                           ),
-                          child: Column(
+                          child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               // Title
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.start,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    'Clients',
-                                    style: AppWidget.headerTextFieldStyle(),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-
-                              // Subtitle
-                              Row(
-                                children: [
-                                  Text(
-                                    'Manage Acoounts,\nAdd',
-                                    style: AppWidget.subTextFieldStyle(),
-                                  ),
+                                     Text(
+                                          'Manage \nAccount Books',
+                                          style:
+                                              AppWidget.settingTextFieldStyle()
+                                                  .copyWith(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color:
+                                                          const Color.fromARGB(
+                                                              255, 68, 68, 68)),
+                                        ),
                                 ],
                               ),
                               const Spacer(),
 
                               // Icon bottom‑right
-                              const Row(
+                              const Column(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   Icon(
-                                    Iconsax.profile_2user,
+                                    Iconsax.book,
+                                    
                                     color: Color(0xFF8DC6FB),
-                                    size: 40,
+                                    size: 35,
                                   ),
                                 ],
                               ),
@@ -512,6 +421,78 @@ class _HomeState extends State<Home> {
                           ),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 12), // space between the two
+                      Container(
+                      child: GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (context) => const MultipleLedgerScreen()),
+                          );
+                        },
+                        child: Container(
+                          height: 70,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            color: Colors.white,
+                            // optional: light shadow
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.grey.withAlpha(25),
+                                blurRadius: 6,
+                                spreadRadius: 3,
+                              ),
+                            ],
+                            // optional: small background image bottom‑left
+                            image: const DecorationImage(
+                              image: AssetImage('assets/clients.png'),
+                              alignment: Alignment.bottomLeft,
+                              fit: BoxFit.none,
+                              scale: 5, // change size
+                              opacity: 0.2,
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Title
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                          
+                                  Text(
+                                    'Check Your \nLedgers',
+                                    style: AppWidget.settingTextFieldStyle().copyWith(fontSize: 14,fontWeight: FontWeight.w600,color: const Color.fromARGB(255, 68, 68, 68)),
+                                  ),
+                              
+
+                              // Subtitle
+                             
+                                ],
+                              ),
+                              const Spacer(),
+
+                              // Icon bottom‑right
+                              const Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  Icon(
+                                    Iconsax.profile_2user,
+                                    color: Color(0xFF8DC6FB),
+                                    size: 35,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                      ],
+                    ),
                     ),
                   ],
                 ),

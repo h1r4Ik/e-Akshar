@@ -24,15 +24,21 @@ dependencies:
   shared_preferences: ^2.2.3
   file_picker: ^10.3.8
   firebase_storage: ^13.0.5
-  cloud_firestore: ^6.1.1
+  cloud_firestore: ^6.1.2
+  syncfusion_flutter_pdfviewer: ^32.1.25
   excel: ^4.0.6
   dio: ^5.5.0+1
   url_launcher: ^6.3.1
-  path_provider: ^2.1.0
+  path_provider: ^2.1.4
   random_string: ^2.3.1
   open_file: ^3.3.2
   jumping_dot: ^0.0.7
   http: ^1.6.0
+  share_plus: ^7.2.2
+  whatsapp_share: ^2.0.2
+  social_share: ^2.3.1
+  whatsapp_file_share: ^1.0.0
+  share_whatsapp: ^1.0.2
 
 dev_dependencies:
   flutter_test:
@@ -51,6 +57,9 @@ flutter:
   assets:
     - assets/
     - fonts/Akshar-Regular.ttf
+
+    - assets/AksharBill.png  
+
 
   fonts:
     - family: Poppins

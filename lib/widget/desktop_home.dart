@@ -1,0 +1,162 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:e_akshar/providers/nav_provider.dart';
+import 'package:e_akshar/widget/sidebar.dart';
+import 'package:e_akshar/pages/vouchers.dart';
+import 'package:e_akshar/pages/pdfview_screen.dart';
+
+import 'package:e_akshar/pages/accountbook.dart';
+import 'package:e_akshar/pages/add_voucher.dart';
+
+import 'package:e_akshar/pages/single_ledger.dart';
+
+import 'package:e_akshar/pages/profile.dart';
+
+import 'package:e_akshar/pages/single_group.dart';
+import 'package:e_akshar/pages/multiple_group.dart';
+import 'package:e_akshar/pages/multiple_ledger.dart';
+import 'package:e_akshar/pages/vouchers_types.dart';
+class DesktopHome extends StatelessWidget {
+  const DesktopHome({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider<NavProvider>(
+      create: (_) => NavProvider(),
+      child: const _DesktopHomeShell(),
+    );
+  }
+}
+
+class _DesktopHomeShell extends StatefulWidget {
+  const _DesktopHomeShell();
+
+  @override
+  State<_DesktopHomeShell> createState() => _DesktopHomeShellState();
+}
+
+Future<Map<String, dynamic>?> _fetchVoucherData(String? docId, String? voucherType) async {
+  if (docId == null || voucherType == null) return null;
+  
+  try {
+    final collection = _getCollectionName(voucherType);
+    final doc = await FirebaseFirestore.instance
+        .collection(collection)
+        .doc(docId)
+        .get();
+        
+    if (doc.exists) {
+      return Map<String, dynamic>.from(doc.data()!);
+    }
+  } catch (e) {
+    debugPrint('Fetch voucher error: $e');
+  }
+  return null;
+}
+
+String _getCollectionName(String voucherType) {
+  switch (voucherType) {
+    case 'Sales': case 'Purchase': case 'Credit Note': case 'Debit Note':
+      return 'bills';
+    case 'Payment': case 'Receipt':
+      return 'payments';
+    default: return 'bills';
+  }
+}
+
+class _DesktopHomeShellState extends State<_DesktopHomeShell> {
+  String? _selectedPdfUrl;
+  String? _selectedPdfTitle;
+  String? _selectedDocId;
+  String? _selectedVoucherType;
+
+
+  @override
+  Widget build(BuildContext context) {
+    final navProvider = Provider.of<NavProvider>(context);
+
+    Widget content;
+
+    // Example: index 7 = "Display" → show Billing list
+    //          index 100 = internal "PDF view" page
+     // ✅ DEFAULT: Vouchers screen on startup (index 7)
+    if (navProvider.currentIndex == 7 || navProvider.currentIndex == 0) {
+// In DesktopHome _DesktopHomeShellState build method
+      content = Billing(
+        onOpenPdf: (pdfUrl, title, docId, voucherType) {
+          setState(() {
+            _selectedPdfUrl = pdfUrl;
+            _selectedPdfTitle = title;
+            _selectedDocId = docId; // Add these
+            _selectedVoucherType = voucherType;
+          });
+          navProvider.setIndex(100);
+        },
+      );
+  } else if (navProvider.currentIndex == 100 && _selectedPdfUrl != null) {
+  content = FutureBuilder<Map<String, dynamic>?>(
+    future: _fetchVoucherData(_selectedDocId, _selectedVoucherType),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      
+      return PdfViewScreen(
+        pdfUrl: _selectedPdfUrl!,
+        title: _selectedPdfTitle ?? 'PDF View',
+        docId: _selectedDocId,
+        voucherData: snapshot.data,  // ✅ Pass fetched data
+        onBack: () => navProvider.setIndex(7),
+      );
+    },
+  );
+}
+ else {
+      // Other screens based on sidebar selection
+      content = Consumer<NavProvider>(
+                    // Listen to changes
+                    builder: (context, navProvider, child) {
+                      switch (navProvider.currentIndex) {
+                       
+                       
+                      
+                        case 4:
+                          return SingleGroup();
+                        case 5:
+                          return MultipleGroup();
+                        case 6:
+                          return AddVoucher();
+                        case 7:
+                          return Billing();
+                        case 8:
+                          return SingleLedgerScreen();
+                        case 9:
+                          return MultipleLedgerScreen();
+                        case 10:
+                          return VoucherType();
+                        // case 11:
+                        //   return Transactions();
+                        case 12:
+                          return AccountBook();
+                        case 13:
+                          return Profile();
+                        default:
+                          return Billing();
+                      }
+                    },
+                  );
+     }
+
+ return Scaffold(
+  body: Row(
+    children: [
+ 
+       const DesktopSidebar(),
+      
+      Expanded(child: content),
+    ],
+  ),
+);
+}
+}
