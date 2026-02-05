@@ -107,7 +107,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1E3A5F),
+      backgroundColor: const Color.fromARGB(255, 233, 233, 233),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(54.0),
@@ -120,11 +120,11 @@ class _PasskeyLockState extends State<PasskeyLock> {
                Image.asset('assets/logo_tr.png',
                                 width: 200),
               const SizedBox(height: 24),
-              const Text(
+            const Text(
                 'Enter your passkey to unlock',
                 style: TextStyle(
                   fontSize: 16,
-                  color:  Color.fromARGB(255, 41, 41, 41),
+                  color: Color.fromARGB(255, 41, 41, 41),
                 ),
               ),
               const SizedBox(height: 40),
@@ -141,9 +141,8 @@ class _PasskeyLockState extends State<PasskeyLock> {
                   letterSpacing: 2,
                 ),
                 decoration: InputDecoration(
-              
                   filled: true,
-                  fillColor:const Color.fromARGB(255, 255, 255, 255),
+                  fillColor: const Color.fromARGB(255, 255, 255, 255),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: const BorderSide(color: Color(0xFF8DC6FB)),
@@ -158,7 +157,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                     borderSide: const BorderSide(
-                     color: Color.fromARGB(255, 33, 33, 33),
+                      color: Color.fromARGB(255, 33, 33, 33),
                       width: 1,
                     ),
                   ),
@@ -206,7 +205,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _verifyPasskey,
                   style: ElevatedButton.styleFrom(
-                     backgroundColor: const Color.fromARGB(255, 176, 176, 176),
+                    backgroundColor: const Color.fromARGB(255, 176, 176, 176),
                     disabledBackgroundColor: const Color(0xFF708090),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -224,7 +223,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                           ),
                         )
                       : const Text(
-                          'Unlock',
+                          'Log In',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -245,7 +244,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                       children: [
                         Icon(
                           Icons.fingerprint,
-                           color: Color.fromARGB(255, 55, 55, 55),
+                          color: Color.fromARGB(255, 55, 55, 55),
                           size: 24,
                         ),
                         SizedBox(width: 8),
