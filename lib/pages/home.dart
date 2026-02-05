@@ -1,14 +1,10 @@
 import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/multiple_ledger.dart';
-import 'package:e_akshar/pages/salary.dart';
 import 'package:flutter/material.dart';
 import 'package:e_akshar/backups/reports_fld.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/pages/profile.dart';
-import 'package:e_akshar/pages/agencies.dart';
-import 'package:e_akshar/pages/client.dart';
-import 'package:e_akshar/pages/inventory.dart';
 import 'package:e_akshar/pages/notification.dart';
 import 'package:e_akshar/pages/portfolio.dart';
 import 'package:e_akshar/pages/txns.dart';
