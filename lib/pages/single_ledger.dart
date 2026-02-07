@@ -39,6 +39,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   final TextEditingController openingBalanceController =
       TextEditingController();
   final TextEditingController parentFolderController = TextEditingController();
+  final TextEditingController msmeController = TextEditingController();
+  final TextEditingController contactController = TextEditingController();
+  final TextEditingController emailController = TextEditingController();
 
   @override
   void initState() {
@@ -68,6 +71,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         bankAcNoController.text = data['bankAcNo'] ?? '';
         openingBalanceController.text =
             (data['openingBalance']?.toString() ?? '0');
+        msmeController.text = data['msme'] ?? '';
+        contactController.text = data['contact'] ?? '';
+        emailController.text = data['email'] ?? '';
 
         setState(() {
           _loadedLedgerId = ledgerId;
@@ -92,6 +98,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
     bankAcNoController.dispose();
     openingBalanceController.dispose();
     parentFolderController.dispose();
+    msmeController.dispose();
+    contactController.dispose();
+    emailController.dispose();
     super.dispose();
   }
 
@@ -163,6 +172,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                   _buildDetailRow('Bank A/c No.', ledger['bankAcNo'] ?? ''),
                   _buildDetailRow('Opening Balance',
                       (ledger['openingBalance']?.toString() ?? '0')),
+                  _buildDetailRow('MSME Reg. No.', ledger['msme'] ?? ''),
+                  _buildDetailRow('Contact', ledger['contact'] ?? ''),
+                  _buildDetailRow('Email', ledger['email'] ?? ''),
                   _buildDetailRow(
                       'Created',
                       ledger['createdAt'] != null
@@ -249,6 +261,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         bankAcNoController.clear();
         openingBalanceController.clear();
         parentFolderController.clear();
+        msmeController.clear();
+        contactController.clear();
+        emailController.clear();
         _loadedLedgerId = null;
       }
     } else if (isEdit &&
@@ -365,6 +380,32 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: msmeController,
+            decoration: const InputDecoration(
+              labelText: 'MSME Reg. No.',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: contactController,
+            decoration: const InputDecoration(
+              labelText: 'Contact',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.phone,
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: emailController,
+            decoration: const InputDecoration(
+              labelText: 'Email',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.emailAddress,
+          ),
           const SizedBox(height: 30),
           Row(
             children: [
@@ -379,6 +420,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                     salesTaxNoController.text.trim(),
                     bankAcNoController.text.trim(),
                     openingBalanceController.text.trim(),
+                    msmeController.text.trim(),
+                    contactController.text.trim(),
+                    emailController.text.trim(),
                     [],
                     isEdit: isEdit),
                 style: ElevatedButton.styleFrom(
@@ -696,6 +740,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
       String salesTaxNo,
       String bankAcNo,
       String openingBalance,
+      String msme,
+      String contact,
+      String email,
       List<String> groupPath,
       {required bool isEdit}) async {
     if (name.trim().isEmpty) {
@@ -721,6 +768,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         'salesTaxNo': salesTaxNo.trim(),
         'bankAcNo': bankAcNo.trim(),
         'openingBalance': double.tryParse(openingBalance.trim()) ?? 0.0,
+        'msme': msme.trim(),
+        'contact': contact.trim(),
+        'email': email.trim(),
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };

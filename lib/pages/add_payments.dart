@@ -736,8 +736,9 @@ class _AddPaymentState extends State<AddPayment> {
                         keyboardType: TextInputType.number,
                         validator: (v) {
                           if (v?.isEmpty ?? true) return 'Enter amount';
-                          if (double.tryParse(v!) == null)
+                          if (double.tryParse(v!) == null) {
                             return 'Invalid amount';
+                          }
                           return null;
                         },
                       ),

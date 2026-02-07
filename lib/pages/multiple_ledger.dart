@@ -38,6 +38,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
   final TextEditingController panItController = TextEditingController();
   final TextEditingController salesTaxController = TextEditingController();
   final TextEditingController bankAcController = TextEditingController();
+  final TextEditingController msmeController = TextEditingController();
+  final TextEditingController contactController = TextEditingController();
+  final TextEditingController emailController = TextEditingController();
   bool _showLedgerSearch = false;
   bool _showGroupSearch = false;
 
@@ -56,6 +59,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
     panItController.dispose();
     salesTaxController.dispose();
     bankAcController.dispose();
+    msmeController.dispose();
+    contactController.dispose();
+    emailController.dispose();
     openingBalanceController.dispose();
     _mobileRebuildCallback = null;
     super.dispose();
@@ -77,6 +83,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
     salesTaxController.clear();
     bankAcController.clear();
     openingBalanceController.clear();
+    msmeController.clear();
+    contactController.clear();
+    emailController.clear();
     selectedParentFolder = null;
     _ledgerDataLoaded = false;
   }
@@ -97,6 +106,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
     salesTaxController.text = data['salesTaxNo'] ?? '';
     bankAcController.text = data['bankAcNo'] ?? '';
     openingBalanceController.text = data['openingBalance']?.toString() ?? '';
+    msmeController.text = data['msme'] ?? '';
+    contactController.text = data['contact'] ?? '';
+    emailController.text = data['email'] ?? '';
     selectedParentFolder = data['parentFolder'];
     setState(() {});
   }
@@ -174,6 +186,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                         'Bank A/c No.', ledger['bankAcNo'] ?? 'N/A'),
                     _buildDetailRow('Opening Balance',
                         ledger['openingBalance']?.toString() ?? '0'),
+                    _buildDetailRow('MSME Reg. No.', ledger['msme'] ?? 'N/A'),
+                    _buildDetailRow('Contact', ledger['contact'] ?? 'N/A'),
+                    _buildDetailRow('Email', ledger['email'] ?? 'N/A'),
                     _buildDetailRow('Created',
                         ledger['createdAt']?.toDate().toString() ?? 'N/A'),
                     const SizedBox(height: 30),
@@ -353,6 +368,32 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               border: OutlineInputBorder(),
             ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: msmeController,
+            decoration: const InputDecoration(
+              labelText: 'MSME Reg. No.',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: contactController,
+            decoration: const InputDecoration(
+              labelText: 'Contact',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.phone,
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: emailController,
+            decoration: const InputDecoration(
+              labelText: 'Email',
+              border: OutlineInputBorder(),
+            ),
+            keyboardType: TextInputType.emailAddress,
           ),
           const SizedBox(height: 30),
           Row(
@@ -737,6 +778,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
         'bankAcNo': bankAcController.text.trim(),
         'openingBalance':
             double.tryParse(openingBalanceController.text.trim()) ?? 0.0,
+        'msme': msmeController.text.trim(),
+        'contact': contactController.text.trim(),
+        'email': emailController.text.trim(),
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
