@@ -91,7 +91,6 @@ class PdfGenerator {
 
     String words = '${_numberToWords(rupees)} Rupees';
     if (paise > 0) {
-
       words += ' and ${_numberToWords(paise)} Paise';
     }
     words += ' Only';
@@ -113,106 +112,101 @@ class PdfGenerator {
     required String roundOff,
     required String grandTotal,
     required List<Map<String, String>> products,
-     required String voucherType,
+    required String voucherType,
     required String parentFolder,
     String? existingBillId,
     Map<String, dynamic>? billData,
   }) async {
-
-      try {
-    // ✅ CHECK FOR DUPLICATE BILL NUMBER (only in create mode)
-    if (existingBillId == null) {
-      final duplicateCheck = await FirebaseFirestore.instance
-          .collection('bills')
-          .where('billNo', isEqualTo: billNo)
-          .limit(1)
-          .get();
-
-      if (duplicateCheck.docs.isNotEmpty) {
-        throw Exception('Bill #$billNo already exists! Please use a different bill number.');
-      }
-    }
-    // Load the logo image
-
-    final logoData = await rootBundle.load('assets/AksharBill.png');
-    final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
-    final PdfPageFormat pageFormat = PdfPageFormat.a4;
-
-    final pdf = pw.Document();
-
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: pw.EdgeInsets.all(10),
-        header: (context) => context.pageNumber == 1
-            ? pw.Column(
-                children: [
-                  _buildHeader(logoImage),
-                  _buildPartyAndBillBlock(clientName, clientAddress,
-                      clientGstin, billNo, lrNo, date),
-                ],
-              )
-            : pw.Container(),
-        build: (context) => [
-          _buildItemsGrid(products: products),
-          _buildBottomBlock(
-            discount: discount,
-            total: total,
-            sgst: sgst,
-            cgst: cgst,
-            igst: igst,
-            roundOff: roundOff,
-            grandTotal: grandTotal,
-          ),
-          _buildTermsAndSign(logoImage),
-        ],
-      ),
-    );
-
-
-        // ✅ FIXED: Print first, save second
-  
-    final bytes = await pdf.save();
-    final dir = await getApplicationDocumentsDirectory();
-    final file = File('${dir.path}/bill_$billNo.pdf');
-    await file.writeAsBytes(bytes);
-
-
-  
-
-    // 2) 🔥 UPLOAD PDF TO FIREBASE STORAGE
     try {
-      final storageRef = FirebaseStorage.instance
-          .ref()
-          .child('bills/$billNo/bill_$billNo.pdf');
+      // ✅ CHECK FOR DUPLICATE BILL NUMBER (only in create mode)
+      if (existingBillId == null) {
+        final duplicateCheck = await FirebaseFirestore.instance
+            .collection('bills')
+            .where('billNo', isEqualTo: billNo)
+            .limit(1)
+            .get();
 
-      await storageRef.putFile(file);
-      final pdfUrl = await storageRef.getDownloadURL();
+        if (duplicateCheck.docs.isNotEmpty) {
+          throw Exception(
+              'Bill #$billNo already exists! Please use a different bill number.');
+        }
+      }
+      // Load the logo image
 
-      // 3) SAVE METADATA + PDF URL TO FIRESTORE
-      await FirebaseFirestore.instance.collection('bills').add({
-     'billNo':billNo,
-        'lrNo': lrNo,
-        'date': date,
-        'clientName': clientName,
-        'clientGstin': clientGstin,
-        'clientAddress': clientAddress,
-        'voucherType': voucherType,
-        'parentFolder': parentFolder,
-        'products': products,
-        'discount': discount,
-        'total': total,
-        'sgst': sgst,
-        'cgst': cgst,
-        'igst': igst,
-        'roundOff': roundOff,
-        'grandTotal': grandTotal,
+      final logoData = await rootBundle.load('assets/AksharBill.png');
+      final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
+      final PdfPageFormat pageFormat = PdfPageFormat.a4;
 
-        'createdAt': DateTime.now(),
-        'url': pdfUrl, // Placeholder for PDF URL
-        
-      }); //
-       
+      final pdf = pw.Document();
+
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: pw.EdgeInsets.all(10),
+          header: (context) => context.pageNumber == 1
+              ? pw.Column(
+                  children: [
+                    _buildHeader(logoImage),
+                    _buildPartyAndBillBlock(clientName, clientAddress,
+                        clientGstin, billNo, lrNo, date),
+                  ],
+                )
+              : pw.Container(),
+          build: (context) => [
+            _buildItemsGrid(products: products),
+            _buildBottomBlock(
+              discount: discount,
+              total: total,
+              sgst: sgst,
+              cgst: cgst,
+              igst: igst,
+              roundOff: roundOff,
+              grandTotal: grandTotal,
+            ),
+            _buildTermsAndSign(logoImage),
+          ],
+        ),
+      );
+
+      // ✅ FIXED: Print first, save second
+
+      final bytes = await pdf.save();
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File('${dir.path}/bill_$billNo.pdf');
+      await file.writeAsBytes(bytes);
+
+      // 2) 🔥 UPLOAD PDF TO FIREBASE STORAGE
+      try {
+        final storageRef = FirebaseStorage.instance
+            .ref()
+            .child('bills/$billNo/bill_$billNo.pdf');
+
+        await storageRef.putFile(file);
+        final pdfUrl = await storageRef.getDownloadURL();
+
+        // 3) SAVE METADATA + PDF URL TO FIRESTORE
+        await FirebaseFirestore.instance.collection('bills').add({
+          'billNo': billNo,
+          'lrNo': lrNo,
+          'date': date,
+          'clientName': clientName,
+          'clientGstin': clientGstin,
+          'clientAddress': clientAddress,
+          'voucherType': voucherType,
+          'parentFolder': parentFolder,
+          'products': products,
+          'discount': discount,
+          'total': total,
+          'sgst': sgst,
+          'cgst': cgst,
+          'igst': igst,
+          'roundOff': roundOff,
+          'grandTotal': grandTotal,
+
+          'createdAt': DateTime.now(),
+          'url': pdfUrl, // Placeholder for PDF URL
+        }); //
+
         // ✅ DEFINE billData HERE (THIS WAS MISSING!)
         final Map<String, dynamic> billData = {
           'billNo': billNo,
@@ -235,34 +229,30 @@ class PdfGenerator {
           'updatedAt': DateTime.now(),
         };
 
-
-           // ✅ UPDATE OR CREATE
-      if (existingBillId != null) {
-        // Edit mode: Update existing document
-        await FirebaseFirestore.instance
-            .collection('bills')
-            .doc(existingBillId)
-            .update(billData);
-        print("✅ Bill updated in Firestore");
-      } else {
-        // Create mode: Add new document
-        billData['createdAt'] = DateTime.now();
-        await FirebaseFirestore.instance
-            .collection('bills')
-            .add(billData);
-        print("✅ Bill created in Firestore");
+        // ✅ UPDATE OR CREATE
+        if (existingBillId != null) {
+          // Edit mode: Update existing document
+          await FirebaseFirestore.instance
+              .collection('bills')
+              .doc(existingBillId)
+              .update(billData);
+          print("✅ Bill updated in Firestore");
+        } else {
+          // Create mode: Add new document
+          billData['createdAt'] = DateTime.now();
+          await FirebaseFirestore.instance.collection('bills').add(billData);
+          print("✅ Bill created in Firestore");
+        }
+      } catch (e) {
+        print("❌ Firebase error: $e");
+        rethrow;
       }
-    } catch (e) {
-      print("❌ Firebase error: $e");
+    } catch (e, stackTrace) {
+      print("❌ PDF Generation Error: $e");
+      print("Stack trace: $stackTrace");
       rethrow;
     }
-  } catch (e, stackTrace) {
-    print("❌ PDF Generation Error: $e");
-    print("Stack trace: $stackTrace");
-    rethrow;
-  }
 
-  
     // 4) OPEN PDF LOCALLY
   }
 
@@ -280,7 +270,7 @@ class PdfGenerator {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'GSTIN: 24ASBPM9504C1Z4',
+                'GSTIN: 24APMPM3119F1Z2',
                 style: pw.TextStyle(
                   fontSize: 11,
                   fontWeight: pw.FontWeight.bold,
@@ -321,7 +311,7 @@ class PdfGenerator {
             mainAxisAlignment: pw.MainAxisAlignment.center,
             children: [
               pw.Image(logoImage,
-                  width: 400, height: 133.33), // Adjust width/height as needed
+                  width: 300, height: 100), // Adjust width/height as needed
             ],
           ),
           pw.SizedBox(height: 4),
@@ -746,10 +736,9 @@ class PdfGenerator {
           pw.Expanded(
             flex: 1,
             child: pw.Table(
-           
               border: pw.TableBorder.all(width: 1, color: PdfColors.black),
               columnWidths: const {
-                0: pw.FlexColumnWidth(2), 
+                0: pw.FlexColumnWidth(2),
                 1: pw.FlexColumnWidth(1),
               },
               children: [
@@ -794,7 +783,7 @@ class PdfGenerator {
   }
 
   // ---------- TERMS & SIGNATURE ----------
-static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
+  static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 12),
       decoration: pw.BoxDecoration(
@@ -862,7 +851,7 @@ static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
                     ),
                     pw.SizedBox(height: 4),
                     if (logoImage != null)
-                      pw.Image(logoImage, width: 150, height: 50),
+                      pw.Image(logoImage, width: 120, height: 40),
                   ],
                 ),
               ),
@@ -873,7 +862,9 @@ static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
           pw.Center(
             child: pw.Text(
               'This is a Computer Generated Bill and Does Not Require Signature.',
-              style: const pw.TextStyle(fontSize: 10,),
+              style: const pw.TextStyle(
+                fontSize: 10,
+              ),
               textAlign: pw.TextAlign.center,
             ),
           ),

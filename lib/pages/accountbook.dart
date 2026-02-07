@@ -22,7 +22,7 @@ class _AccountBookState extends State<AccountBook> {
   String _selectedLedgerName = '';
   List<Map<String, dynamic>> _ledgers = [];
   List<Map<String, dynamic>> _transactions = [];
-    late FocusNode _ledgerSearchFocusNode;
+  late FocusNode _ledgerSearchFocusNode;
   bool _isLoading = true;
   double _openingBalance = 0;
   double _closingBalance = 0;
@@ -44,7 +44,7 @@ class _AccountBookState extends State<AccountBook> {
   @override
   void dispose() {
     _ledgerSearchController.dispose();
-      _ledgerSearchFocusNode.dispose(); // ✅ Dispose
+    _ledgerSearchFocusNode.dispose(); // ✅ Dispose
     super.dispose();
   }
 
@@ -367,6 +367,7 @@ class _AccountBookState extends State<AccountBook> {
       },
     );
   }
+
 // Date picker for start date
   Future<void> _selectStartDate() async {
     final DateTime? picked = await showDatePicker(
@@ -529,7 +530,7 @@ class _AccountBookState extends State<AccountBook> {
         children: [
           Row(
             children: [
-            const SizedBox(width: 12),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -557,55 +558,46 @@ class _AccountBookState extends State<AccountBook> {
                   ],
                 ),
               ),
-                    if (selectedLedger['gstin'].toString().isNotEmpty) ...[
-            
-            Expanded(
-              child: Column(
-              children: [
-              
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                   
-                      Text(
-                        'GSTIN',
-                        style: AppWidget.boldTextFieldStyle().copyWith(
-                          fontSize: 13,
-                          color: const Color.fromARGB(255, 52, 52, 52),
-                        ),
-                      
-                    ),
-                  ],
-                ),
-               const SizedBox(height: 2),
-               Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                Text(
-                  selectedLedger['gstin'],
-                  style: AppWidget.boldTextFieldStyle().copyWith(
-                    fontSize: 14,
-                    color: const Color(0xFF1A2D90),
+              if (selectedLedger['gstin'].toString().isNotEmpty) ...[
+                Expanded(
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            'GSTIN',
+                            style: AppWidget.boldTextFieldStyle().copyWith(
+                              fontSize: 13,
+                              color: const Color.fromARGB(255, 52, 52, 52),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            selectedLedger['gstin'],
+                            style: AppWidget.boldTextFieldStyle().copyWith(
+                              fontSize: 14,
+                              color: const Color(0xFF1A2D90),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                ],
-               ),
               ],
-              ),
-              
-            ),
-                    
-              
-                    ],
-            ],
-              ),
             ],
           ),
+        ],
+      ),
     );
-       
-      
-    
   }
+
   Future<void> _loadLedgers() async {
     try {
       final snapshot =
@@ -738,44 +730,43 @@ class _AccountBookState extends State<AccountBook> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        
         // Search Input
-        if(_searching)
-        Container(
-          margin: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF8DC6FB), width: 1.5),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: TextField(
-            controller: _ledgerSearchController,
-            focusNode: _ledgerSearchFocusNode, 
-            decoration: InputDecoration(
-              hintText: _selectedLedgerName.isEmpty
-                  ? 'Search a ledger...'
-                  : _selectedLedgerName,
-              prefixIcon: const Icon(Icons.search, color: Color(0xFF1A2D90)),
-              suffixIcon: _ledgerSearchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, color: Colors.grey),
-                      onPressed: _clearLedgerSearch,
-                    )
-                  : null,
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 20,
-              ),
-              filled: false,
+        if (_searching)
+          Container(
+            margin: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFF8DC6FB), width: 1.5),
+              borderRadius: BorderRadius.circular(10),
             ),
-            onChanged: (value) {
-              setState(() {
-                _ledgerSearchQuery = value;
-              });
-            },
+            child: TextField(
+              controller: _ledgerSearchController,
+              focusNode: _ledgerSearchFocusNode,
+              decoration: InputDecoration(
+                hintText: _selectedLedgerName.isEmpty
+                    ? 'Search a ledger...'
+                    : _selectedLedgerName,
+                prefixIcon: const Icon(Icons.search, color: Color(0xFF1A2D90)),
+                suffixIcon: _ledgerSearchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, color: Colors.grey),
+                        onPressed: _clearLedgerSearch,
+                      )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 20,
+                ),
+                filled: false,
+              ),
+              onChanged: (value) {
+                setState(() {
+                  _ledgerSearchQuery = value;
+                });
+              },
+            ),
           ),
-        ),
-             if (_ledgerSearchQuery.isNotEmpty && filteredLedgers.isNotEmpty)
+        if (_ledgerSearchQuery.isNotEmpty && filteredLedgers.isNotEmpty)
           Container(
             constraints: const BoxConstraints(maxHeight: 200),
             margin: const EdgeInsets.only(
@@ -838,11 +829,11 @@ class _AccountBookState extends State<AccountBook> {
               },
             ),
           ),
-     
-        if(!_searching) const SizedBox(height: 10),
+
+        if (!_searching) const SizedBox(height: 10),
         _buildLedgerDetailsCard(),
         // ✅ Results Dropdown (shows when searching)
-    ],
+      ],
     );
   }
 
@@ -909,7 +900,7 @@ class _AccountBookState extends State<AccountBook> {
     return DateTime.now();
   }
 
-Future<void> _printLedgerAccount() async {
+  Future<void> _printLedgerAccount() async {
     if (_transactions.isEmpty) {
       CustomSnackBar.show(
         context,
@@ -1051,7 +1042,6 @@ Future<void> _printLedgerAccount() async {
         // Ledger Name Section
         pw.Container(
           alignment: pw.Alignment.center,
-      
           child: pw.Column(
             children: [
               pw.Text(
@@ -1081,7 +1071,7 @@ Future<void> _printLedgerAccount() async {
             ),
           ),
 
-         pw.SizedBox(height: 4),
+        pw.SizedBox(height: 4),
 
         // Address
         if ((ledger['msmeRg']?.toString() ?? '').isNotEmpty)
@@ -1093,8 +1083,8 @@ Future<void> _printLedgerAccount() async {
               style: const pw.TextStyle(fontSize: 12),
             ),
           ),
-         pw.SizedBox(height: 4),
-          // Address
+        pw.SizedBox(height: 4),
+        // Address
         if ((ledger['contact']?.toString() ?? '').isNotEmpty)
           pw.Container(
             width: 400,
@@ -1104,7 +1094,7 @@ Future<void> _printLedgerAccount() async {
               style: const pw.TextStyle(fontSize: 12),
             ),
           ),
-       pw.SizedBox(height: 4),
+        pw.SizedBox(height: 4),
         if ((ledger['email']?.toString() ?? '').isNotEmpty)
           pw.Container(
             width: 400,
@@ -1114,7 +1104,6 @@ Future<void> _printLedgerAccount() async {
               style: const pw.TextStyle(fontSize: 12),
             ),
           ),
-      
 
         pw.SizedBox(height: 8),
 
@@ -1145,7 +1134,7 @@ Future<void> _printLedgerAccount() async {
           decoration: const pw.BoxDecoration(
             border: pw.Border(
               bottom: pw.BorderSide(width: 0.5, color: PdfColors.black),
-                top: pw.BorderSide(width: 0.5, color: PdfColors.black),
+              top: pw.BorderSide(width: 0.5, color: PdfColors.black),
             ),
           ),
           padding: const pw.EdgeInsets.all(2),
@@ -1318,7 +1307,7 @@ Future<void> _printLedgerAccount() async {
         pw.SizedBox(height: 4),
 
         // Divider before totals
-          pw.Container(
+        pw.Container(
           margin: const pw.EdgeInsets.only(left: 400),
           child: pw.Column(
             children: [
@@ -1326,7 +1315,6 @@ Future<void> _printLedgerAccount() async {
             ],
           ),
         ),
-
 
         pw.SizedBox(height: 4),
 
@@ -1378,8 +1366,8 @@ Future<void> _printLedgerAccount() async {
           child: pw.Row(
             children: [
               pw.Expanded(flex: 80, child: pw.SizedBox()),
-                   pw.Expanded(flex: 15, child: pw.SizedBox()),
-             pw.Expanded(
+              pw.Expanded(flex: 15, child: pw.SizedBox()),
+              pw.Expanded(
                 flex: 15,
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
@@ -1387,7 +1375,6 @@ Future<void> _printLedgerAccount() async {
                     (totalDebit - totalCredit).toStringAsFixed(2),
                     style: pw.TextStyle(
                       fontSize: 10,
-                     
                     ),
                   ),
                 ),
@@ -1401,19 +1388,18 @@ Future<void> _printLedgerAccount() async {
           margin: const pw.EdgeInsets.only(left: 400),
           child: pw.Column(
             children: [
-              pw.Container(height: 1  , color: PdfColors.black),
-             
+              pw.Container(height: 1, color: PdfColors.black),
             ],
           ),
         ),
 
-           // Total Row
+        // Total Row
         pw.Padding(
           padding: const pw.EdgeInsets.symmetric(vertical: 2),
           child: pw.Row(
             children: [
               pw.Expanded(flex: 80, child: pw.SizedBox()),
-                 pw.Expanded(
+              pw.Expanded(
                 flex: 15,
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
@@ -1426,7 +1412,6 @@ Future<void> _printLedgerAccount() async {
                   ),
                 ),
               ),
-           
               pw.Expanded(
                 flex: 15,
                 child: pw.Align(
@@ -1443,7 +1428,6 @@ Future<void> _printLedgerAccount() async {
             ],
           ),
         ),
-
 
         pw.SizedBox(height: 8),
 
@@ -1484,10 +1468,10 @@ Future<void> _printLedgerAccount() async {
         ),
 
         pw.SizedBox(height: 20),
-
-   ],
+      ],
     );
   }
+
 // Helper method for header cells
   static pw.Widget _buildHeaderCell(String text, {pw.Alignment? align}) {
     return pw.Container(
@@ -1528,6 +1512,7 @@ Future<void> _printLedgerAccount() async {
       ),
     );
   }
+
   // Helper method for simple header cells
   static pw.Widget _simpleHeaderCell(String text) {
     return pw.Container(
@@ -1596,7 +1581,7 @@ Future<void> _printLedgerAccount() async {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'GSTIN: 24ASBPM9504C1Z4',
+                'GSTIN: 24APMPM3119F1Z2',
                 style: pw.TextStyle(
                   fontSize: 11,
                   fontWeight: pw.FontWeight.bold,
@@ -1637,7 +1622,7 @@ Future<void> _printLedgerAccount() async {
             mainAxisAlignment: pw.MainAxisAlignment.center,
             children: [
               pw.Image(logoImage,
-                  width: 400, height: 133.33), // Adjust width/height as needed
+                  width: 300, height: 100), // Adjust width/height as needed
             ],
           ),
           pw.SizedBox(height: 4),
@@ -1684,14 +1669,13 @@ Future<void> _printLedgerAccount() async {
         elevation: 0,
         iconTheme: const IconThemeData(color: Color.fromARGB(255, 51, 51, 51)),
         actions: [
-          IconButton(onPressed: 
-           () {
+          IconButton(
+            onPressed: () {
               setState(() {
                 _searching = !_searching;
                 if (!_searching) {
                   _clearLedgerSearch();
-                }
-                 else {
+                } else {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     _ledgerSearchFocusNode.requestFocus();
                   });
@@ -1704,33 +1688,33 @@ Future<void> _printLedgerAccount() async {
             ),
             tooltip: _searching ? 'Close Search' : 'Search Ledger',
           ),
-           if (_selectedLedgerName.isNotEmpty)
-          IconButton(
-            icon: Stack(
-              children: [
-                const Icon(
-                  Icons.filter_list,
-                  color: Color.fromARGB(255, 83, 83, 83),
-                ),
-                // Show indicator dot if filter is active
-                if (_filterStartDate != null && _filterEndDate != null)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF1A2D90),
-                        shape: BoxShape.circle,
+          if (_selectedLedgerName.isNotEmpty)
+            IconButton(
+              icon: Stack(
+                children: [
+                  const Icon(
+                    Icons.filter_list,
+                    color: Color.fromARGB(255, 83, 83, 83),
+                  ),
+                  // Show indicator dot if filter is active
+                  if (_filterStartDate != null && _filterEndDate != null)
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      child: Container(
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF1A2D90),
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
+              tooltip: 'Filter by Date',
+              onPressed: _showFilterDialog,
             ),
-            tooltip: 'Filter by Date',
-            onPressed: _showFilterDialog,
-          ),
           if (_selectedLedgerName.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.print,
@@ -1808,9 +1792,7 @@ Future<void> _printLedgerAccount() async {
                                 BoxShadow(
                                   color: Colors.grey.withOpacity(0.15),
                                   blurRadius: 6,
-                   
-              
-                       spreadRadius: 1,
+                                  spreadRadius: 1,
                                 ),
                               ],
                             ),
@@ -1838,14 +1820,10 @@ Future<void> _printLedgerAccount() async {
                               ],
                             ),
                           ),
-                          
                         ),
-
                       ],
                     ),
                   ),
-
-                  
 
                   const SizedBox(height: 20),
 
@@ -1899,7 +1877,7 @@ Future<void> _printLedgerAccount() async {
                                       ),
                                     ),
                                   ),
-                                      SizedBox(
+                                  SizedBox(
                                     width: 180,
                                     child: Text(
                                       'Particulars',
@@ -1910,17 +1888,17 @@ Future<void> _printLedgerAccount() async {
                                       ),
                                     ),
                                   ),
-                                    SizedBox(
-                                      width: 120,
-                                      child: Text(
-                                        'Voucher Type',
-                                        style: AppWidget.boldTextFieldStyle()
-                                            .copyWith(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                        ),
+                                  SizedBox(
+                                    width: 120,
+                                    child: Text(
+                                      'Voucher Type',
+                                      style: AppWidget.boldTextFieldStyle()
+                                          .copyWith(
+                                        color: Colors.white,
+                                        fontSize: 12,
                                       ),
                                     ),
+                                  ),
                                   SizedBox(
                                     width: 120,
                                     child: Text(
@@ -1932,7 +1910,7 @@ Future<void> _printLedgerAccount() async {
                                       ),
                                     ),
                                   ),
-                                SizedBox(
+                                  SizedBox(
                                     width: 120,
                                     child: Text(
                                       'Debit',
@@ -1995,9 +1973,10 @@ Future<void> _printLedgerAccount() async {
                                         final date =
                                             transaction['date']?.toString() ??
                                                 'N/A';
-                                        final voucherType = transaction['voucherType']
-                                                ?.toString() ??
-                                            '';
+                                        final voucherType =
+                                            transaction['voucherType']
+                                                    ?.toString() ??
+                                                '';
                                         final voucherNo =
                                             transaction['voucherNo']
                                                     ?.toString() ??
@@ -2044,7 +2023,7 @@ Future<void> _printLedgerAccount() async {
                                                       .copyWith(fontSize: 12),
                                                 ),
                                               ),
-                                                 SizedBox(
+                                              SizedBox(
                                                 width: 180,
                                                 child: Text(
                                                   description,
@@ -2055,7 +2034,7 @@ Future<void> _printLedgerAccount() async {
                                                       TextOverflow.ellipsis,
                                                 ),
                                               ),
-                                               SizedBox(
+                                              SizedBox(
                                                 width: 120,
                                                 child: Text(
                                                   voucherType,
@@ -2066,8 +2045,7 @@ Future<void> _printLedgerAccount() async {
                                                       TextOverflow.ellipsis,
                                                 ),
                                               ),
-                                             
-                                               GestureDetector(
+                                              GestureDetector(
                                                 onTap: () {
                                                   print(
                                                       '📱 Voucher tapped: $voucherNo');
@@ -2110,32 +2088,36 @@ Future<void> _printLedgerAccount() async {
                                                 },
                                                 child: SizedBox(
                                                   width: 120,
-                                                  child: Padding(padding: EdgeInsets.symmetric(vertical: 5),
-                                                   child:
-                                                Text(
-                                                  voucherNo,
-                                                  style: AppWidget
-                                                          .lightTextFieldStyle()
-                                                      .copyWith(
-                                                    fontSize: 12,
-                                                    color:
-                                                        const Color(0xFF1A2D90),
-                                                    fontWeight: FontWeight.w600,
-                                                    decoration: (transaction['pdfUrl']
-                                                                      ?.toString() ??
-                                                                  '')
-                                                              .isNotEmpty
-                                                          ? TextDecoration
-                                                              .underline
-                                                          : null,
+                                                  child: Padding(
+                                                    padding:
+                                                        EdgeInsets.symmetric(
+                                                            vertical: 5),
+                                                    child: Text(
+                                                      voucherNo,
+                                                      style: AppWidget
+                                                              .lightTextFieldStyle()
+                                                          .copyWith(
+                                                        fontSize: 12,
+                                                        color: const Color(
+                                                            0xFF1A2D90),
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        decoration:
+                                                            (transaction['pdfUrl']
+                                                                            ?.toString() ??
+                                                                        '')
+                                                                    .isNotEmpty
+                                                                ? TextDecoration
+                                                                    .underline
+                                                                : null,
+                                                      ),
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
                                                   ),
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                                ),
                                                 ),
                                               ),
-                                            SizedBox(
+                                              SizedBox(
                                                 width: 120,
                                                 child: Text(
                                                   debit > 0
@@ -2276,7 +2258,7 @@ Future<void> _printLedgerAccount() async {
                                     ),
                                   ),
                                 ),
-                                   Expanded(
+                                Expanded(
                                   flex: 3,
                                   child: Text(
                                     'Particulars',
@@ -2287,7 +2269,7 @@ Future<void> _printLedgerAccount() async {
                                     ),
                                   ),
                                 ),
-                                   Expanded(
+                                Expanded(
                                   flex: 3,
                                   child: Text(
                                     'Voucher Type',
@@ -2298,7 +2280,6 @@ Future<void> _printLedgerAccount() async {
                                     ),
                                   ),
                                 ),
-                             
                                 Expanded(
                                   flex: 3,
                                   child: Text(
@@ -2310,7 +2291,7 @@ Future<void> _printLedgerAccount() async {
                                     ),
                                   ),
                                 ),
-                               Expanded(
+                                Expanded(
                                   flex: 2,
                                   child: Text(
                                     'Debit',
@@ -2334,7 +2315,6 @@ Future<void> _printLedgerAccount() async {
                                     ),
                                   ),
                                 ),
-                             
                               ],
                             ),
                           ),
@@ -2426,7 +2406,7 @@ Future<void> _printLedgerAccount() async {
                                                   .copyWith(fontSize: 15),
                                             ),
                                           ),
-                                                // Particulars
+                                          // Particulars
                                           Expanded(
                                             flex: 3,
                                             child: Text(
@@ -2437,7 +2417,7 @@ Future<void> _printLedgerAccount() async {
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
-                                                   // Voucher Types
+                                          // Voucher Types
                                           Expanded(
                                             flex: 2,
                                             child: Text(
@@ -2448,8 +2428,6 @@ Future<void> _printLedgerAccount() async {
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
-                                          
-
 
                                           // Voucher No
                                           // ✅ FIXED: Voucher No Column - No nested Expanded
@@ -2540,13 +2518,13 @@ Future<void> _printLedgerAccount() async {
                                                         ),
                                                       ],
                                                     ),
-                                               ],
+                                                  ],
                                                 ),
                                               ),
                                             ),
                                           ),
 
-                                       // Debit
+                                          // Debit
                                           Expanded(
                                             flex: 2,
                                             child: Text(
@@ -2589,7 +2567,7 @@ Future<void> _printLedgerAccount() async {
                                               ),
                                             ),
                                           ),
-                                      ],
+                                        ],
                                       ),
                                     );
                                   },

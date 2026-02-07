@@ -129,7 +129,7 @@
 //             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
 //             children: [
 //               pw.Text(
-//                 'GSTIN: 24ASBPM9504C1Z4',
+//                 'GSTIN: 24APMPM3119F1Z2',
 //                 style: pw.TextStyle(
 //                   fontSize: 11,
 //                   fontWeight: pw.FontWeight.bold,
@@ -723,9 +723,6 @@
 //   }
 // }
 
-
-
-
 // import 'package:flutter/material.dart';
 // import 'package:intl/intl.dart';
 // import 'package:e_akshar/utils/pdf_generator.dart';
@@ -938,7 +935,6 @@
 //       );
 //     }
 //   }
-
 
 //   void _demoBill() {
 //     {
@@ -1233,7 +1229,6 @@
 //   }
 // }
 
-
 // lib/utils/pdf_generator.dart
 import 'dart:io';
 // import 'package:flutter/material.dart';
@@ -1459,7 +1454,7 @@ class PdfGenerator {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'GSTIN: 24ASBPM9504C1Z4',
+                'GSTIN: 24APMPM3119F1Z2',
                 style: pw.TextStyle(
                   fontSize: 11,
                   fontWeight: pw.FontWeight.bold,
@@ -1500,7 +1495,7 @@ class PdfGenerator {
             mainAxisAlignment: pw.MainAxisAlignment.center,
             children: [
               pw.Image(logoImage,
-                  width: 400, height: 133.33), // Adjust width/height as needed
+                  width: 300, height: 100), // Adjust width/height as needed
             ],
           ),
           pw.SizedBox(height: 4),
@@ -2028,7 +2023,7 @@ class PdfGenerator {
                     ),
                   ),
                   pw.SizedBox(width: 4),
-                  pw.Image(logoImage, width: 150, height: 50), // Adjust size
+                  pw.Image(logoImage, width: 120, height: 40), // Adjust size
                 ],
               ),
               pw.SizedBox(height: 20),

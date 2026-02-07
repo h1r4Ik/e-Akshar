@@ -110,8 +110,7 @@ class _AddBillsState extends State<AddBills> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (isEditMode && widget.billData != null) {
         _loadBillData(widget.billData!);
-      }
-      else {
+      } else {
         _getNextBillNumber();
       }
     });
@@ -138,9 +137,9 @@ class _AddBillsState extends State<AddBills> {
     } catch (e) {
       setState(() => _isLoadingClients = false);
       if (!mounted) return;
-    CustomSnackBar.show(
+      CustomSnackBar.show(
         context,
-        message: 'Ledgers couldn''nt be loaded!',
+        message: 'Ledgers couldn' 'nt be loaded!',
         type: SnackBarType.error,
       );
     }
@@ -306,6 +305,28 @@ class _AddBillsState extends State<AddBills> {
     });
   }
 
+  // ✅ CHECK FOR DUPLICATE BILL NUMBER
+  Future<bool> _isDuplicateBillNumber(String billNo) async {
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('bills')
+          .where('billNo', isEqualTo: billNo)
+          .get();
+
+      // If in edit mode, exclude the current bill from duplicate check
+      if (isEditMode && widget.billId != null) {
+        final filteredDocs =
+            snapshot.docs.where((doc) => doc.id != widget.billId).toList();
+        return filteredDocs.isNotEmpty;
+      }
+
+      return snapshot.docs.isNotEmpty;
+    } catch (e) {
+      print('❌ Error checking duplicate bill: $e');
+      return false;
+    }
+  }
+
   Future<void> _generateBill() async {
     final formState = _formKey.currentState;
     debugPrint('🚀 generateBill() STARTED');
@@ -314,7 +335,7 @@ class _AddBillsState extends State<AddBills> {
 
     if (formState == null || !formState.validate()) {
       debugPrint('❌ Validation failed');
-     CustomSnackBar.show(
+      CustomSnackBar.show(
         context,
         message: 'Please fill required fields',
         type: SnackBarType.error,
@@ -323,6 +344,20 @@ class _AddBillsState extends State<AddBills> {
       return;
     }
     debugPrint('✅ Validation passed');
+
+    // ✅ CHECK FOR DUPLICATE BILL NUMBER
+    final isDuplicate = await _isDuplicateBillNumber(_billNoController.text);
+    if (isDuplicate) {
+      if (mounted) {
+        CustomSnackBar.show(
+          context,
+          message:
+              'Bill number ${_billNoController.text} already exists! Please use a different number.',
+          type: SnackBarType.error,
+        );
+      }
+      return;
+    }
 
     final nonEmptyProducts = products
         .where(
@@ -359,18 +394,22 @@ class _AddBillsState extends State<AddBills> {
       );
 
       if (!mounted) return;
-    CustomSnackBar.show(
+      CustomSnackBar.show(
         context,
-        message: isEditMode? 
-        'Voucher updated successfully!'
-        : 'Voucher created successfully!',
+        message: isEditMode
+            ? 'Voucher updated successfully!'
+            : 'Voucher created successfully!',
         type: SnackBarType.success,
       );
 
+      // ✅ CLEAR FORM AFTER SUCCESSFUL GENERATION
+      if (!isEditMode) {
+        _clearForm();
+      }
     } catch (e) {
       if (mounted) {
         debugPrint('Bill error: $e'); // For logs
-       CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Error $e',
           type: SnackBarType.error,
@@ -516,6 +555,39 @@ class _AddBillsState extends State<AddBills> {
         ),
       ],
     );
+  }
+
+  // ✅ CLEAR FORM AFTER SUCCESSFUL GENERATION
+  void _clearForm() {
+    _billNoController.clear();
+    _lrNoController.clear();
+    _clientNameController.clear();
+    _clientGstinController.clear();
+    _clientAdressController.clear();
+    _discountController.text = '0';
+    _totalController.text = '0';
+    _sgstController.text = '0';
+    _cgstController.text = '0';
+    _igstController.text = '0';
+    _roundoffController.text = '0';
+    _grandTotalController.text = '0';
+    _selectedParentFolder = 'Uncategorized';
+    _selectedVoucherType = 'Sales';
+    _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
+
+    // Clear all product rows
+    for (final p in products) {
+      p.dispose();
+    }
+    products = [Product()];
+    _setupProductListeners(products[0]);
+
+    // Get next bill number for the next entry
+    _getNextBillNumber();
+
+    if (_autocompleteController != null) {
+      _autocompleteController!.clear();
+    }
   }
 
 // ✅ AUTO-INCREMENT BILL NUMBER

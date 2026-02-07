@@ -7,8 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
 class PaymentPdfService {
-
-      // ---------- HEADER (TOP STRIP) ----------
+  // ---------- HEADER (TOP STRIP) ----------
   static pw.Widget _buildHeader(pw.MemoryImage logoImage) {
     return pw.Container(
       decoration: pw.BoxDecoration(
@@ -22,7 +21,7 @@ class PaymentPdfService {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'GSTIN: 24ASBPM9504C1Z4',
+                'GSTIN: 24APMPM3119F1Z2',
                 style: pw.TextStyle(
                   fontSize: 11,
                   fontWeight: pw.FontWeight.bold,
@@ -63,7 +62,7 @@ class PaymentPdfService {
             mainAxisAlignment: pw.MainAxisAlignment.center,
             children: [
               pw.Image(logoImage,
-                  width: 400, height: 133.33), // Adjust width/height as needed
+                  width: 300, height: 100), // Adjust width/height as needed
             ],
           ),
           pw.SizedBox(height: 4),
@@ -95,10 +94,8 @@ class PaymentPdfService {
     );
   }
 
-
-static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
-    return            
-                pw.Container(
+  static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
+    return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 12),
       decoration: pw.BoxDecoration(
         border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -160,42 +157,38 @@ static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
                       ),
                     ),
                     pw.SizedBox(height: 4),
-                     if (logoImage != null)
-                    pw.Image(logoImage, width: 180, height: 60),
+                    if (logoImage != null)
+                      pw.Image(logoImage, width: 120, height: 40),
                   ],
                 ),
               ),
             ],
           ),
-             pw.SizedBox(height: 8),
-                      pw.Container(
-                        padding: pw.EdgeInsets.only(
-                          top: 4,
-                        ),
-                        decoration: pw.BoxDecoration(
-                          border: pw.Border(
-                              top: pw.BorderSide(
-                                  width: 1, color: PdfColors.black)),
-                        ),
-                        child: pw.Center(
-                          child: pw.Text(
-              'This is a Computer Generated Receipt and Does Not Require Signature.',
-              style:  pw.TextStyle(fontSize: 13,fontStyle: pw.FontStyle.italic ),
-                          ),
-                        ),
-                      ),
+          pw.SizedBox(height: 8),
+          pw.Container(
+            padding: pw.EdgeInsets.only(
+              top: 4,
+            ),
+            decoration: pw.BoxDecoration(
+              border: pw.Border(
+                  top: pw.BorderSide(width: 1, color: PdfColors.black)),
+            ),
+            child: pw.Center(
+              child: pw.Text(
+                'This is a Computer Generated Receipt and Does Not Require Signature.',
+                style:
+                    pw.TextStyle(fontSize: 13, fontStyle: pw.FontStyle.italic),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
   // ---------- PARTY & BILL BLOCK ----------
-  static pw.Widget _buildPartyAndBillBlock(
-      String clientName,
-      String clientAddress,
-      String clientGstin,
-      String voucherNo,
-      String date) {
+  static pw.Widget _buildPartyAndBillBlock(String clientName,
+      String clientAddress, String clientGstin, String voucherNo, String date) {
     return pw.Container(
       height: 95,
       padding: const pw.EdgeInsets.only(top: 6, bottom: 6),
@@ -260,68 +253,60 @@ static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
             ),
           ),
           // Right: Bill no / Date / LR
-          
-                   pw.Expanded(
-                        flex: 1,
-                        child: pw.Column(
-                          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                          children: [
-                            pw.Container(
-                              padding: const pw.EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 12,
-                              ),
-                              decoration: pw.BoxDecoration(
-                                border: pw.Border.all(
-                                    width: 1, color: PdfColors.black),
-                              ),
-                              child: pw.Row(
-                                mainAxisAlignment:
-                                    pw.MainAxisAlignment.spaceBetween,
-                                children: [
-                                  pw.Text('Date :',
-                                      style: const pw.TextStyle(fontSize: 13)),
-                                  pw.Text(
-                                      '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
-                                      style: const pw.TextStyle(fontSize: 13)),
-                                ],
-                              ),
-                            ),
-                            pw.Container(
-                              padding: const pw.EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 12,
-                              ),
-                              decoration: pw.BoxDecoration(
-                                border: pw.Border.all(
-                                    width: 1, color: PdfColors.black),
-                              ),
-                              child: pw.Row(
-                                mainAxisAlignment:
-                                    pw.MainAxisAlignment.spaceBetween,
-                                children: [
-                                  pw.Text(
-                                    'Receipt No.:',
-                                    style: const pw.TextStyle(fontSize: 11),
-                                  ),
-                                  pw.Text(
-                                    voucherNo,
-                                    style: const pw.TextStyle(fontSize: 13),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+
+          pw.Expanded(
+            flex: 1,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: [
+                pw.Container(
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 12,
+                  ),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(width: 1, color: PdfColors.black),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text('Date :',
+                          style: const pw.TextStyle(fontSize: 13)),
+                      pw.Text(
+                          '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                          style: const pw.TextStyle(fontSize: 13)),
+                    ],
+                  ),
+                ),
+                pw.Container(
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 12,
+                  ),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(width: 1, color: PdfColors.black),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        'Receipt No.:',
+                        style: const pw.TextStyle(fontSize: 11),
+                      ),
+                      pw.Text(
+                        voucherNo,
+                        style: const pw.TextStyle(fontSize: 13),
                       ),
                     ],
+                  ),
+                ),
+              ],
             ),
-          );
-        
-      
-    
+          ),
+        ],
+      ),
+    );
   }
-
 
   static pw.TableRow _taxRow(String label, String value) {
     return pw.TableRow(
@@ -331,9 +316,7 @@ static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              pw.Text(label,
-                  style: pw.TextStyle(
-                      fontSize: 12)),
+              pw.Text(label, style: pw.TextStyle(fontSize: 12)),
             ],
           ),
         ),
@@ -365,20 +348,19 @@ static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
     final pdf = pw.Document();
     final formattedAmount =
         double.tryParse(amount)?.toStringAsFixed(2) ?? amount;
-         final logoData = await rootBundle.load('assets/AksharBill.png');
+    final logoData = await rootBundle.load('assets/AksharBill.png');
     final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
     final PdfPageFormat pageFormat = PdfPageFormat.a4;
 
-
-    pdf.addPage(pw.MultiPage(
-        
+    pdf.addPage(
+      pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: pw.EdgeInsets.all(10),
         header: (context) => context.pageNumber == 1
             ? pw.Column(
                 children: [
                   _buildHeader(logoImage),
-                             pw.Container(
+                  pw.Container(
                     margin: const pw.EdgeInsets.only(top: 4),
                     padding: const pw.EdgeInsets.all(8),
                     decoration: pw.BoxDecoration(
@@ -395,14 +377,12 @@ static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
                       ),
                     ),
                   ),
-        
-                  _buildPartyAndBillBlock(clientName, clientAddress,
-                      clientGstin, billNo, date),
-                ],  
+                  _buildPartyAndBillBlock(
+                      clientName, clientAddress, clientGstin, billNo, date),
+                ],
               )
             : pw.Container(),
         build: (context) => [
-            
           pw.Table(
             border: pw.TableBorder.all(width: 1, color: PdfColors.black),
             columnWidths: const {
@@ -411,60 +391,68 @@ static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
             },
             children: [
               _taxRow('Amount Received', amount),
-               pw.TableRow(
-      children: [
-        pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 10, horizontal: 5),
-          child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text('Received On',
-                  style: pw.TextStyle(
-                      fontSize: 12)),
-            ],
-          ),
-        ),
-        pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 10, horizontal: 5),
-          child: pw.Text(
-             DateFormat('dd-MM-yyyy HH:mm:ss').format(updatedAt.toDate()),
-            textAlign: pw.TextAlign.right,
-            style: pw.TextStyle(fontSize: 12),
-          ),
-        ),
-      ],
-    ),
+              pw.TableRow(
+                children: [
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 5),
+                    child: pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      children: [
+                        pw.Text('Received On',
+                            style: pw.TextStyle(fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 5),
+                    child: pw.Text(
+                      DateFormat('dd-MM-yyyy HH:mm:ss')
+                          .format(updatedAt.toDate()),
+                      textAlign: pw.TextAlign.right,
+                      style: pw.TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
               _taxRow('Payment Mode', paymentMode),
-            pw.TableRow(
-      children: [
-        pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 10, horizontal: 5),
-          child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Text('Against Bill',
-                  style: pw.TextStyle(
-                      fontSize: 12, )),
+              pw.TableRow(
+                children: [
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 5),
+                    child: pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      children: [
+                        pw.Text('Against Bill',
+                            style: pw.TextStyle(
+                              fontSize: 12,
+                            )),
+                      ],
+                    ),
+                  ),
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.symmetric(
+                        vertical: 10, horizontal: 5),
+                    child: pw.Text(
+                      billNo,
+                      textAlign: pw.TextAlign.right,
+                      style: pw.TextStyle(
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (remarks != "") _taxRow('Remarks', remarks),
             ],
           ),
-        ),
-        pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 10, horizontal: 5),
-          child: pw.Text(
-            billNo,
-            textAlign: pw.TextAlign.right,
-            style: pw.TextStyle(fontSize: 12, ),
-          ),
-        ),
-      ],
-    ),
-              if(remarks != "")
-              _taxRow('Remarks', remarks),
-            ],
-          ),
-                pw.SizedBox(height: 8),
-             _buildTermsAndSign(logoImage),
-        ],),);
+          pw.SizedBox(height: 8),
+          _buildTermsAndSign(logoImage),
+        ],
+      ),
+    );
 
     return await pdf.save();
   }
