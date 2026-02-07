@@ -13,7 +13,6 @@ class Profile extends StatefulWidget {
 }
 
 class _ProfileState extends State<Profile> {
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
@@ -33,7 +32,7 @@ class _ProfileState extends State<Profile> {
                   },
                 ),
                 title: Text(
-                  'Akshar Enterprise',
+                  'Akshar Depo',
                   style: AppWidget.boldTextFieldStyle(),
                   textAlign: TextAlign.center,
                 ),
@@ -110,7 +109,6 @@ class _ProfileState extends State<Profile> {
         return Scaffold(
           appBar: AppBar(
             title: Text('Profile', style: AppWidget.boldTextFieldStyle()),
-           
           ),
           body: content,
         );
@@ -139,9 +137,6 @@ class _ProfileState extends State<Profile> {
       }
     });
   }
-
-
-  
 
   List<Widget> _buildProfileOptions(BuildContext context) {
     final options = {
@@ -184,7 +179,6 @@ class _ProfileState extends State<Profile> {
     }).toList();
   }
 
-
   Future<void> _confirmDeleteClient(
       BuildContext context, String clientId, String displayName) async {
     final shouldLogOut = await showDialog<bool>(
@@ -217,30 +211,30 @@ class _ProfileState extends State<Profile> {
     }
   }
 }
-  Widget _buildFooter() {
-    return Column(
-      children: [
-        const Text(
-          'Akshar Enterprise',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF1A2D90),
-          ),
-        ),
-        const SizedBox(height: 5),
-        const Text('Made with eager ὠ'),
-        const SizedBox(height: 5),
-        const Text('Updated latest version: v.1.0.0 Beta'),
-        const SizedBox(height: 10),
-        TextButton(
-          onPressed: () {},
-          child: const Text(
-            'Copyright 2025 | Terms & Conditions',
-            style: TextStyle(color: Colors.blue),
-          ),
-        ),
-      ],
-    );
-  }
 
+Widget _buildFooter() {
+  return Column(
+    children: [
+      const Text(
+        'Akshar Depo',
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+          color: Color(0xFF1A2D90),
+        ),
+      ),
+      const SizedBox(height: 5),
+      const Text('Made with eager ὠ'),
+      const SizedBox(height: 5),
+      const Text('Updated latest version: v.1.0.0 Beta'),
+      const SizedBox(height: 10),
+      TextButton(
+        onPressed: () {},
+        child: const Text(
+          'Copyright 2025 | Terms & Conditions',
+          style: TextStyle(color: Colors.blue),
+        ),
+      ),
+    ],
+  );
+}

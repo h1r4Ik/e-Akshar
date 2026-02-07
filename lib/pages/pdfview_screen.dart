@@ -9,7 +9,6 @@ import 'package:share_plus/share_plus.dart';
 // import 'package:whatsapp_share/whatsapp_share.dart';
 import 'package:e_akshar/widget/snakebar.dart';
 
-
 class PdfViewScreen extends StatefulWidget {
   final String? pdfUrl;
   final String title;
@@ -32,72 +31,63 @@ class PdfViewScreen extends StatefulWidget {
 
 class _PdfViewScreenState extends State<PdfViewScreen> {
   final GlobalKey<SfPdfViewerState> _pdfViewerKey = GlobalKey();
-  
 
   void _editVoucher(String docId, Map<String, dynamic> voucherData) async {
-   
-      final voucherType =
-          voucherData['voucherType']?.toString() ?? 'Sales';
+    final voucherType = voucherData['voucherType']?.toString() ?? 'Sales';
 
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => AddVoucher(
-            voucherType: voucherType,
-            voucherId: docId,
-            voucherData: voucherData,
-          ),
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddVoucher(
+          voucherType: voucherType,
+          voucherId: docId,
+          voucherData: voucherData,
         ),
-        
-      );
-      if (mounted) setState(() {}); // Refresh if needed
+      ),
+    );
+    if (mounted) setState(() {}); // Refresh if needed
     debugPrint('✅ Edit navigated: $voucherType / $docId');
-
-    
-      
   }
 
-
-Future<void> _downloadPdf() async {
-  try {
-    CustomSnackBar.show(
-      context,
-      message: 'Downloading PDF...',
-      type: SnackBarType.warning,
-    );
-
-    final response = await http.get(Uri.parse(widget.pdfUrl!));
-    if (response.statusCode == 200) {
-      final directory =
-          await getDownloadsDirectory() ?? await getTemporaryDirectory();
-      final fileName = '${widget.title.replaceAll(' ', '_')}.pdf';
-      final file = File('${directory.path}/$fileName');
-      await file.writeAsBytes(response.bodyBytes);
-
-      if (!mounted) return;
-      
+  Future<void> _downloadPdf() async {
+    try {
       CustomSnackBar.show(
         context,
-        
-        message: 'PDF saved to Downloads' ,
-        type: SnackBarType.success,
-        onTap: () {
-          _openFileLocation(file.path);
-        },
+        message: 'Downloading PDF...',
+        type: SnackBarType.warning,
+      );
+
+      final response = await http.get(Uri.parse(widget.pdfUrl!));
+      if (response.statusCode == 200) {
+        final directory =
+            await getDownloadsDirectory() ?? await getTemporaryDirectory();
+        final fileName = '${widget.title.replaceAll(' ', '_')}.pdf';
+        final file = File('${directory.path}/$fileName');
+        await file.writeAsBytes(response.bodyBytes);
+
+        if (!mounted) return;
+
+        CustomSnackBar.show(
+          context,
+          message: 'PDF saved to Downloads',
+          type: SnackBarType.success,
+          onTap: () {
+            _openFileLocation(file.path);
+          },
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      CustomSnackBar.show(
+        context,
+        message: 'Download Failed: $e',
+        type: SnackBarType.error,
       );
     }
-  } catch (e) {
-    if (!mounted) return;
-    CustomSnackBar.show(
-      context,
-      message: 'Download Failed: $e',
-      type: SnackBarType.error,
-    );
   }
-}
 
 // Method to open file location in file explorer
-Future<void> _openFileLocation(String filePath) async {
+  Future<void> _openFileLocation(String filePath) async {
     // debugPrint('📂 Opening file location...');
     // debugPrint('📄 File path: $filePath');
     // debugPrint('📁 Directory: ${File(filePath).parent.path}');
@@ -165,13 +155,10 @@ Future<void> _openFileLocation(String filePath) async {
     }
   }
 
-
-
 // Future<void> _shareViaWhatsApp(String filePath) async {
 //     try {
 //       final xFile = XFile(filePath);
 //       shareWhatsapp.shareFile(xFile);
-      
 
 //       if (!mounted) return;
 //       CustomSnackBar.show(
@@ -194,7 +181,7 @@ Future<void> _openFileLocation(String filePath) async {
       // Explicitly set MIME type for PDF
       await Share.shareXFiles(
         [XFile(filePath, mimeType: 'application/pdf')],
-        text: '${widget.title}\nShared from Akshar Enterprise',
+        text: '${widget.title}\nShared from Akshar Depo',
         subject: widget.title,
         sharePositionOrigin: _getSharePositionOrigin(),
       );
@@ -219,9 +206,10 @@ Future<void> _openFileLocation(String filePath) async {
       // Ignore positioning errors
     }
     return null;
-  } @override
-  Widget build(BuildContext context) {
+  }
 
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
@@ -233,13 +221,14 @@ Future<void> _openFileLocation(String filePath) async {
             : null,
         actions: [
           // Edit Button (only if voucher data available)
-            IconButton(
-              icon: const Icon(Icons.edit, color: Color.fromARGB(255, 0, 0, 0), size: 20),
-              tooltip: 'Edit Voucher',
-               onPressed: widget.docId != null && widget.voucherData != null
+          IconButton(
+            icon: const Icon(Icons.edit,
+                color: Color.fromARGB(255, 0, 0, 0), size: 20),
+            tooltip: 'Edit Voucher',
+            onPressed: widget.docId != null && widget.voucherData != null
                 ? () => _editVoucher(widget.docId!, widget.voucherData!)
                 : null, // ✅ Disabled when no data
-            ),
+          ),
 
           // Download Button
           IconButton(
@@ -255,21 +244,20 @@ Future<void> _openFileLocation(String filePath) async {
             onPressed: _sharePdf,
           ),
 
-        // // Refresh Button (CORRECTED - no refresh method exists)
-        //   IconButton(
-        //     icon: const Icon(Icons.refresh, color: Colors.grey, size: 20),
-        //     tooltip: 'Reload PDF',
-        //     onPressed: () {
-        //       // Force rebuild by changing key
-        //         setState(() {
-        //         = GlobalKey<SfPdfViewerState>();
-        //       });
-        //       ScaffoldMessenger.of(context).showSnackBar(
-        //         const SnackBar(content: Text('PDF reloaded')),
-        //       );
-        //     },
-        //   ),
-
+          // // Refresh Button (CORRECTED - no refresh method exists)
+          //   IconButton(
+          //     icon: const Icon(Icons.refresh, color: Colors.grey, size: 20),
+          //     tooltip: 'Reload PDF',
+          //     onPressed: () {
+          //       // Force rebuild by changing key
+          //         setState(() {
+          //         = GlobalKey<SfPdfViewerState>();
+          //       });
+          //       ScaffoldMessenger.of(context).showSnackBar(
+          //         const SnackBar(content: Text('PDF reloaded')),
+          //       );
+          //     },
+          //   ),
         ],
       ),
       body: SfPdfViewer.network(
@@ -278,7 +266,7 @@ Future<void> _openFileLocation(String filePath) async {
         canShowScrollHead: false,
         canShowScrollStatus: false,
         onDocumentLoadFailed: (PdfDocumentLoadFailedDetails details) {
-           CustomSnackBar.show(
+          CustomSnackBar.show(
             context,
             message: 'PDF load failed',
             type: SnackBarType.error,

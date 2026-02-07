@@ -1,3 +1,4 @@
+import 'package:e_akshar/pages/home.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/widget/widget_support.dart';
@@ -20,9 +21,63 @@ enum RightPaneMode {
 
 class _MultipleGroupState extends State<MultipleGroup> {
   String? selectedGroupId;
+  String? _loadedGroupId; // Track which group data was loaded
+  bool _isLoadingGroupData = false;
   RightPaneMode rightPaneMode = RightPaneMode.empty;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
+  bool _showGroupSearch = false;
+
+  // Form controllers
+  final TextEditingController nameController = TextEditingController();
+  final TextEditingController descriptionController = TextEditingController();
+  final TextEditingController typeController = TextEditingController();
+  final TextEditingController parentController = TextEditingController();
+  List<String> subGroups = [];
+
+  @override
+  void initState() {
+    super.initState();
+  }
+
+  void _loadGroupData(String groupId) async {
+    if (_loadedGroupId == groupId) return; // Already loaded
+    if (_isLoadingGroupData) return; // Prevent concurrent loads
+
+    _isLoadingGroupData = true;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('groups')
+          .doc(groupId)
+          .get();
+
+      if (doc.exists && mounted) {
+        final data = doc.data()!;
+        nameController.text = data['name'] ?? '';
+        descriptionController.text = data['description'] ?? '';
+        typeController.text = data['type'] ?? '';
+        parentController.text = data['parentGroup'] ?? '';
+
+        setState(() {
+          _loadedGroupId = groupId;
+          _isLoadingGroupData = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading group: $e');
+      _isLoadingGroupData = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    nameController.dispose();
+    descriptionController.dispose();
+    typeController.dispose();
+    parentController.dispose();
+    super.dispose();
+  }
 
   Widget _buildRightPaneContent() {
     switch (rightPaneMode) {
@@ -36,9 +91,12 @@ class _MultipleGroupState extends State<MultipleGroup> {
         );
       case RightPaneMode.edit:
         if (selectedGroupId == null) return _emptyState();
+        final isMobile = MediaQuery.of(context).size.width <= 800;
         return Container(
           color: const Color(0xFFF8FAFF),
-          padding: const EdgeInsets.all(40),
+          padding: isMobile
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
+              : const EdgeInsets.all(40),
           child: _buildGroupForm(isEdit: true),
         );
       case RightPaneMode.details:
@@ -55,16 +113,22 @@ class _MultipleGroupState extends State<MultipleGroup> {
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
             }
+            final isMobile = MediaQuery.of(context).size.width <= 800;
 
             final group = snapshot.data!.data() as Map<String, dynamic>;
+
             return Container(
               color: const Color(0xFFF8FAFF),
-              padding: const EdgeInsets.all(40),
+              padding: isMobile
+                  ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
+                  : const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Group Details',
-                      style: AppWidget.headerTextFieldStyle()),
+                  !isMobile
+                      ? Text('Group Details',
+                          style: AppWidget.headerTextFieldStyle())
+                      : Container(),
                   const SizedBox(height: 20),
                   _buildDetailRow('Name', group['name'] ?? 'N/A'),
                   _buildDetailRow('Description', group['description'] ?? 'N/A'),
@@ -82,7 +146,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
                         stream: FirebaseFirestore.instance
                             .collection('groups')
                             .where('category', isEqualTo: 'multiple')
-                            .where('parentGroup', isEqualTo: group['name'] ?? '')
+                            .where('parentGroup',
+                                isEqualTo: group['name'] ?? '')
                             .snapshots(),
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
@@ -91,7 +156,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                 child: CircularProgressIndicator());
                           }
 
-                          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                          if (!snapshot.hasData ||
+                              snapshot.data!.docs.isEmpty) {
                             return const Center(
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -236,7 +302,6 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                                 fontSize: 12,
                                               ),
                                             ),
-                                          
                                           ],
                                         ),
                                         onTap: () {
@@ -251,7 +316,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                   ],
                                 ),
                               );
-                          },
+                            },
                           );
                         },
                       ),
@@ -270,8 +335,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
                         icon: const Icon(Iconsax.edit),
                         label: const Text('Edit Group'),
                         style: ElevatedButton.styleFrom(
-                          
-                          foregroundColor: const Color.fromARGB(255, 40, 40, 40),
+                          foregroundColor:
+                              const Color.fromARGB(255, 40, 40, 40),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -280,7 +345,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
                         icon: const Icon(Iconsax.trash),
                         label: const Text('Delete'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color.fromARGB(175, 244, 67, 54),
+                          backgroundColor:
+                              const Color.fromARGB(175, 244, 67, 54),
                           foregroundColor: Colors.white,
                         ),
                       ),
@@ -308,7 +374,9 @@ class _MultipleGroupState extends State<MultipleGroup> {
         children: [
           SizedBox(
             width: 160,
-            child: Text('$label:', style: AppWidget.settingTextFieldStyle().copyWith(color: Colors.black)),
+            child: Text('$label:',
+                style: AppWidget.settingTextFieldStyle()
+                    .copyWith(color: Colors.black)),
           ),
           Expanded(
             child: Text(value, style: AppWidget.lightTextFieldStyle()),
@@ -319,26 +387,22 @@ class _MultipleGroupState extends State<MultipleGroup> {
   }
 
   Widget _buildGroupForm({required bool isEdit}) {
-    final nameController = TextEditingController();
-    final descriptionController = TextEditingController();
-    final typeController = TextEditingController();
-    final parentController = TextEditingController();
-
-    if (isEdit && selectedGroupId != null) {
-      // Load existing data for edit
-      FirebaseFirestore.instance
-          .collection('groups')
-          .doc(selectedGroupId)
-          .get()
-          .then((doc) {
-        if (doc.exists) {
-          final data = doc.data()!;
-          nameController.text = data['name'] ?? '';
-          descriptionController.text = data['description'] ?? '';
-          typeController.text = data['type'] ?? '';
-          parentController.text = data['parentGroup'] ?? '';
-        }
-      });
+    // Clear form fields when adding new group
+    if (!isEdit) {
+      if (nameController.text.isNotEmpty) {
+        nameController.clear();
+        descriptionController.clear();
+        typeController.clear();
+        parentController.clear();
+        subGroups.clear();
+        _loadedGroupId = null;
+      }
+    } else if (isEdit &&
+        selectedGroupId != null &&
+        _loadedGroupId != selectedGroupId &&
+        !_isLoadingGroupData) {
+      // Load data only if we're in edit mode and haven't loaded this group yet
+      _loadGroupData(selectedGroupId!);
     }
 
     return Column(
@@ -380,7 +444,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
                 [''] + groups.map((doc) => doc['name'] as String).toList();
 
             return DropdownButtonFormField<String>(
-              initialValue: parentController.text.isEmpty ? '' : parentController.text,
+              initialValue:
+                  parentController.text.isEmpty ? '' : parentController.text,
               decoration: const InputDecoration(
                 labelText: 'Parent Group (optional)',
                 border: OutlineInputBorder(),
@@ -409,7 +474,6 @@ class _MultipleGroupState extends State<MultipleGroup> {
                 isEdit: isEdit,
               ),
               style: ElevatedButton.styleFrom(
-                
                 foregroundColor: const Color.fromARGB(255, 44, 44, 44),
               ),
               child: Text(isEdit ? 'Update Group' : 'Save Group'),
@@ -449,6 +513,32 @@ class _MultipleGroupState extends State<MultipleGroup> {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width <= 800;
+
+    // Mobile: Show full screen detail view when editing/adding
+    if (isMobile && rightPaneMode != RightPaneMode.empty) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios),
+            onPressed: () {
+              setState(() {
+                rightPaneMode = RightPaneMode.empty;
+                selectedGroupId = null;
+              });
+            },
+          ),
+          title: const Text('Group Details'),
+          backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+        ),
+        body: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: _buildRightPaneContent(),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       body: Row(
         children: [
@@ -460,8 +550,9 @@ class _MultipleGroupState extends State<MultipleGroup> {
               child: Column(
                 children: [
                   // Header with Add Button
+
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(10),
                     decoration: const BoxDecoration(
                       border: Border(
                           bottom: BorderSide(color: Colors.grey, width: 0.5)),
@@ -469,47 +560,87 @@ class _MultipleGroupState extends State<MultipleGroup> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        if (MediaQuery.of(context).size.width < 800)
+                          IconButton(
+                            icon: const Icon(Icons.arrow_back_ios),
+                            onPressed: () {
+                              Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (context) => const Home()));
+                            },
+                          ),
                         Text('Multiple Groups',
                             style: AppWidget.boldTextFieldStyle()),
-                        IconButton(
-                          onPressed: () {
-                            setState(() {
-                              rightPaneMode = RightPaneMode.add;
-                              selectedGroupId = null;
-                            });
-                          },
-                          icon: const Icon(
-                            Iconsax.add,
-                            size: 35,
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            foregroundColor:
-                                const Color.fromARGB(255, 45, 45, 45),
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.search),
+                              onPressed: () {
+                                setState(
+                                    () => _showGroupSearch = !_showGroupSearch);
+                              },
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                //         final isMobile =
+                                //             MediaQuery.of(context).size.width <=
+                                //                 800;
+                                //         if (isMobile) {
+                                //           Navigator.push(
+                                //             context,
+                                //             MaterialPageRoute(
+                                //               builder: (context) =>
+                                //                   _RightPaneScreen(
+                                //                 selectedGroupName:
+                                //                     selectedGroupName!,
+                                //                 parentState: this,
+                                //               ),
+                                //             ),
+                                //           );
+                                //         } else {
+                                nameController.clear();
+                                descriptionController.clear();
+                                typeController.clear();
+                                parentController.clear();
+                                setState(() {
+                                  rightPaneMode = RightPaneMode.add;
+                                  selectedGroupId = null;
+                                });
+                              },
+                              icon: const Icon(
+                                Iconsax.add,
+                                size: 28,
+                              ),
+                              color: const Color.fromARGB(255, 45, 45, 45),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-
-                  // Search Bar
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: TextField(
-                      controller: searchController,
-                      onChanged: (value) {
-                        setState(() {
-                          searchQuery = value.toLowerCase();
-                        });
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Search groups...',
-                        prefixIcon: const Icon(Icons.search),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
+                  if (_showGroupSearch)
+                    // Search Bar
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: TextField(
+                        controller: searchController,
+                        onChanged: (value) {
+                          setState(() {
+                            searchQuery = value.toLowerCase();
+                          });
+                        },
+                        decoration: InputDecoration(
+                          hintText: 'Search groups...',
+                          prefixIcon: const Icon(Icons.search),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  if (!_showGroupSearch) const SizedBox(height: 20),
 
                   // Groups List with Hierarchy
                   Expanded(
@@ -517,7 +648,6 @@ class _MultipleGroupState extends State<MultipleGroup> {
                       stream: FirebaseFirestore.instance
                           .collection('groups')
                           .where('category', isEqualTo: 'multiple')
-                         
                           .snapshots(),
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
@@ -710,11 +840,12 @@ class _MultipleGroupState extends State<MultipleGroup> {
             ),
           ),
 
-          // Right Pane - Details/Form
-          Expanded(
-            flex: 3,
-            child: _buildRightPaneContent(),
-          ),
+          if (MediaQuery.of(context).size.width > 800)
+            // Right Pane - Details/Form (Desktop only)
+            Expanded(
+              flex: 3,
+              child: _buildRightPaneContent(),
+            ),
         ],
       ),
     );
@@ -724,14 +855,12 @@ class _MultipleGroupState extends State<MultipleGroup> {
       String name, String description, String type, String parentGroup,
       {required bool isEdit}) async {
     if (name.trim().isEmpty) {
-    CustomSnackBar.show(
+      CustomSnackBar.show(
         context,
         message: 'Group name is required!',
         type: SnackBarType.warning,
       );
       return;
-    
-    
     }
 
     try {
@@ -752,12 +881,11 @@ class _MultipleGroupState extends State<MultipleGroup> {
             .doc(selectedGroupId)
             .update(groupData);
         CustomSnackBar.show(
-        context,
-        message: 'Group Added Succesfully',
-        type: SnackBarType.success,
-      );
-      return;
-    
+          context,
+          message: 'Group Added Succesfully',
+          type: SnackBarType.success,
+        );
+        return;
       } else {
         final docRef = await FirebaseFirestore.instance
             .collection('groups')
@@ -784,9 +912,11 @@ class _MultipleGroupState extends State<MultipleGroup> {
           }
         }
 
-      CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
-          message: isEdit?'Group Updated successfully!': 'Group Added successfully!',
+          message: isEdit
+              ? 'Group Updated successfully!'
+              : 'Group Added successfully!',
           type: SnackBarType.success,
         );
       }
@@ -796,12 +926,11 @@ class _MultipleGroupState extends State<MultipleGroup> {
         selectedGroupId = null;
       });
     } catch (e) {
-     CustomSnackBar.show(
+      CustomSnackBar.show(
         context,
         message: 'Error Saving Group: $e',
         type: SnackBarType.error,
       );
-
     }
   }
 
@@ -865,13 +994,13 @@ class _MultipleGroupState extends State<MultipleGroup> {
           rightPaneMode = RightPaneMode.empty;
           selectedGroupId = null;
         });
-    CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Group Deleted Successfully',
           type: SnackBarType.success,
         );
       } catch (e) {
-    CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Error Deleting Group',
           type: SnackBarType.error,

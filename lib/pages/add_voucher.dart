@@ -8,14 +8,14 @@ class AddVoucher extends StatefulWidget {
   final String? voucherType; // ✅ Type of voucher (Sales, Payment, etc.)
   final String? voucherId; // ✅ For editing existing voucher
   final Map<String, dynamic>? voucherData; 
-  final bool isMobile; // ✅ Existing voucher data
+// ✅ Existing voucher data
 
   const AddVoucher({
     super.key,
     this.voucherType,
     this.voucherId,
     this.voucherData,
-    this.isMobile = false,
+
   });
 
   @override
@@ -24,7 +24,7 @@ class AddVoucher extends StatefulWidget {
 
 class _AddVoucherState extends State<AddVoucher> {
   late String _currentVoucherType;
-  late bool isMobile;
+  late bool isMobile = false;
 
   @override
   void initState() {

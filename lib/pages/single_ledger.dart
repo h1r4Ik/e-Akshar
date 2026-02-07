@@ -1,3 +1,4 @@
+import 'package:e_akshar/pages/home.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:iconsax/iconsax.dart';
@@ -20,12 +21,85 @@ enum RightPaneMode {
 
 class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   String? selectedLedgerId;
+  String? _loadedLedgerId; // Track which ledger data was loaded
+  bool _isLoadingLedgerData = false; // Prevent multiple concurrent loads
   RightPaneMode rightPaneMode = RightPaneMode.empty;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
+  bool _showLedgerSearch = false;
 
- 
+  // Form controllers
+  final TextEditingController nameController = TextEditingController();
+  final TextEditingController addressController = TextEditingController();
+  final TextEditingController stateController = TextEditingController();
+  final TextEditingController pinController = TextEditingController();
+  final TextEditingController panItNoController = TextEditingController();
+  final TextEditingController salesTaxNoController = TextEditingController();
+  final TextEditingController bankAcNoController = TextEditingController();
+  final TextEditingController openingBalanceController =
+      TextEditingController();
+  final TextEditingController parentFolderController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+  }
+
+  void _loadLedgerData(String ledgerId) async {
+    if (_loadedLedgerId == ledgerId) return; // Already loaded
+    if (_isLoadingLedgerData) return; // Prevent concurrent loads
+
+    _isLoadingLedgerData = true;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('ledgers')
+          .doc(ledgerId)
+          .get();
+
+      if (doc.exists && mounted) {
+        final data = doc.data()!;
+        nameController.text = data['name'] ?? '';
+        parentFolderController.text = data['parentFolder'] ?? '';
+        addressController.text = data['address'] ?? '';
+        stateController.text = data['state'] ?? '';
+        pinController.text = data['pin'] ?? '';
+        panItNoController.text = data['panItNo'] ?? '';
+        salesTaxNoController.text = data['salesTaxNo'] ?? '';
+        bankAcNoController.text = data['bankAcNo'] ?? '';
+        openingBalanceController.text =
+            (data['openingBalance']?.toString() ?? '0');
+
+        setState(() {
+          _loadedLedgerId = ledgerId;
+          _isLoadingLedgerData = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading ledger: $e');
+      _isLoadingLedgerData = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    nameController.dispose();
+    addressController.dispose();
+    stateController.dispose();
+    pinController.dispose();
+    panItNoController.dispose();
+    salesTaxNoController.dispose();
+    bankAcNoController.dispose();
+    openingBalanceController.dispose();
+    parentFolderController.dispose();
+    super.dispose();
+  }
+
   Widget _buildRightPaneContent() {
+    isMobile() {
+      return MediaQuery.of(context).size.width <= 800;
+    }
+
     switch (rightPaneMode) {
       case RightPaneMode.empty:
         return _emptyState();
@@ -33,16 +107,20 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         _emptyState();
         return Container(
           color: const Color(0xFFF8FAFF),
-          padding: const EdgeInsets.all(40),
+          padding: isMobile()
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
+              : const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
           child: _buildLedgerForm(isEdit: false),
         );
       case RightPaneMode.edit:
         if (selectedLedgerId == null) return _emptyState();
         // ✅ FIXED: Load data once, not every rebuild
-        
+
         return Container(
           color: const Color(0xFFF8FAFF),
-          padding: const EdgeInsets.all(40),
+          padding: isMobile()
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
+              : const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
           child: _buildLedgerForm(isEdit: true),
         );
       case RightPaneMode.details:
@@ -62,15 +140,18 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             final ledger = snapshot.data!.data() as Map<String, dynamic>;
             return Container(
               color: const Color(0xFFF8FAFF),
-              padding: const EdgeInsets.all(40),
+              padding: isMobile()
+                  ? const EdgeInsets.symmetric(horizontal: 20, vertical: 10)
+                  : const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Ledger Details',
-                    style: AppWidget.headerTextFieldStyle(),
-                  ),
-                  const SizedBox(height: 20),
+                  if (!isMobile())
+                    Text(
+                      'Ledger Details',
+                      style: AppWidget.headerTextFieldStyle(),
+                    ),
+                  if (!isMobile()) const SizedBox(height: 20),
                   _buildDetailRow('Name', ledger['name'] ?? 'N/A'),
                   _buildDetailRow(
                       'Parent Folder', ledger['parentFolder'] ?? 'None'),
@@ -99,8 +180,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                         icon: const Icon(Iconsax.edit),
                         label: const Text('Edit Ledger'),
                         style: ElevatedButton.styleFrom(
-                         
-                          foregroundColor: const Color.fromARGB(255, 35, 35, 35),
+                          foregroundColor:
+                              const Color.fromARGB(255, 35, 35, 35),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -109,7 +190,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                         icon: const Icon(Iconsax.trash),
                         label: const Text('Delete'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color.fromARGB(181, 244, 67, 54),
+                          backgroundColor:
+                              const Color.fromARGB(181, 244, 67, 54),
                           foregroundColor: Colors.white,
                         ),
                       ),
@@ -139,7 +221,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             width: 170,
             child: Text(
               '$label:',
-              style: AppWidget.settingTextFieldStyle().copyWith(color: Colors.black),
+              style: AppWidget.settingTextFieldStyle()
+                  .copyWith(color: Colors.black),
             ),
           ),
           Expanded(
@@ -154,42 +237,30 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   }
 
   Widget _buildLedgerForm({required bool isEdit}) {
-    final nameController = TextEditingController();
-    final addressController = TextEditingController();
-    final stateController = TextEditingController();
-    final pinController = TextEditingController();
-    final panItNoController = TextEditingController();
-    final salesTaxNoController = TextEditingController();
-    final bankAcNoController = TextEditingController();
-    final openingBalanceController = TextEditingController();
-    final parentFolderController = TextEditingController();
-
-    if (isEdit && selectedLedgerId != null) {
-      // Load existing data for edit
-      FirebaseFirestore.instance
-          .collection('ledgers')
-          .doc(selectedLedgerId)
-          .get()
-          .then((doc) {
-        if (doc.exists) {
-          final data = doc.data()!;
-          nameController.text = data['name'] ?? '';
-          parentFolderController.text = data['parentFolder'] ?? '';
-          addressController.text = data['address'] ?? '';
-          stateController.text = data['state'] ?? '';
-          pinController.text = data['pin'] ?? '';
-          panItNoController.text = data['panItNo'] ?? '';
-          salesTaxNoController.text = data['salesTaxNo'] ?? '';
-          bankAcNoController.text = data['bankAcNo'] ?? '';
-          openingBalanceController.text =
-              (data['openingBalance']?.toString() ?? '0');
-        }
-      });
+    // Clear form fields when adding new ledger
+    if (!isEdit) {
+      if (nameController.text.isNotEmpty) {
+        nameController.clear();
+        addressController.clear();
+        stateController.clear();
+        pinController.clear();
+        panItNoController.clear();
+        salesTaxNoController.clear();
+        bankAcNoController.clear();
+        openingBalanceController.clear();
+        parentFolderController.clear();
+        _loadedLedgerId = null;
+      }
+    } else if (isEdit &&
+        selectedLedgerId != null &&
+        _loadedLedgerId != selectedLedgerId &&
+        !_isLoadingLedgerData) {
+      // Load data only if we're in edit mode and haven't loaded this ledger yet
+      _loadLedgerData(selectedLedgerId!);
     }
 
-    return StatefulBuilder(builder:   (context, setState) {
-      return
-     Column(
+    return StatefulBuilder(builder: (context, setState) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(isEdit ? 'Edit Ledger' : 'Add New Ledger',
@@ -202,23 +273,19 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
               border: OutlineInputBorder(),
             ),
           ),
-        const SizedBox(height: 15),
+          const SizedBox(height: 15),
           StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('groups')
-                
-                .snapshots(),
+            stream: FirebaseFirestore.instance.collection('groups').snapshots(),
             builder: (context, snapshot) {
               final groups = snapshot.data?.docs ?? [];
-              final groupNames =  [''] + groups.map((doc) => doc['name'] as String).toList();
-
+              final groupNames =
+                  [''] + groups.map((doc) => doc['name'] as String).toList();
 
               // ✅ FIX: Ensure the selected value exists in items list
               // If selectedParentFolder is not in items, set it to ''
-              
 
               return DropdownButtonFormField<String>(
-                initialValue:  parentFolderController.text.isEmpty
+                initialValue: parentFolderController.text.isEmpty
                     ? ''
                     : parentFolderController.text, // ✅ Use the validated value
                 decoration: const InputDecoration(
@@ -302,8 +369,18 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
           Row(
             children: [
               ElevatedButton(
-                onPressed: () => _saveLedger(nameController.text,parentFolderController.text,addressController.text.trim(),stateController.text.trim(),pinController.text.trim(),panItNoController.text.trim(),salesTaxNoController.text.trim(),bankAcNoController.text.trim(),openingBalanceController.text.trim(),[], isEdit: isEdit
-                ),
+                onPressed: () => _saveLedger(
+                    nameController.text,
+                    parentFolderController.text,
+                    addressController.text.trim(),
+                    stateController.text.trim(),
+                    pinController.text.trim(),
+                    panItNoController.text.trim(),
+                    salesTaxNoController.text.trim(),
+                    bankAcNoController.text.trim(),
+                    openingBalanceController.text.trim(),
+                    [],
+                    isEdit: isEdit),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF1A2D90),
                   foregroundColor: Colors.white,
@@ -323,14 +400,39 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             ],
           ),
         ],
-
       );
-    }
-    );
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width <= 800;
+
+    // Mobile: Show full screen detail view when editing/adding
+    if (isMobile && rightPaneMode != RightPaneMode.empty) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios),
+            onPressed: () {
+              setState(() {
+                rightPaneMode = RightPaneMode.empty;
+                selectedLedgerId = null;
+              });
+            },
+          ),
+          title: const Text('Ledger Details'),
+          backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+        ),
+        body: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: _buildRightPaneContent(),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       body: Row(
         children: [
@@ -342,7 +444,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
               child: Column(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(10),
                     decoration: const BoxDecoration(
                       border: Border(
                         bottom: BorderSide(color: Colors.grey, width: 0.5),
@@ -351,45 +453,79 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                        if (MediaQuery.of(context).size.width < 800)
+                          IconButton(
+                            icon: const Icon(Icons.arrow_back_ios),
+                            onPressed: () {
+                              Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                      builder: (context) => const Home()));
+                            },
+                          ),
                         Text('Single Ledgers',
                             style: AppWidget.boldTextFieldStyle()),
-                        IconButton(
-                          onPressed: () {
-                            setState(() {
-                              rightPaneMode = RightPaneMode.add;
-                              selectedLedgerId = null;
-                            });
-                          },
-                          icon: const Icon(
-                            Iconsax.add,
-                            size: 35,
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            foregroundColor:
-                                const Color.fromARGB(255, 45, 45, 45),
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.search),
+                              onPressed: () {
+                                setState(() =>
+                                    _showLedgerSearch = !_showLedgerSearch);
+                              },
+                            ),
+                            IconButton(
+                              onPressed: () {
+                                // final isMobile =
+                                //     MediaQuery.of(context).size.width <=
+                                //         800;
+                                // if (isMobile) {
+                                //   Navigator.push(
+                                //     context,
+                                //     MaterialPageRoute(
+                                //       builder: (context) =>
+
+                                //       ),
+                                //     ),
+                                //   );
+                                // } else {
+                                setState(() {
+                                  rightPaneMode = RightPaneMode.add;
+                                  selectedLedgerId = null;
+                                });
+                              },
+                              icon: const Icon(
+                                Iconsax.add,
+                                size: 28,
+                              ),
+                              color: const Color.fromARGB(255, 45, 45, 45),
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: TextField(
-                      controller: searchController,
-                      onChanged: (value) {
-                        setState(() {
-                          searchQuery = value.toLowerCase();
-                        });
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Search ledgers...',
-                        prefixIcon: const Icon(Iconsax.search_normal),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
+                  if (_showLedgerSearch)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: TextField(
+                        controller: searchController,
+                        onChanged: (value) {
+                          setState(() {
+                            searchQuery = value.toLowerCase();
+                          });
+                        },
+                        decoration: InputDecoration(
+                          hintText: 'Search ledgers...',
+                          prefixIcon: const Icon(Icons.search),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  if (!_showLedgerSearch) SizedBox(height: 20),
                   Expanded(
                     child: StreamBuilder<QuerySnapshot>(
                       stream: FirebaseFirestore.instance
@@ -427,7 +563,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                             final doc = filteredDocs[index];
                             final data = doc.data() as Map<String, dynamic>;
                             final isSelected = selectedLedgerId == doc.id;
-                           return Container(
+                            return Container(
                               margin: const EdgeInsets.symmetric(
                                   horizontal: 16, vertical: 4),
                               decoration: BoxDecoration(
@@ -436,14 +572,15 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                     : Colors.white,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color:  Colors.grey.shade300,
-                                  width: isSelected ? 1: 1,
+                                  color: Colors.grey.shade300,
+                                  width: isSelected ? 1 : 1,
                                 ),
                               ),
                               child: Row(
                                 children: [
-                                  Expanded(flex: 1,
-                                    child:    Material(
+                                  Expanded(
+                                    flex: 1,
+                                    child: Material(
                                       elevation: 2,
                                       color: Colors.black,
                                       borderRadius: BorderRadius.only(
@@ -453,47 +590,54 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                           bottomLeft: Radius.circular(8)),
                                       shadowColor: Colors.black,
                                       child: Container(
-                                  margin: EdgeInsets.all(0),
-                                  padding: EdgeInsets.symmetric(vertical: 20,horizontal: 0),
-                                  decoration: BoxDecoration(
-                                      color:  const Color.fromARGB(255, 216, 216, 216),
-                                      borderRadius:BorderRadius.only(topRight: Radius.circular(20),bottomRight: Radius.circular(20),topLeft: Radius.circular(8),bottomLeft: Radius.circular(8))
-                                      
+                                        margin: EdgeInsets.all(0),
+                                        padding: EdgeInsets.symmetric(
+                                            vertical: 20, horizontal: 0),
+                                        decoration: BoxDecoration(
+                                            color: const Color.fromARGB(
+                                                255, 216, 216, 216),
+                                            borderRadius: BorderRadius.only(
+                                                topRight: Radius.circular(20),
+                                                bottomRight:
+                                                    Radius.circular(20),
+                                                topLeft: Radius.circular(8),
+                                                bottomLeft:
+                                                    Radius.circular(8))),
+                                        child: Icon(
+                                          Iconsax.profile_2user,
+                                          color: isSelected
+                                              ? const Color.fromARGB(
+                                                  255, 3, 10, 42)
+                                              : Colors.grey,
+                                          size: 25,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                  child: 
-                                Icon(
-                                  Iconsax.profile_2user ,
-                                  color: isSelected
-                                      ? const Color.fromARGB(255, 3, 10, 42)
-                                      : Colors.grey,
-                                size: 25,),
-                                ),),),
-                                Expanded(flex: 6, 
-                                child:
-                              ListTile(
-                               
-                             
-                                title: Text(
-                                  data['name'] ?? 'Unnamed Ledger',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.normal,
-                                    color:  Colors.black,
+                                  Expanded(
+                                    flex: 6,
+                                    child: ListTile(
+                                      title: Text(
+                                        data['name'] ?? 'Unnamed Ledger',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.normal,
+                                          color: Colors.black,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        data['parentFolder'] ?? '',
+                                        style: TextStyle(
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                      onTap: () {
+                                        setState(() {
+                                          selectedLedgerId = doc.id;
+                                          rightPaneMode = RightPaneMode.details;
+                                        });
+                                      },
+                                    ),
                                   ),
-                                ),
-                                subtitle: Text(
-                                  data['parentFolder'] ?? '',
-                                  style: TextStyle(
-                                    color:  Colors.grey,
-                                  ),
-                                ),
-                                onTap: () {
-                                  setState(() {
-                                    selectedLedgerId = doc.id;
-                                    rightPaneMode = RightPaneMode.details;
-                                  });
-                                },
-                              ),
-                                ),
                                 ],
                               ),
                             );
@@ -507,10 +651,11 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             ),
           ),
           // Right pane
-          Expanded(
-            flex: 3,
-            child: _buildRightPaneContent(),
-          ),
+          if (!isMobile)
+            Expanded(
+              flex: 3,
+              child: _buildRightPaneContent(),
+            ),
         ],
       ),
     );
@@ -541,7 +686,18 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
     return [...parentPath, parentGroupName];
   }
 
-  Future<void> _saveLedger(String name,String parentFolder,String address, String state, String pin, String panItNo, String salesTaxNo, String bankAcNo,String openingBalance ,List<String> groupPath,{required bool isEdit}) async {
+  Future<void> _saveLedger(
+      String name,
+      String parentFolder,
+      String address,
+      String state,
+      String pin,
+      String panItNo,
+      String salesTaxNo,
+      String bankAcNo,
+      String openingBalance,
+      List<String> groupPath,
+      {required bool isEdit}) async {
     if (name.trim().isEmpty) {
       CustomSnackBar.show(
         context,
@@ -559,13 +715,12 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         'parentFolder': parentFolder.trim(),
         'groupPath': groupPath, // ✅ ADDED THIS
         'address': address.trim(),
-        'state': state.trim(), 
+        'state': state.trim(),
         'pin': pin.trim(),
         'panItNo': panItNo.trim(),
         'salesTaxNo': salesTaxNo.trim(),
         'bankAcNo': bankAcNo.trim(),
-        'openingBalance':
-            double.tryParse(openingBalance.trim()) ?? 0.0,
+        'openingBalance': double.tryParse(openingBalance.trim()) ?? 0.0,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
@@ -574,14 +729,14 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             .collection('ledgers')
             .doc(selectedLedgerId)
             .update(data);
-         CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Ledger Updated Suceessfully',
           type: SnackBarType.warning,
         );
       } else {
         await FirebaseFirestore.instance.collection('ledgers').add(data);
-       CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Ledger added successfully',
           type: SnackBarType.success,
@@ -592,7 +747,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         selectedLedgerId = null;
       });
     } catch (e) {
-         CustomSnackBar.show(
+      CustomSnackBar.show(
         context,
         message: 'Error saving ledger!',
         type: SnackBarType.error,
@@ -628,7 +783,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
           rightPaneMode = RightPaneMode.empty;
           selectedLedgerId = null;
         });
-           CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Ledger deleted successfully',
           type: SnackBarType.error,

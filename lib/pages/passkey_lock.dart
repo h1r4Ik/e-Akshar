@@ -110,7 +110,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
       backgroundColor: const Color.fromARGB(255, 233, 233, 233),
       body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(54.0),
+          padding: const EdgeInsets.all(24.0),
           child: Container(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -118,7 +118,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
               children: [
                 // App Logo/Title
                Image.asset('assets/logo_tr.png',
-                                width: 200),
+                                width: 300),
               const SizedBox(height: 24),
             const Text(
                 'Enter your passkey to unlock',

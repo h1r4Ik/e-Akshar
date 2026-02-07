@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:e_akshar/utils/responsive_utils.dart';
+
 class CustomSnackBar {
   static void show(
     BuildContext context, {
@@ -136,10 +138,14 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = ResponsiveUtils.isMobile(context);
+    final screenWidth = MediaQuery.of(context).size.width;
+    final bottomPadding = MediaQuery.of(context).padding.bottom + 20;
+
     return Positioned(
-      bottom: MediaQuery.of(context).padding.bottom+ 20,
-      left: MediaQuery.of(context).padding.left +1000,
-      right: MediaQuery.of(context).padding.left + 20,
+      bottom: bottomPadding,
+      left: isMobile ? 12 : 1000,
+      right: isMobile ? 12 : 20,
       child: SlideTransition(
         position: _slideAnimation,
         child: FadeTransition(
@@ -163,9 +169,9 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                 }
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 12,
+                padding: EdgeInsets.symmetric(
+                  horizontal: isMobile ? 12 : 15,
+                  vertical: isMobile ? 10 : 12,
                 ),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -184,7 +190,8 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                     ),
                   ],
                   border: Border.all(
-                    color: const Color.fromARGB(255, 27, 27, 27).withOpacity(0.3),
+                    color:
+                        const Color.fromARGB(255, 27, 27, 27).withOpacity(0.3),
                     width: 1.5,
                   ),
                 ),
@@ -200,13 +207,14 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                           child: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: const Color.fromARGB(255, 255, 255, 255).withOpacity(0.8),
+                              color: const Color.fromARGB(255, 255, 255, 255)
+                                  .withOpacity(0.8),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               _getIcon(),
                               color: const Color.fromARGB(255, 16, 18, 37),
-                              size: 22,
+                              size: isMobile ? 18 : 22,
                             ),
                           ),
                         );
@@ -217,23 +225,24 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                     Expanded(
                       child: Text(
                         widget.message,
-                        style: const TextStyle(
-                          color: Color.fromARGB(255, 16, 18, 37),
-                          fontSize: 15,
+                        style: TextStyle(
+                          color: const Color.fromARGB(255, 16, 18, 37),
+                          fontSize: isMobile ? 13 : 15,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.3,
                         ),
                       ),
                     ),
-                    if(SnackBarType == SnackBarType.warning && widget.message == 'PDF saved to Downloads')
+                    if (SnackBarType == SnackBarType.warning &&
+                        widget.message == 'PDF saved to Downloads')
                       Expanded(
-                        child:  Icon(
+                        child: Icon(
                           Iconsax.eye,
                           color: const Color.fromARGB(255, 16, 18, 37),
                           size: 22,
                         ),
                       ),
-                    
+
                     // Close button
                     GestureDetector(
                       onTap: () {
@@ -248,10 +257,10 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                               .withOpacity(0.8),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.close,
-                          color: Color.fromARGB(255, 16, 18, 37),
-                          size: 16,
+                          color: const Color.fromARGB(255, 16, 18, 37),
+                          size: isMobile ? 14 : 16,
                         ),
                       ),
                     ),

@@ -46,7 +46,7 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/logo_tr.png"
+  image_path: "assets/icon/icon.png"
 
 flutter:
   uses-material-design: true
