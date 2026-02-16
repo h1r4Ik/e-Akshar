@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/widget/snakebar.dart';
-
+import 'package:jumping_dot/jumping_dot.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 
 class VoucherType extends StatefulWidget {
   const VoucherType({super.key});
@@ -25,7 +25,6 @@ class _VoucherTypeState extends State<VoucherType> {
   RightPaneMode rightPaneMode = RightPaneMode.empty;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
-
 
   Widget _buildRightPaneContent() {
     switch (rightPaneMode) {
@@ -53,7 +52,12 @@ class _VoucherTypeState extends State<VoucherType> {
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return  Center(
+                  child: JumpingDots(
+                color: Colors.grey,
+                numberOfDots: 4,
+                innerPadding: 4,
+              ));
             }
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
@@ -70,8 +74,6 @@ class _VoucherTypeState extends State<VoucherType> {
                       style: AppWidget.headerTextFieldStyle()),
                   const SizedBox(height: 20),
                   _buildDetailRow('Name', Voucher['name'] ?? 'N/A'),
-                
-               
                   const SizedBox(height: 30),
                   Row(
                     children: [
@@ -84,8 +86,8 @@ class _VoucherTypeState extends State<VoucherType> {
                         icon: const Icon(Iconsax.edit),
                         label: const Text('Edit Voucher'),
                         style: ElevatedButton.styleFrom(
-                        
-                          foregroundColor: const Color.fromARGB(255, 37, 37, 37),
+                          foregroundColor:
+                              const Color.fromARGB(255, 37, 37, 37),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -94,7 +96,8 @@ class _VoucherTypeState extends State<VoucherType> {
                         icon: const Icon(Iconsax.trash),
                         label: const Text('Delete'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color.fromARGB(196, 244, 67, 54),
+                          backgroundColor:
+                              const Color.fromARGB(196, 244, 67, 54),
                           foregroundColor: Colors.white,
                         ),
                       ),
@@ -107,7 +110,6 @@ class _VoucherTypeState extends State<VoucherType> {
         );
     }
   }
-
 
   Widget _emptyState() {
     return Container(
@@ -131,7 +133,7 @@ class _VoucherTypeState extends State<VoucherType> {
     );
   }
 
-    Widget _buildDetailRow(String label, String value) {
+  Widget _buildDetailRow(String label, String value) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
@@ -145,7 +147,9 @@ class _VoucherTypeState extends State<VoucherType> {
         children: [
           SizedBox(
             width: 160,
-            child: Text('$label:', style: AppWidget.settingTextFieldStyle().copyWith(color: Colors.black)),
+            child: Text('$label:',
+                style: AppWidget.settingTextFieldStyle()
+                    .copyWith(color: Colors.black)),
           ),
           Expanded(
             child: Text(value, style: AppWidget.lightTextFieldStyle()),
@@ -155,11 +159,8 @@ class _VoucherTypeState extends State<VoucherType> {
     );
   }
 
-
-
   Widget _buildVoucherForm({required bool isEdit}) {
     final nameController = TextEditingController();
-   
 
     if (isEdit && selectedVoucherId != null) {
       // Load existing data for edit
@@ -171,7 +172,6 @@ class _VoucherTypeState extends State<VoucherType> {
         if (doc.exists) {
           final data = doc.data()!;
           nameController.text = data['name'] ?? '';
-        
         }
       });
     }
@@ -191,13 +191,11 @@ class _VoucherTypeState extends State<VoucherType> {
             ),
           ),
           const SizedBox(height: 15),
-          
           Row(
             children: [
               ElevatedButton(
                 onPressed: () => _saveVoucher(
                   nameController.text,
-                 
                   isEdit: isEdit,
                 ),
                 style: ElevatedButton.styleFrom(
@@ -247,7 +245,7 @@ class _VoucherTypeState extends State<VoucherType> {
                       children: [
                         Text('Voucher Types',
                             style: AppWidget.boldTextFieldStyle()),
-                         IconButton(
+                        IconButton(
                           onPressed: () {
                             setState(() {
                               rightPaneMode = RightPaneMode.add;
@@ -267,7 +265,6 @@ class _VoucherTypeState extends State<VoucherType> {
                     ),
                   ),
 
-           
                   // Vouchers List
                   Expanded(
                     child: StreamBuilder<QuerySnapshot>(
@@ -277,8 +274,12 @@ class _VoucherTypeState extends State<VoucherType> {
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
-                          return const Center(
-                              child: CircularProgressIndicator());
+                          return Center(
+                              child: JumpingDots(
+                            color: Colors.grey,
+                            numberOfDots: 4,
+                            innerPadding: 4,
+                          ));
                         }
 
                         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -309,7 +310,7 @@ class _VoucherTypeState extends State<VoucherType> {
                             final doc = filteredDocs[index];
                             final data = doc.data() as Map<String, dynamic>;
                             final isSelected = selectedVoucherId == doc.id;
-                           
+
                             return Container(
                               margin: const EdgeInsets.symmetric(
                                   horizontal: 16, vertical: 4),
@@ -326,7 +327,6 @@ class _VoucherTypeState extends State<VoucherType> {
                                 ),
                               ),
                               child: ListTile(
-                                
                                 title: Row(
                                   children: [
                                     Expanded(
@@ -342,10 +342,9 @@ class _VoucherTypeState extends State<VoucherType> {
                                         ),
                                       ),
                                     ),
-                                 
                                   ],
                                 ),
-                              onTap: () {
+                                onTap: () {
                                   setState(() {
                                     selectedVoucherId = doc.id;
                                     rightPaneMode = RightPaneMode.details;
@@ -373,8 +372,7 @@ class _VoucherTypeState extends State<VoucherType> {
     );
   }
 
-  Future<void> _saveVoucher(String name,
-      {required bool isEdit}) async {
+  Future<void> _saveVoucher(String name, {required bool isEdit}) async {
     if (name.trim().isEmpty) {
       CustomSnackBar.show(
         context,
@@ -387,7 +385,6 @@ class _VoucherTypeState extends State<VoucherType> {
     try {
       final VoucherTypeData = {
         'name': name.trim(),
-        
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
@@ -408,20 +405,19 @@ class _VoucherTypeState extends State<VoucherType> {
             .add(VoucherTypeData);
 
         // If has parent, update parent's subVouchers array
-       CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Voucher added successfully',
           type: SnackBarType.success,
         );
-        }
-
+      }
 
       setState(() {
         rightPaneMode = RightPaneMode.empty;
         selectedVoucherId = null;
       });
     } catch (e) {
-         CustomSnackBar.show(
+      CustomSnackBar.show(
         context,
         message: 'Error saving Voucher!',
         type: SnackBarType.error,
@@ -451,7 +447,6 @@ class _VoucherTypeState extends State<VoucherType> {
     if (confirm == true) {
       try {
         // Remove from parent's subVouchers array first
-     
 
         await FirebaseFirestore.instance
             .collection('voucherTypes')
@@ -461,7 +456,7 @@ class _VoucherTypeState extends State<VoucherType> {
           rightPaneMode = RightPaneMode.empty;
           selectedVoucherId = null;
         });
-           CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Voucher deleted successfully',
           type: SnackBarType.error,

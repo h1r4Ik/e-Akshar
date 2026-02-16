@@ -1,6 +1,7 @@
 // biometric_helper.dart
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:flutter/material.dart';
 
 class BiometricHelper {
   final LocalAuthentication _localAuth = LocalAuthentication();
@@ -9,7 +10,7 @@ class BiometricHelper {
     try {
       return await _localAuth.canCheckBiometrics;
     } on PlatformException catch (e) {
-      print('Error checking biometric availability: $e');
+      debugPrint('Error checking biometric availability: $e');
       return false;
     }
   }
@@ -18,7 +19,7 @@ class BiometricHelper {
     try {
       return await _localAuth.getAvailableBiometrics();
     } on PlatformException catch (e) {
-      print('Error getting available biometrics: $e');
+      debugPrint('Error getting available biometrics: $e');
       return [];
     }
   }
@@ -33,7 +34,7 @@ class BiometricHelper {
         ),
       );
     } on PlatformException catch (e) {
-      print('Error during authentication: $e');
+      debugPrint('Error during authentication: $e');
       return false;
     }
   }

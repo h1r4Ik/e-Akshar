@@ -8,6 +8,7 @@ import 'package:open_file/open_file.dart';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 
 class Reports extends StatefulWidget {
   const Reports({super.key});
@@ -261,7 +262,12 @@ class _ReportsState extends State<Reports> {
                       .snapshots(),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
+                      return  Center(
+                          child: JumpingDots(
+                        color: Colors.grey,
+                        numberOfDots: 4,
+                        innerPadding: 4,
+                      ));
                     }
                     if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                       return const Center(

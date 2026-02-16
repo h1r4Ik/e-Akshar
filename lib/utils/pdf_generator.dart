@@ -139,34 +139,79 @@ class PdfGenerator {
 
       final pdf = pw.Document();
 
-      pdf.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          margin: pw.EdgeInsets.all(10),
-          header: (context) => context.pageNumber == 1
-              ? pw.Column(
-                  children: [
-                    _buildHeader(logoImage),
-                    _buildPartyAndBillBlock(clientName, clientAddress,
-                        clientGstin, billNo, lrNo, date),
-                  ],
-                )
-              : pw.Container(),
-          build: (context) => [
-            _buildItemsGrid(products: products),
-            _buildBottomBlock(
-              discount: discount,
-              total: total,
-              sgst: sgst,
-              cgst: cgst,
-              igst: igst,
-              roundOff: roundOff,
-              grandTotal: grandTotal,
-            ),
-            _buildTermsAndSign(logoImage),
-          ],
-        ),
-      );
+      // If products exceed 12 rows, put items on first page and bottom/terms on a second page
+      if (products.length > 12) {
+        // First page: header + items only
+        pdf.addPage(
+          pw.MultiPage(
+            pageFormat: PdfPageFormat.a4,
+            margin: pw.EdgeInsets.all(10),
+            header: (context) => context.pageNumber == 1
+                ? pw.Column(
+                    children: [
+                      _buildHeader(logoImage),
+                      _buildPartyAndBillBlock(clientName, clientAddress,
+                          clientGstin, billNo, lrNo, date),
+                    ],
+                  )
+                : pw.Container(),
+            build: (context) => [
+              _buildItemsGrid(products: products),
+            ],
+          ),
+        );
+
+        // Second page: bottom block + terms (no repeated header)
+        pdf.addPage(
+          pw.MultiPage(
+            pageFormat: PdfPageFormat.a4,
+            margin: pw.EdgeInsets.all(10),
+            header: (context) => pw.Container(),
+            build: (context) => [
+              _buildBottomBlock(
+                discount: discount,
+                total: total,
+                sgst: sgst,
+                cgst: cgst,
+                igst: igst,
+                roundOff: roundOff,
+                grandTotal: grandTotal,
+              ),
+              _buildTermsAndSign(logoImage),
+            ],
+          ),
+        );
+      } else {
+        // Single page flow for <=12 products
+        pdf.addPage(
+          pw.MultiPage(
+            pageFormat: PdfPageFormat.a4,
+            margin: pw.EdgeInsets.all(10),
+            header: (context) => context.pageNumber == 1
+                ? pw.Column(
+                    children: [
+                      _buildHeader(logoImage),
+                      _buildPartyAndBillBlock(clientName, clientAddress,
+                          clientGstin, billNo, lrNo, date),
+                    ],
+                  )
+                : pw.Container(),
+            build: (context) => [
+              _buildItemsGrid(products: products),
+              _buildBottomBlock(
+                discount: discount,
+                total: total,
+                sgst: sgst,
+                cgst: cgst,
+                igst: igst,
+                roundOff: roundOff,
+                grandTotal: grandTotal,
+              ),
+              _buildTermsAndSign(logoImage),
+            ],
+          ),
+        );
+      }
 
       // ✅ FIXED: Print first, save second
 
@@ -184,29 +229,7 @@ class PdfGenerator {
         await storageRef.putFile(file);
         final pdfUrl = await storageRef.getDownloadURL();
 
-        // 3) SAVE METADATA + PDF URL TO FIRESTORE
-        await FirebaseFirestore.instance.collection('bills').add({
-          'billNo': billNo,
-          'lrNo': lrNo,
-          'date': date,
-          'clientName': clientName,
-          'clientGstin': clientGstin,
-          'clientAddress': clientAddress,
-          'voucherType': voucherType,
-          'parentFolder': parentFolder,
-          'products': products,
-          'discount': discount,
-          'total': total,
-          'sgst': sgst,
-          'cgst': cgst,
-          'igst': igst,
-          'roundOff': roundOff,
-          'grandTotal': grandTotal,
-
-          'createdAt': DateTime.now(),
-          'url': pdfUrl, // Placeholder for PDF URL
-        }); //
-
+        // PDF uploaded; continue with creating/updating Firestore document below.
         // ✅ DEFINE billData HERE (THIS WAS MISSING!)
         final Map<String, dynamic> billData = {
           'billNo': billNo,

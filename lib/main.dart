@@ -42,11 +42,24 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> {
   bool _isUnlocked = false;
+  late FocusNode _rootFocusNode;
 
   void _handleUnlock() {
     setState(() {
       _isUnlocked = true;
     });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _rootFocusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _rootFocusNode.dispose();
+    super.dispose();
   }
 
   @override
@@ -84,7 +97,7 @@ class _MyAppState extends State<MyApp> {
 
       builder: (context, child) {
         return RawKeyboardListener(
-          focusNode: FocusNode()..requestFocus(),
+          focusNode: _rootFocusNode,
           autofocus: true,
           onKey: (event) {
             // ✅ UNIVERSAL ESC - Works everywhere

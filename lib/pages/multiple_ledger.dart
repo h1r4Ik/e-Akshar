@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/widget/snakebar.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 
 class MultipleLedgerScreen extends StatefulWidget {
   const MultipleLedgerScreen({super.key});
@@ -74,7 +75,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
     _mobileRebuildCallback?.call();
   }
 
-  void _clearForm() {
+  void _clearForm({bool preserveParent = false}) {
     nameController.clear();
     addressController.clear();
     stateController.clear();
@@ -86,7 +87,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
     msmeController.clear();
     contactController.clear();
     emailController.clear();
-    selectedParentFolder = null;
+    if (!preserveParent) selectedParentFolder = null;
     _ledgerDataLoaded = false;
   }
 
@@ -122,7 +123,6 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
       case RightPaneMode.empty:
         return _emptyState();
       case RightPaneMode.add:
-        _clearForm();
         return Container(
           color: const Color(0xFFF8FAFF),
           padding: isMobile()
@@ -152,7 +152,12 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return Center(
+                  child: JumpingDots(
+                color: Colors.grey,
+                numberOfDots: 4,
+                innerPadding: 4,
+              ));
             }
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
@@ -263,14 +268,6 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           Text(isEdit ? 'Edit Ledger' : 'Add New Ledger',
               style: AppWidget.headerTextFieldStyle()),
           const SizedBox(height: 20),
-          TextField(
-            controller: nameController,
-            decoration: const InputDecoration(
-              labelText: 'Name *',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 15),
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance
                 .collection('groups')
@@ -284,8 +281,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               final groupNames = [''] + uniqueGroupNames;
 
               // Ensure initialValue exists in the list, otherwise default to ''
-              final initialVal = selectedParentFolder != null &&
-                      groupNames.contains(selectedParentFolder)
+              final initialVal = (selectedParentFolder != null &&
+                      groupNames.contains(selectedParentFolder))
                   ? selectedParentFolder
                   : '';
 
@@ -295,10 +292,10 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                   labelText: 'Parent Folder (optional)',
                   border: OutlineInputBorder(),
                 ),
-                items: groupNames.map((name) {
+                items: groupNames.map((parent) {
                   return DropdownMenuItem<String>(
-                    value: name,
-                    child: Text(name.isEmpty ? 'None (Root Level)' : name),
+                    value: parent,
+                    child: Text(parent.isEmpty ? 'None (Root Level)' : parent),
                   );
                 }).toList(),
                 onChanged: (value) {
@@ -309,6 +306,14 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                 },
               );
             },
+          ),
+          const SizedBox(height: 15),
+          TextField(
+            controller: nameController,
+            decoration: const InputDecoration(
+              labelText: 'Name *',
+              border: OutlineInputBorder(),
+            ),
           ),
           const SizedBox(height: 15),
           TextField(
@@ -456,6 +461,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                 children: [
                   // Ledger Header
                   Container(
+                    margin: MediaQuery.of(context).size.width < 800
+                        ? const EdgeInsets.only(top: 30)
+                        : const EdgeInsets.all(0),
                     padding: const EdgeInsets.all(8),
                     decoration: const BoxDecoration(
                       border: Border(
@@ -509,6 +517,10 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                         setState(() {
                                           rightPaneMode = RightPaneMode.add;
                                           selectedLedgerId = null;
+                                          // default parent folder to currently selected group
+                                          selectedParentFolder =
+                                              selectedGroupName;
+                                          _clearForm(preserveParent: true);
                                         });
                                       }
                                     },
@@ -561,8 +573,12 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
-                          return const Center(
-                              child: CircularProgressIndicator());
+                          return Center(
+                              child: JumpingDots(
+                            color: Colors.grey,
+                            numberOfDots: 4,
+                            innerPadding: 4,
+                          ));
                         }
 
                         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -628,7 +644,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                       child: Container(
                                         margin: EdgeInsets.all(0),
                                         padding: EdgeInsets.symmetric(
-                                            vertical: 20, horizontal: 0),
+                                            vertical: 25, horizontal: 0),
                                         decoration: BoxDecoration(
                                             color: const Color.fromARGB(
                                                 255, 216, 216, 216),
@@ -653,7 +669,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                     ),
                                   ),
                                   Expanded(
-                                    flex: 6,
+                                    flex: 5,
                                     child: ListTile(
                                       title: Row(
                                         children: [
@@ -820,6 +836,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
   }
 
   Widget _RightpaneContent() {
+    isMobile() {
+      return MediaQuery.of(context).size.width <= 800;
+    }
     return Container(
       color: const Color(0xFFF8FAFF),
       child: Column(
@@ -871,8 +890,12 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
                               ConnectionState.waiting) {
-                            return const Center(
-                                child: CircularProgressIndicator());
+                            return Center(
+                                child: JumpingDots(
+                              color: Colors.grey,
+                              numberOfDots: 4,
+                              innerPadding: 4,
+                            ));
                           }
 
                           if (!snapshot.hasData ||
@@ -963,6 +986,71 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                         ),
                                       ),
                                     ),
+                                    isMobile()?
+                                       Expanded(
+                                      flex: 5,
+                                      child: ListTile(
+                                        title: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.start,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                data['name'] ??
+                                                    'Unnamed Ledger',
+                                                style: TextStyle(
+                                                  fontWeight: isSelected
+                                                      ? FontWeight.bold
+                                                      : FontWeight.normal,
+                                                  color: isSelected
+                                                      ? const Color(0xFF1A2D90)
+                                                      : Colors.black,
+                                                ),
+                                              ),
+                                            ),
+                                            Container(
+                                              margin: const EdgeInsets.only(
+                                                  left: 100),
+                                              child: Text(
+                                                  'Balance: ${data['openingBalance']?.toString() ?? '0'}',
+                                                  style: AppWidget
+                                                          .lightTextFieldStyle()
+                                                      .copyWith(
+                                                    fontSize: 12,
+                                                    color: isSelected
+                                                        ? const Color(
+                                                            0xFF1A2D90)
+                                                        : Colors.black,
+                                                  )),
+                                            ),
+                                          ],
+                                        ),
+                                        subtitle: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              data['parentFolder'] ?? '',
+                                              style: TextStyle(
+                                                color: isSelected
+                                                    ? const Color(0xFF1A2D90)
+                                                        .withOpacity(0.7)
+                                                    : Colors.grey,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        onTap: () {
+                                          setState(() {
+                                            selectedLedgerId = doc.id;
+                                            rightPaneMode =
+                                                RightPaneMode.details;
+                                          });
+                                        },
+                                      ),
+                                    ):
+                                 
+                                  
                                     Expanded(
                                       flex: 8,
                                       child: ListTile(
@@ -1172,6 +1260,10 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
               setState(() {
                 widget.parentState.rightPaneMode = RightPaneMode.add;
                 widget.parentState.selectedLedgerId = null;
+                // default parent folder to the group shown in this right pane
+                widget.parentState.selectedParentFolder =
+                    widget.selectedGroupName;
+                widget.parentState._clearForm(preserveParent: true);
               });
             },
             icon: const Icon(

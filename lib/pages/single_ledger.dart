@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:e_akshar/widget/snakebar.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 
 class SingleLedgerScreen extends StatefulWidget {
   const SingleLedgerScreen({super.key});
@@ -118,7 +119,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
           color: const Color(0xFFF8FAFF),
           padding: isMobile()
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
-              : const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
+              : const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
           child: _buildLedgerForm(isEdit: false),
         );
       case RightPaneMode.edit:
@@ -129,7 +130,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
           color: const Color(0xFFF8FAFF),
           padding: isMobile()
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
-              : const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
+              : const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
           child: _buildLedgerForm(isEdit: true),
         );
       case RightPaneMode.details:
@@ -141,75 +142,83 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return Center(
+                  child: JumpingDots(
+                color: Colors.grey,
+                numberOfDots: 4,
+                innerPadding: 4,
+              ));
             }
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
             }
             final ledger = snapshot.data!.data() as Map<String, dynamic>;
-            return Container(
-              color: const Color(0xFFF8FAFF),
-              padding: isMobile()
-                  ? const EdgeInsets.symmetric(horizontal: 20, vertical: 10)
-                  : const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (!isMobile())
-                    Text(
-                      'Ledger Details',
-                      style: AppWidget.headerTextFieldStyle(),
+            return SingleChildScrollView(
+              child: Container(
+                color: const Color(0xFFF8FAFF),
+                padding: isMobile()
+                    ? const EdgeInsets.symmetric(horizontal: 20, vertical: 10)
+                    : const EdgeInsets.symmetric(horizontal: 40, vertical: 40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!isMobile())
+                      Text(
+                        'Ledger Details',
+                        style: AppWidget.headerTextFieldStyle(),
+                      ),
+                    if (!isMobile()) const SizedBox(height: 20),
+                    _buildDetailRow('Name', ledger['name'] ?? 'N/A'),
+                    _buildDetailRow(
+                        'Parent Folder', ledger['parentFolder'] ?? 'None'),
+                    _buildDetailRow('Address', ledger['address'] ?? ''),
+                    _buildDetailRow('State', ledger['state'] ?? ''),
+                    _buildDetailRow('PIN', ledger['pin'] ?? ''),
+                    _buildDetailRow('PAN / IT No.', ledger['panItNo'] ?? ''),
+                    _buildDetailRow(
+                        'Sales Tax No.', ledger['salesTaxNo'] ?? ''),
+                    _buildDetailRow('Bank A/c No.', ledger['bankAcNo'] ?? ''),
+                    _buildDetailRow('Opening Balance',
+                        (ledger['openingBalance']?.toString() ?? '0')),
+                    _buildDetailRow('MSME Reg. No.', ledger['msme'] ?? ''),
+                    _buildDetailRow('Contact', ledger['contact'] ?? ''),
+                    _buildDetailRow('Email', ledger['email'] ?? ''),
+                    _buildDetailRow(
+                        'Created',
+                        ledger['createdAt'] != null
+                            ? ledger['createdAt'].toDate().toString()
+                            : 'N/A'),
+                    const SizedBox(height: 30),
+                    Row(
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              rightPaneMode = RightPaneMode.edit;
+                            });
+                          },
+                          icon: const Icon(Iconsax.edit),
+                          label: const Text('Edit Ledger'),
+                          style: ElevatedButton.styleFrom(
+                            foregroundColor:
+                                const Color.fromARGB(255, 35, 35, 35),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        ElevatedButton.icon(
+                          onPressed: () => _deleteLedger(selectedLedgerId!),
+                          icon: const Icon(Iconsax.trash),
+                          label: const Text('Delete'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                const Color.fromARGB(181, 244, 67, 54),
+                            foregroundColor: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
-                  if (!isMobile()) const SizedBox(height: 20),
-                  _buildDetailRow('Name', ledger['name'] ?? 'N/A'),
-                  _buildDetailRow(
-                      'Parent Folder', ledger['parentFolder'] ?? 'None'),
-                  _buildDetailRow('Address', ledger['address'] ?? ''),
-                  _buildDetailRow('State', ledger['state'] ?? ''),
-                  _buildDetailRow('PIN', ledger['pin'] ?? ''),
-                  _buildDetailRow('PAN / IT No.', ledger['panItNo'] ?? ''),
-                  _buildDetailRow('Sales Tax No.', ledger['salesTaxNo'] ?? ''),
-                  _buildDetailRow('Bank A/c No.', ledger['bankAcNo'] ?? ''),
-                  _buildDetailRow('Opening Balance',
-                      (ledger['openingBalance']?.toString() ?? '0')),
-                  _buildDetailRow('MSME Reg. No.', ledger['msme'] ?? ''),
-                  _buildDetailRow('Contact', ledger['contact'] ?? ''),
-                  _buildDetailRow('Email', ledger['email'] ?? ''),
-                  _buildDetailRow(
-                      'Created',
-                      ledger['createdAt'] != null
-                          ? ledger['createdAt'].toDate().toString()
-                          : 'N/A'),
-                  const SizedBox(height: 30),
-                  Row(
-                    children: [
-                      ElevatedButton.icon(
-                        onPressed: () {
-                          setState(() {
-                            rightPaneMode = RightPaneMode.edit;
-                          });
-                        },
-                        icon: const Icon(Iconsax.edit),
-                        label: const Text('Edit Ledger'),
-                        style: ElevatedButton.styleFrom(
-                          foregroundColor:
-                              const Color.fromARGB(255, 35, 35, 35),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      ElevatedButton.icon(
-                        onPressed: () => _deleteLedger(selectedLedgerId!),
-                        icon: const Icon(Iconsax.trash),
-                        label: const Text('Delete'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              const Color.fromARGB(181, 244, 67, 54),
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },
@@ -275,175 +284,181 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
     }
 
     return StatefulBuilder(builder: (context, setState) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(isEdit ? 'Edit Ledger' : 'Add New Ledger',
-              style: AppWidget.headerTextFieldStyle()),
-          const SizedBox(height: 20),
-          TextField(
-            controller: nameController,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 15),
-          StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection('groups').snapshots(),
-            builder: (context, snapshot) {
-              final groups = snapshot.data?.docs ?? [];
-              final groupNames =
-                  [''] + groups.map((doc) => doc['name'] as String).toList();
-
-              // ✅ FIX: Ensure the selected value exists in items list
-              // If selectedParentFolder is not in items, set it to ''
-
-              return DropdownButtonFormField<String>(
-                initialValue: parentFolderController.text.isEmpty
-                    ? ''
-                    : parentFolderController.text, // ✅ Use the validated value
-                decoration: const InputDecoration(
-                  labelText: 'Parent Folder (from groups)',
-                  border: OutlineInputBorder(),
-                ),
-                items: groupNames
-                    .map(
-                      (name) => DropdownMenuItem<String>(
-                        value: name,
-                        child: Text(name.isEmpty ? 'None (Root Level)' : name),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  parentFolderController.text = value ?? '';
-                },
-              );
-            },
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: addressController,
-            decoration: const InputDecoration(
-              labelText: 'Address',
-              border: OutlineInputBorder(),
-            ),
-            maxLines: 2,
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: stateController,
-            decoration: const InputDecoration(
-              labelText: 'State',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: pinController,
-            decoration: const InputDecoration(
-              labelText: 'PIN',
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: panItNoController,
-            decoration: const InputDecoration(
-              labelText: 'PAN / IT No.',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: salesTaxNoController,
-            decoration: const InputDecoration(
-              labelText: 'Sales Tax No.',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: bankAcNoController,
-            decoration: const InputDecoration(
-              labelText: 'Bank A/c No.',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: openingBalanceController,
-            decoration: const InputDecoration(
-              labelText: 'Opening Balance',
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: msmeController,
-            decoration: const InputDecoration(
-              labelText: 'MSME Reg. No.',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: contactController,
-            decoration: const InputDecoration(
-              labelText: 'Contact',
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.phone,
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: emailController,
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              border: OutlineInputBorder(),
-            ),
-            keyboardType: TextInputType.emailAddress,
-          ),
-          const SizedBox(height: 30),
-          Row(
-            children: [
-              ElevatedButton(
-                onPressed: () => _saveLedger(
-                    nameController.text,
-                    parentFolderController.text,
-                    addressController.text.trim(),
-                    stateController.text.trim(),
-                    pinController.text.trim(),
-                    panItNoController.text.trim(),
-                    salesTaxNoController.text.trim(),
-                    bankAcNoController.text.trim(),
-                    openingBalanceController.text.trim(),
-                    msmeController.text.trim(),
-                    contactController.text.trim(),
-                    emailController.text.trim(),
-                    [],
-                    isEdit: isEdit),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1A2D90),
-                  foregroundColor: Colors.white,
-                ),
-                child: Text(isEdit ? 'Update Ledger' : 'Save Ledger'),
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(isEdit ? 'Edit Ledger' : 'Add New Ledger',
+                style: AppWidget.headerTextFieldStyle()),
+            const SizedBox(height: 20),
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                labelText: 'Name',
+                border: OutlineInputBorder(),
               ),
-              const SizedBox(width: 10),
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    rightPaneMode = RightPaneMode.empty;
-                    selectedLedgerId = null;
-                  });
-                },
-                child: const Text('Cancel'),
+            ),
+            const SizedBox(height: 15),
+            StreamBuilder<QuerySnapshot>(
+              stream:
+                  FirebaseFirestore.instance.collection('groups').snapshots(),
+              builder: (context, snapshot) {
+                final groups = snapshot.data?.docs ?? [];
+                final groupNames =
+                    [''] + groups.map((doc) => doc['name'] as String).toList();
+
+                // ✅ FIX: Ensure the selected value exists in items list
+                // If selectedParentFolder is not in items, set it to ''
+
+                return DropdownButtonFormField<String>(
+                  initialValue: parentFolderController.text.isEmpty
+                      ? ''
+                      : parentFolderController
+                          .text, // ✅ Use the validated value
+                  decoration: const InputDecoration(
+                    labelText: 'Parent Folder (from groups)',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: groupNames
+                      .map(
+                        (name) => DropdownMenuItem<String>(
+                          value: name,
+                          child:
+                              Text(name.isEmpty ? 'None (Root Level)' : name),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    parentFolderController.text = value ?? '';
+                  },
+                );
+              },
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: addressController,
+              decoration: const InputDecoration(
+                labelText: 'Address',
+                border: OutlineInputBorder(),
               ),
-            ],
-          ),
-        ],
+              maxLines: 2,
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: stateController,
+              decoration: const InputDecoration(
+                labelText: 'State',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: pinController,
+              decoration: const InputDecoration(
+                labelText: 'PIN',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: panItNoController,
+              decoration: const InputDecoration(
+                labelText: 'PAN / IT No.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: salesTaxNoController,
+              decoration: const InputDecoration(
+                labelText: 'Sales Tax No.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: bankAcNoController,
+              decoration: const InputDecoration(
+                labelText: 'Bank A/c No.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: openingBalanceController,
+              decoration: const InputDecoration(
+                labelText: 'Opening Balance',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: msmeController,
+              decoration: const InputDecoration(
+                labelText: 'MSME Reg. No.',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: contactController,
+              decoration: const InputDecoration(
+                labelText: 'Contact',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.phone,
+            ),
+            const SizedBox(height: 15),
+            TextField(
+              controller: emailController,
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                border: OutlineInputBorder(),
+              ),
+              keyboardType: TextInputType.emailAddress,
+            ),
+            const SizedBox(height: 30),
+            Row(
+              children: [
+                ElevatedButton(
+                  onPressed: () => _saveLedger(
+                      nameController.text,
+                      parentFolderController.text,
+                      addressController.text.trim(),
+                      stateController.text.trim(),
+                      pinController.text.trim(),
+                      panItNoController.text.trim(),
+                      salesTaxNoController.text.trim(),
+                      bankAcNoController.text.trim(),
+                      openingBalanceController.text.trim(),
+                      msmeController.text.trim(),
+                      contactController.text.trim(),
+                      emailController.text.trim(),
+                      [],
+                      isEdit: isEdit),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1A2D90),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(isEdit ? 'Update Ledger' : 'Save Ledger'),
+                ),
+                const SizedBox(width: 10),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      rightPaneMode = RightPaneMode.empty;
+                      selectedLedgerId = null;
+                    });
+                  },
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ],
+        ),
       );
     });
   }
@@ -488,6 +503,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
               child: Column(
                 children: [
                   Container(
+                    margin: MediaQuery.of(context).size.width < 800
+                        ? const EdgeInsets.only(top: 30)
+                        : const EdgeInsets.all(0),
                     padding: const EdgeInsets.all(10),
                     decoration: const BoxDecoration(
                       border: Border(
@@ -578,8 +596,12 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
-                          return const Center(
-                              child: CircularProgressIndicator());
+                          return Center(
+                              child: JumpingDots(
+                            color: Colors.grey,
+                            numberOfDots: 4,
+                            innerPadding: 4,
+                          ));
                         }
                         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                           return const Center(
@@ -636,7 +658,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                       child: Container(
                                         margin: EdgeInsets.all(0),
                                         padding: EdgeInsets.symmetric(
-                                            vertical: 20, horizontal: 0),
+                                            vertical: 25, horizontal: 0),
                                         decoration: BoxDecoration(
                                             color: const Color.fromARGB(
                                                 255, 216, 216, 216),
@@ -659,7 +681,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                     ),
                                   ),
                                   Expanded(
-                                    flex: 6,
+                                    flex: 5,
                                     child: ListTile(
                                       title: Text(
                                         data['name'] ?? 'Unnamed Ledger',

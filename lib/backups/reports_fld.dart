@@ -8,6 +8,7 @@ import 'package:open_file/open_file.dart';
 import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 
 class Reports extends StatefulWidget {
   const Reports({super.key});
@@ -86,7 +87,8 @@ class _ReportsState extends State<Reports> {
 
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('File uploaded successfully!')));
+        ).showSnackBar(
+            const SnackBar(content: Text('File uploaded successfully!')));
       } catch (e) {
         ScaffoldMessenger.of(
           context,
@@ -127,14 +129,16 @@ class _ReportsState extends State<Reports> {
                   horizontal: 20.0,
                   vertical: 20.0,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFF8DC6FB), Colors.white],
                     begin: Alignment.bottomRight,
                     end: Alignment.topLeft,
                   ),
-                  border: Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
+                  border:
+                      Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
                   borderRadius: BorderRadius.circular(30.0),
                   boxShadow: [
                     BoxShadow(
@@ -224,11 +228,9 @@ class _ReportsState extends State<Reports> {
                         setState(() => _selectedFolder = value);
                       },
                     ),
-                    
                   ],
                 ),
               ),
-
               SizedBox(
                 height: 450,
                 child: StreamBuilder<QuerySnapshot>(
@@ -239,7 +241,12 @@ class _ReportsState extends State<Reports> {
                       .snapshots(),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
+                      return  Center(
+                          child: JumpingDots(
+                        color: Colors.grey,
+                        numberOfDots: 4,
+                        innerPadding: 4,
+                      ));
                     }
                     if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                       return const Center(
@@ -277,13 +284,13 @@ class _ReportsState extends State<Reports> {
                   },
                 ),
               ),
-
               Container(
                 margin: const EdgeInsets.symmetric(
                   horizontal: 20.0,
                   vertical: 50.0,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
                 child: Column(
                   children: [
                     Row(

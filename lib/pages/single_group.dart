@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:e_akshar/widget/snakebar.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 
 class SingleGroup extends StatefulWidget {
   const SingleGroup({super.key});
@@ -105,7 +106,11 @@ class _SingleGroupState extends State<SingleGroup> {
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return  Center(child:  JumpingDots(
+                            color: Colors.grey,
+numberOfDots : 4,
+ innerPadding : 4,
+                              ));
             }
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
@@ -473,6 +478,9 @@ class _SingleGroupState extends State<SingleGroup> {
                 children: [
                   // Header with Add Button
                   Container(
+                   margin: MediaQuery.of(context).size.width < 800
+                      ? const EdgeInsets.only(top:30)
+                      : const EdgeInsets.all(0),
                     padding: const EdgeInsets.all(10),
                     decoration: const BoxDecoration(
                       border: Border(
@@ -558,8 +566,12 @@ class _SingleGroupState extends State<SingleGroup> {
                       builder: (context, snapshot) {
                         if (snapshot.connectionState ==
                             ConnectionState.waiting) {
-                          return const Center(
-                              child: CircularProgressIndicator());
+                          return  Center(
+                              child: JumpingDots(
+                            color: Colors.grey,
+numberOfDots : 4,
+ innerPadding : 4,
+                              ));
                         }
 
                         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -605,7 +617,7 @@ class _SingleGroupState extends State<SingleGroup> {
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: Colors.grey.shade300,
-                                  width: isSelected ? 1 : 1,
+                                  width:  1,
                                 ),
                               ),
                               child: Row(
@@ -624,7 +636,7 @@ class _SingleGroupState extends State<SingleGroup> {
                                       child: Container(
                                         margin: EdgeInsets.all(0),
                                         padding: EdgeInsets.symmetric(
-                                            vertical: 20, horizontal: 0),
+                                            vertical: 25, horizontal: 0),
                                         decoration: BoxDecoration(
                                             color: const Color.fromARGB(
                                                 255, 216, 216, 216),
@@ -649,7 +661,7 @@ class _SingleGroupState extends State<SingleGroup> {
                                     ),
                                   ),
                                   Expanded(
-                                    flex: 6,
+                                    flex: 5,
                                     child: ListTile(
                                       title: Row(
                                         children: [

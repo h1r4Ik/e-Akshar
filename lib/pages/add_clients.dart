@@ -125,7 +125,7 @@ class _AddClientsBodyState extends State<AddClientsBody> {
 //         return; // Success!
 //       }
 //     } catch (e) {
-//       print('API $apiUrl failed: $e'); // Continue to next
+//       debugPrint('API $apiUrl failed: $e'); // Continue to next
 //     }
 //   }
 
@@ -185,14 +185,14 @@ class _AddClientsBodyState extends State<AddClientsBody> {
           'isActive': true,
         });
 
-   CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Client Saved Successfully',
           type: SnackBarType.success,
         );
         Navigator.pop(context); // Go back to clients list
       } catch (e) {
-       CustomSnackBar.show(
+        CustomSnackBar.show(
           context,
           message: 'Error: $e',
           type: SnackBarType.error,

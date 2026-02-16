@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 
 class PasskeyLock extends StatefulWidget {
   final VoidCallback onUnlock;
@@ -13,17 +14,23 @@ class PasskeyLock extends StatefulWidget {
 
 class _PasskeyLockState extends State<PasskeyLock> {
   final TextEditingController _passkeyController = TextEditingController();
+  final FocusNode _passkeyFocusNode = FocusNode();
   String _errorMessage = '';
   bool _isLoading = false;
-  bool _showPasskey = false;
+  final bool _showPasskey = false;
   final LocalAuthentication _localAuth = LocalAuthentication();
   bool _isBiometricAvailable = false;
 
   @override
   void initState() {
     super.initState();
+    // Only check availability here. Do NOT auto-open the biometric dialog.
+    // The lock screen/dialog should be presented by the caller after login.
     _checkBiometricAvailability();
-    _attemptBiometricUnlock();
+    // Auto-submit when the user has typed enough characters.
+    _passkeyController.addListener(() {
+      _onPasskeyChanged();
+    });
   }
 
   Future<void> _checkBiometricAvailability() async {
@@ -53,7 +60,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
     } catch (e) {
       // Biometric failed, user can enter passkey instead
       setState(() {
-        _errorMessage = 'Biometric authentication failed. Use passkey instead.';
+        _errorMessage = 'Biometric authentication failed. Use passkey instead';
       });
     }
   }
@@ -85,22 +92,51 @@ class _PasskeyLockState extends State<PasskeyLock> {
       } else {
         // Wrong passkey
         setState(() {
-          _errorMessage = 'Incorrect passkey. Try again.';
+          _errorMessage = 'Incorrect passkey. Try again';
           _passkeyController.clear();
           _isLoading = false;
         });
       }
     } catch (e) {
       setState(() {
-        _errorMessage = 'An error occurred. Try again.';
+        _errorMessage = 'An error occurred. Try again';
         _isLoading = false;
       });
     }
   }
 
+  // Called on every passkey text change. If the typed length meets the
+  // required minimum (existing saved passkey length or 4), attempt verify.
+  Future<void> _onPasskeyChanged() async {
+    if (_isLoading) return;
+
+    final String text = _passkeyController.text;
+    if (text.isEmpty) return;
+
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      String? savedPasskey = prefs.getString('appPasskey');
+
+      final int requiredLen = (savedPasskey != null && savedPasskey.isNotEmpty)
+          ? savedPasskey.length
+          : 4;
+
+      if (text.length >= requiredLen) {
+        // Attempt verification. _verifyPasskey handles loading state.
+        await _verifyPasskey();
+      }
+    } catch (e) {
+      // Ignore transient errors here; user can still press Log In.
+    }
+  }
+
   @override
   void dispose() {
+    _passkeyController.removeListener(() {
+      _onPasskeyChanged();
+    });
     _passkeyController.dispose();
+    _passkeyFocusNode.dispose();
     super.dispose();
   }
 
@@ -112,157 +148,123 @@ class _PasskeyLockState extends State<PasskeyLock> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+            color: const Color.fromARGB(55, 0, 0, 0),
+            borderRadius: BorderRadius.circular(30),),
+            width: 500,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 // App Logo/Title
-               Image.asset('assets/logo_tr.png',
-                                width: 300),
-              const SizedBox(height: 24),
-            const Text(
-                'Enter your passkey to unlock',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Color.fromARGB(255, 41, 41, 41),
-                ),
-              ),
-              const SizedBox(height: 40),
-
-              // Passkey Input Field
-              TextField(
-                controller: _passkeyController,
-                obscureText: !_showPasskey,
-                enabled: !_isLoading,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color.fromARGB(255, 41, 41, 41),
-                  fontSize: 18,
-                  letterSpacing: 2,
-                ),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: const Color.fromARGB(255, 255, 255, 255),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFF8DC6FB)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF8DC6FB),
-                      width: 2,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color.fromARGB(255, 33, 33, 33),
-                      width: 1,
-                    ),
-                  ),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _showPasskey
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      color: const Color(0xFF8DC6FB),
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _showPasskey = !_showPasskey;
-                      });
-                    },
+                Image.asset('assets/logo_tr.png', width: 300),
+                const SizedBox(height: 14),
+                const Text(
+                  'Enter your passkey to unlock!',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Color.fromARGB(255, 41, 41, 41),
                   ),
                 ),
-                onSubmitted: (_) {
-                  if (!_isLoading) {
-                    _verifyPasskey();
-                  }
-                },
-              ),
+                const SizedBox(height: 20),
 
-              // Error Message
-              if (_errorMessage.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Text(
-                    _errorMessage,
-                    style: const TextStyle(
-                      color: Color(0xFFFF6B6B),
-                      fontSize: 14,
-                    ),
-                    textAlign: TextAlign.center,
+                // Passkey Input Field
+                TextField(
+                  controller: _passkeyController,
+                  obscureText: !_showPasskey,
+                  enabled: !_isLoading,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color.fromARGB(255, 33, 33, 33),
+                    fontSize: 25,
+                    letterSpacing: 2,
                   ),
-                ),
-
-              const SizedBox(height: 32),
-
-              // Unlock Button
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _verifyPasskey,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color.fromARGB(255, 176, 176, 176),
-                    disabledBackgroundColor: const Color(0xFF708090),
-                    shape: RoundedRectangleBorder(
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: const Color.fromARGB(38, 0, 0, 0),
+                    border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
+                      
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                        color: Color.fromARGB(0, 0, 0, 0),
+                        width: 1,
+                      ),
+                    ),
+                   
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                        color: Color.fromARGB(218, 58, 58, 58),
+                        width: 1,
+                      ),
                     ),
                   ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              Color(0xFF1E3A5F),
+                  onSubmitted: (_) {
+                    if (!_isLoading) {
+                      _verifyPasskey();
+                    }
+                  },
+                ),
+
+                // Error Message
+                if (_errorMessage.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: Text(
+                      '${_errorMessage}!',
+                      style: const TextStyle(
+                        color: Color.fromARGB(255, 46, 46, 46),
+                        fontSize: 16,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+
+                const SizedBox(height: 20),
+
+                // Unlock Button
+                SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _verifyPasskey,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor:   Color.fromARGB(255, 30, 45, 95),
+                      disabledBackgroundColor: const Color.fromARGB(20, 0, 0, 0),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: _isLoading
+                        ?  SizedBox(
+                            height: 24,
+                            width: 24,
+                            child:  JumpingDots(
+                              color: Colors.grey,
+                              numberOfDots: 4,
+                              innerPadding: 4,
+                            ))
+                        
+                        : const Text(
+                            'Unlock',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Color.fromARGB(255, 206, 206, 206),
                             ),
                           ),
-                        )
-                      : const Text(
-                          'Log In',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1E3A5F),
-                          ),
-                        ),
-                ),
-              ),
-
-              // Biometric Option
-              if (_isBiometricAvailable)
-                Padding(
-                  padding: const EdgeInsets.only(top: 24),
-                  child: TextButton(
-                    onPressed: _attemptBiometricUnlock,
-                    child: const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.fingerprint,
-                          color: Color.fromARGB(255, 55, 55, 55),
-                          size: 24,
-                        ),
-                        SizedBox(width: 8),
-                        Text(
-                          'Use Biometric',
-                          style: TextStyle(
-                            color: Color.fromARGB(255, 56, 56, 56),
-                            fontSize: 16,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
-            ],
+
+                // Biometric Option
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }

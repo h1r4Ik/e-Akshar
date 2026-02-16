@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
+import 'package:e_akshar/services/pdf_download_service.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
@@ -57,30 +58,36 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         type: SnackBarType.warning,
       );
 
-      final response = await http.get(Uri.parse(widget.pdfUrl!));
-      if (response.statusCode == 200) {
-        final directory =
-            await getDownloadsDirectory() ?? await getTemporaryDirectory();
-        final fileName = '${widget.title.replaceAll(' ', '_')}.pdf';
-        final file = File('${directory.path}/$fileName');
-        await file.writeAsBytes(response.bodyBytes);
+      final fileName = '${widget.title.replaceAll(' ', '_')}.pdf';
+      final filePath = await PdfDownloadService.downloadAndSavePdf(
+        pdfUrl: widget.pdfUrl!,
+        fileName: fileName,
+        saveToDownloads: true,
+      );
 
-        if (!mounted) return;
+      if (!mounted) return;
 
+      if (filePath != null) {
         CustomSnackBar.show(
           context,
-          message: 'PDF saved to Downloads',
+          message: '✅ PDF saved to Downloads: $fileName',
           type: SnackBarType.success,
           onTap: () {
-            _openFileLocation(file.path);
+            _openFileLocation(filePath);
           },
+        );
+      } else {
+        CustomSnackBar.show(
+          context,
+          message: '❌ Failed to save PDF. Check permissions.',
+          type: SnackBarType.error,
         );
       }
     } catch (e) {
       if (!mounted) return;
       CustomSnackBar.show(
         context,
-        message: 'Download Failed: $e',
+        message: '❌ Download Failed: $e',
         type: SnackBarType.error,
       );
     }
@@ -123,25 +130,20 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         type: SnackBarType.info,
       );
 
-      final response = await http.get(Uri.parse(widget.pdfUrl!));
-      if (response.statusCode == 200) {
-        final directory = await getTemporaryDirectory();
-        final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = 'shared_${widget.title}.pdf';
+      final filePath = await PdfDownloadService.downloadPdfToTemp(
+        pdfUrl: widget.pdfUrl!,
+        fileName: fileName,
+      );
 
-        final file =
-            File('${directory.path}/shared_${widget.title}_$timestamp.pdf');
-        await file.writeAsBytes(response.bodyBytes);
+      if (!mounted) return;
 
-        if (!mounted) return;
-
-        // Show share options dialog
-        _shareViaOtherApps(file.path);
+      if (filePath != null) {
+        _shareViaOtherApps(filePath);
       } else {
-        if (!mounted) return;
         CustomSnackBar.show(
           context,
-          message:
-              'Failed to prepare file: Server returned ${response.statusCode}',
+          message: '❌ Failed to prepare file for sharing',
           type: SnackBarType.error,
         );
       }

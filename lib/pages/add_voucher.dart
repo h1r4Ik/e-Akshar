@@ -7,7 +7,7 @@ import 'package:iconsax/iconsax.dart';
 class AddVoucher extends StatefulWidget {
   final String? voucherType; // ✅ Type of voucher (Sales, Payment, etc.)
   final String? voucherId; // ✅ For editing existing voucher
-  final Map<String, dynamic>? voucherData; 
+  final Map<String, dynamic>? voucherData;
 // ✅ Existing voucher data
 
   const AddVoucher({
@@ -15,7 +15,6 @@ class AddVoucher extends StatefulWidget {
     this.voucherType,
     this.voucherId,
     this.voucherData,
-
   });
 
   @override
@@ -25,97 +24,99 @@ class AddVoucher extends StatefulWidget {
 class _AddVoucherState extends State<AddVoucher> {
   late String _currentVoucherType;
   late bool isMobile = false;
+  late FocusNode _keyboardFocusNode;
 
   @override
   void initState() {
     super.initState();
     // ✅ Default to Sales if no type specified
     // ✅ Auto-focus on load
-   
-    _currentVoucherType = widget.voucherType ?? 'Sales';
-  }
 
+    _currentVoucherType = widget.voucherType ?? 'Sales';
+    _keyboardFocusNode = FocusNode();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final keyboardFocusNode = FocusNode();
-    if(MediaQuery.of(context).size.width < 600){
+    // Use persistent focus node to avoid duplicate/disposed FocusNode errors
+    if (MediaQuery.of(context).size.width < 600) {
       isMobile = true;
     }
 
     return KeyboardListener(
-      focusNode: keyboardFocusNode,
+      focusNode: _keyboardFocusNode,
       autofocus: true,
-  
-    child: Scaffold(
-      appBar: 
-      AppBar(
-        
-        title: isMobile? Text(
-          
-          _getVoucherTitleMobile(),
-          style: AppWidget.boldTextFieldStyle().copyWith(fontSize: 20),
-          
-        ):
-        Text(
-          
-          _getVoucherTitle(),
-          style: AppWidget.boldTextFieldStyle(),
-          
-        ),
-        backgroundColor: const Color.fromARGB(255, 255, 255, 255),
-        foregroundColor: Colors.white,
-        actions: [
-          // ✅ Voucher type dropdown in app bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 36),
-            child: DropdownButton<String>(
-              value: _currentVoucherType,
-              icon: const Icon(Iconsax.arrow_down_1, color: Color.fromARGB(126, 31, 43, 99),size: 20,weight: 30,),
-              
-              dropdownColor: const Color.fromARGB(255, 255, 255, 255),
-              underline: const SizedBox(),
-              
-              focusColor:  const Color.fromARGB(255, 255, 255, 255),
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              borderRadius: BorderRadius.circular(20),
-              style: const TextStyle(
-                color: Color.fromARGB(255, 31, 44, 99),
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+      child: Scaffold(
+        appBar: AppBar(
+          title: isMobile
+              ? Text(
+                  _getVoucherTitleMobile(),
+                  style: AppWidget.boldTextFieldStyle().copyWith(fontSize: 20),
+                )
+              : Text(
+                  _getVoucherTitle(),
+                  style: AppWidget.boldTextFieldStyle(),
+                ),
+          backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+          foregroundColor: Colors.white,
+          actions: [
+            // ✅ Voucher type dropdown in app bar
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 36),
+              child: DropdownButton<String>(
+                value: _currentVoucherType,
+                icon: const Icon(
+                  Iconsax.arrow_down_1,
+                  color: Color.fromARGB(126, 31, 43, 99),
+                  size: 20,
+                  weight: 30,
+                ),
+                dropdownColor: const Color.fromARGB(255, 255, 255, 255),
+                underline: const SizedBox(),
+                focusColor: const Color.fromARGB(255, 255, 255, 255),
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                borderRadius: BorderRadius.circular(20),
+                style: const TextStyle(
+                  color: Color.fromARGB(255, 31, 44, 99),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+                items: [
+                  'Sales',
+                  'Payment',
+                  'More',
+                  // 'Purchase',
+                  // 'Receipt',
+                  // 'Journal',
+                  // 'Contra',
+                  // 'Credit Note',
+                  // 'Debit Note',
+                ].map((String type) {
+                  return DropdownMenuItem<String>(
+                    value: type,
+                    child: Text(type),
+                  );
+                }).toList(),
+                onChanged: (String? newType) {
+                  if (newType != null && newType != _currentVoucherType) {
+                    setState(() {
+                      _currentVoucherType = newType;
+                    });
+                  }
+                },
               ),
-            
-              items: [
-                'Sales',
-                'Payment',
-                'More',
-                // 'Purchase',
-                // 'Receipt',
-                // 'Journal',
-                // 'Contra',
-                // 'Credit Note',
-                // 'Debit Note',
-              ].map((String type) {
-                return DropdownMenuItem<String>(
-                  value: type,
-                  child: Text(type),
-                );
-              }).toList(),
-              onChanged: (String? newType) {
-                if (newType != null && newType != _currentVoucherType) {
-                  setState(() {
-                    _currentVoucherType = newType;
-                  });
-                }
-              },
             ),
-          ),
-        ],
+          ],
+        ),
+        body: _buildVoucherBody(),
       ),
-      body: _buildVoucherBody(),
-    ),
-      
     );
+  }
+
+  @override
+  void dispose() {
+    _keyboardFocusNode.dispose();
+    super.dispose();
   }
 
   // ✅ Get appropriate title based on voucher type
@@ -132,15 +133,15 @@ class _AddVoucherState extends State<AddVoucher> {
     }
     return '$_currentVoucherType Voucher';
   }
+
   // ✅ Render the appropriate child widget based on voucher type
   Widget _buildVoucherBody() {
-    
     switch (_currentVoucherType) {
       case 'Sales':
       case 'Purchase':
       case 'Credit Note':
       case 'Debit Note':
-      if (MediaQuery.of(context).size.width < 600) {
+        if (MediaQuery.of(context).size.width < 600) {
           return Center(
             child: Text(
               'Voucher creation is not supported on mobile devices. Please use a tablet or desktop for this feature.',
@@ -149,7 +150,7 @@ class _AddVoucherState extends State<AddVoucher> {
             ),
           );
         }
-        
+
         return AddBills(
           billId: widget.voucherId,
           billData: widget.voucherData,

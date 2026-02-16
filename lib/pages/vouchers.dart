@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:e_akshar/widget/snakebar.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 
 class Billing extends StatefulWidget {
   final void Function(
@@ -25,6 +26,7 @@ class _BillingState extends State<Billing> {
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
   String selectedVoucherType = 'All';
+  late FocusNode _keyboardFocusNode;
 
   final List<String> voucherTypes = [
     'All',
@@ -41,12 +43,14 @@ class _BillingState extends State<Billing> {
   @override
   void initState() {
     super.initState();
+    _keyboardFocusNode = FocusNode();
   }
 
   @override
   void dispose() {
     searchController.dispose();
     // ✅ Dispose focus node
+    _keyboardFocusNode.dispose();
     super.dispose();
   }
 
@@ -149,11 +153,8 @@ class _BillingState extends State<Billing> {
 
   @override
   Widget build(BuildContext context) {
-    // ✅ Create persistent focus node
-    final keyboardFocusNode = FocusNode();
-
     return KeyboardListener(
-      focusNode: keyboardFocusNode,
+      focusNode: _keyboardFocusNode,
       autofocus: true,
       onKeyEvent: _handleKeyboardShortcut,
       child: Scaffold(
@@ -202,7 +203,7 @@ class _BillingState extends State<Billing> {
                   onTap: () {
                     // ✅ Refocus keyboard listener after typing
                     Future.delayed(const Duration(milliseconds: 100), () {
-                      if (mounted) keyboardFocusNode.requestFocus();
+                      if (mounted) _keyboardFocusNode.requestFocus();
                     });
                   },
                 ),
@@ -211,7 +212,6 @@ class _BillingState extends State<Billing> {
             // Filter tabs by voucher type
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-             
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -322,7 +322,12 @@ class _BillingState extends State<Billing> {
         stream: _getCombinedVouchersStream(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(
+                child: JumpingDots(
+              color: Colors.grey,
+              numberOfDots: 4,
+              innerPadding: 4,
+            ));
           }
 
           if (!snapshot.hasData) {

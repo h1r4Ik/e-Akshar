@@ -5,8 +5,21 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/utils/pdf_generator.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:e_akshar/widget/snakebar.dart';
+import 'dart:io';
+import 'package:e_akshar/services/pdf_parser.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'dart:math' as math;
+import 'package:jumping_dot/jumping_dot.dart';
 
 class Product {
+  // ✅ ADD: Unique key for each product
+  final String id = DateTime.now().microsecondsSinceEpoch.toString() +
+      (math.Random().nextInt(10000)).toString();
+
   final TextEditingController descriptionController = TextEditingController();
   final TextEditingController hsnController = TextEditingController();
   final TextEditingController qtyController = TextEditingController();
@@ -72,6 +85,12 @@ class _AddBillsState extends State<AddBills> {
 
   String _selectedParentFolder = 'Uncategorized';
   String _selectedVoucherType = 'Sales';
+  // Add these variables to state class
+  File? _selectedPdf;
+  bool _isProcessingPdf = false;
+
+  final TextRecognizer _textRecognizer =
+      TextRecognizer(script: TextRecognitionScript.latin);
 
   final List<String> voucherTypes = [
     'Sales',
@@ -132,7 +151,7 @@ class _AddBillsState extends State<AddBills> {
           };
         }).toList();
         _isLoadingClients = false;
-        print('ledgers loaded successfully!');
+        debugPrint('ledgers loaded successfully!');
       });
     } catch (e) {
       setState(() => _isLoadingClients = false);
@@ -170,21 +189,7 @@ class _AddBillsState extends State<AddBills> {
     });
   }
 
-// ✅ Remove empty rows (optional - for clean bill generation)
-  void _removeEmptyRows() {
-    setState(() {
-      products.removeWhere((p) =>
-          p.descriptionController.text.trim().isEmpty &&
-          p.qtyController.text.trim().isEmpty &&
-          p.rateController.text.trim().isEmpty);
-
-      // Always keep at least 1 row
-      if (products.isEmpty) {
-        products.add(Product());
-        _setupProductListeners(products[0]);
-      }
-    });
-  }
+// (removed unused _removeEmptyRows helper)
 
   void _calculateAmount(Product product) {
     final rate = double.tryParse(product.rateController.text) ?? 0;
@@ -296,11 +301,9 @@ class _AddBillsState extends State<AddBills> {
       _setupProductListeners(p);
     }
 
+    // ✅ Just trigger UI update and total recalculation
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final p in products) {
-        _calculateAmount(p);
-      }
-
+      _calculateTotal(); // Recalculate totals based on loaded amounts
       if (mounted) setState(() {});
     });
   }
@@ -322,7 +325,7 @@ class _AddBillsState extends State<AddBills> {
 
       return snapshot.docs.isNotEmpty;
     } catch (e) {
-      print('❌ Error checking duplicate bill: $e');
+      debugPrint('❌ Error checking duplicate bill: $e');
       return false;
     }
   }
@@ -420,10 +423,13 @@ class _AddBillsState extends State<AddBills> {
 
   Widget _partyAutocomplete() {
     if (_isLoadingClients) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(8),
-          child: CircularProgressIndicator(),
+          child: JumpingDots(
+            color: const Color.fromARGB(145, 158, 158, 158),
+            numberOfDots: 4,
+          ),
         ),
       );
     }
@@ -489,6 +495,7 @@ class _AddBillsState extends State<AddBills> {
   @override
   void dispose() {
     _billNoController.dispose();
+    _textRecognizer.close();
     _lrNoController.dispose();
     _dateController.dispose();
     _clientNameController.dispose();
@@ -501,11 +508,710 @@ class _AddBillsState extends State<AddBills> {
     _igstController.dispose();
     _roundoffController.dispose();
     _grandTotalController.dispose();
+    // OCR TextRecognizer removed in favor of syncfusion parser
 
     for (final p in products) {
       p.dispose();
     }
     super.dispose();
+  }
+
+  // Add this method to handle PDF import
+  Future<void> _importFromPdf() async {
+    if (_isProcessingPdf) return;
+
+    setState(() => _isProcessingPdf = true);
+
+    try {
+      FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+
+      if (result != null && result.files.single.path != null) {
+        _selectedPdf = File(result.files.single.path!);
+
+        // ✅ FIX: Properly dispose before clearing
+        for (final p in products) {
+          p.dispose();
+        }
+        products.clear();
+
+        debugPrint('🧹 Cleared existing products');
+
+        // Extract data from PDF
+        final extractedProducts = await _extractProductsFromPdf(_selectedPdf!);
+
+        debugPrint('📦 Extracted ${extractedProducts.length} products');
+
+        if (extractedProducts.isEmpty) {
+          // ✅ FIX: Add empty product if nothing extracted
+          final emptyProduct = Product();
+          products.add(emptyProduct);
+          _setupProductListeners(emptyProduct);
+
+          setState(() => _isProcessingPdf = false);
+          CustomSnackBar.show(
+            context,
+            message: 'No products found in PDF',
+            type: SnackBarType.warning,
+          );
+          return;
+        }
+
+        // Populate form
+        for (final productData in extractedProducts) {
+          final product = Product();
+          product.descriptionController.text = productData['description'] ?? '';
+          product.hsnController.text = productData['hsn'] ?? '';
+          product.qtyController.text = productData['qty'] ?? '0';
+          product.boxController.text = productData['box'] ?? '';
+          product.rateController.text = productData['rate'] ?? '0';
+          product.amountController.text = productData['amount'] ?? '0';
+
+          products.add(product);
+          _setupProductListeners(product);
+          _calculateAmount(product);
+        }
+
+        // Add empty row at end
+        if (products.isEmpty ||
+            products.last.descriptionController.text.isNotEmpty) {
+          final emptyProduct = Product();
+          products.add(emptyProduct);
+          _setupProductListeners(emptyProduct);
+        }
+
+        debugPrint('✅ Total products after import: ${products.length}');
+
+        // ✅ FIX: Call setState BEFORE showing snackbar
+        setState(() => _isProcessingPdf = false);
+
+        if (mounted) {
+          CustomSnackBar.show(
+            context,
+            message:
+                '✨ AI extracted ${extractedProducts.length} products perfectly!',
+            type: SnackBarType.success,
+          );
+
+          Future.delayed(Duration(milliseconds: 1500), () {
+            if (mounted) {
+              CustomSnackBar.show(
+                context,
+                message: 'Powered by Google Gemini ✨ ',
+                type: SnackBarType.ai,
+              );
+            }
+          });
+        }
+      } else {
+        setState(() => _isProcessingPdf = false);
+      }
+    } catch (e, stackTrace) {
+      debugPrint('❌ Import error: $e');
+      debugPrint('❌ Stack trace: $stackTrace');
+
+      setState(() => _isProcessingPdf = false);
+
+      CustomSnackBar.show(context,
+          message: 'Import failed: ${e.toString()}', type: SnackBarType.error);
+    }
+  }
+
+  Future<List<Map<String, String>>> _extractProductsFromPdf(
+      File pdfFile) async {
+    try {
+      // Extract text from PDF
+      final bytes = await pdfFile.readAsBytes();
+      final PdfDocument document = PdfDocument(inputBytes: bytes);
+      final PdfTextExtractor extractor = PdfTextExtractor(document);
+      final String pdfText = extractor.extractText(startPageIndex: 0);
+      document.dispose();
+
+      debugPrint('📝 Extracted text length: ${pdfText.length} chars');
+      print(
+          '📝 First 500 chars: ${pdfText.substring(0, pdfText.length > 500 ? 500 : pdfText.length)}');
+
+      // ✅ TRY AI FIRST (if you have API key)
+      const apiKey =
+          'AIzaSyCrPYI7rAP325t057tSPNUoC2NbpecChI0'; // Replace with real key
+
+      debugPrint('🤖 Trying Gemini AI...');
+
+      final response = await http.post(
+        Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'contents': [
+            {
+              'parts': [
+                {
+                  'text':
+                      '''Extract products from invoice. Return ONLY JSON array, no markdown.
+Format: [{"description":"Item","hsn":"123","qty":"5","box":"","rate":"50","amount":"250"}]
+
+Invoice:
+$pdfText'''
+                }
+              ]
+            }
+          ],
+        }),
+      );
+
+      debugPrint('📡 API Response status: ${response.statusCode}');
+      debugPrint('📡 API Response body: ${response.body}');
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        String text = data['candidates'][0]['content']['parts'][0]['text']
+            .replaceAll('```json', '')
+            .replaceAll('```', '')
+            .trim();
+
+        final List<dynamic> json = jsonDecode(text);
+        if (json.isNotEmpty) {
+          debugPrint('✅ AI extracted ${json.length} products');
+          return json
+              .map((p) => {
+                    'description': (p['description'] ?? '').toString(),
+                    'hsn': (p['hsn'] ?? '').toString(),
+                    'qty': (p['qty'] ?? '1').toString(),
+                    'box': (p['box'] ?? '').toString(),
+                    'rate': (p['rate'] ?? '0').toString(),
+                    'amount': (p['amount'] ?? '0').toString(),
+                  })
+              .toList();
+        }
+      }
+
+      // ✅ FALLBACK: SMART TABLE DETECTION
+      debugPrint('🔍 Using smart table detection...');
+      return _parseTableFormat(pdfText);
+    } catch (e) {
+      debugPrint('❌ Error: $e');
+      return [];
+    }
+  }
+
+  List<Map<String, String>> _parseTableFormat(String text) {
+    final products = <Map<String, String>>[];
+    final lines = text
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+
+    debugPrint('📊 Total lines: ${lines.length}');
+
+    // Find "Products" section
+    int productsIndex = -1;
+    for (int i = 0; i < lines.length; i++) {
+      if (lines[i].toLowerCase() == 'products') {
+        productsIndex = i + 1;
+        debugPrint('🎯 Found products section at line $i');
+        break;
+      }
+    }
+
+    if (productsIndex == -1) {
+      debugPrint('❌ No products section found');
+      return [];
+    }
+
+    // Parse vertical format (each field on separate line)
+    debugPrint('📋 Parsing vertical format from line $productsIndex...');
+
+    int i = productsIndex;
+    while (i < lines.length) {
+      // Look for description (first non-label line)
+      String desc = '';
+      while (i < lines.length) {
+        String line = lines[i];
+        String lower = line.toLowerCase();
+
+        // Stop if we hit end sections
+        if (lower.contains('bank') ||
+            lower.contains('total') ||
+            lower.contains('rupees') ||
+            lower.contains('discount')) {
+          debugPrint('⏹️ Stopped at: $line');
+          return products;
+        }
+
+        // Skip labels and serial numbers
+        if (['hsn', 'hgu', 'qty', 'qty.', 'box', 'boxes', 'rate', 'amount']
+                .contains(lower) ||
+            (RegExp(r'^\d+$').hasMatch(line) && line.length <= 2)) {
+          i++;
+          continue;
+        }
+
+        // Found description
+        if (line.length > 2 && !RegExp(r'^\d+\.?\d*$').hasMatch(line)) {
+          desc = line;
+          i++;
+          break;
+        }
+
+        i++;
+      }
+
+      if (desc.isEmpty) break;
+
+      debugPrint('📦 Processing: $desc');
+
+      // Now collect fields in order: HSN, Qty, Box, Rate, Amount
+      String hsn = '', qty = '1', box = '', rate = '0', amount = '0';
+
+      // Skip "HSN" label if present
+      if (i < lines.length &&
+          (lines[i].toLowerCase() == 'hsn' ||
+              lines[i].toLowerCase() == 'hgu')) {
+        i++;
+      }
+
+      // Get HSN value
+      if (i < lines.length && RegExp(r'^\d{2,8}$').hasMatch(lines[i])) {
+        hsn = lines[i];
+        i++;
+        debugPrint('  HSN: $hsn');
+      }
+
+      // Skip "Qty" label
+      if (i < lines.length &&
+          (lines[i].toLowerCase() == 'qty' ||
+              lines[i].toLowerCase() == 'qty.')) {
+        i++;
+      }
+
+      // Get Qty value
+      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+        qty = lines[i];
+        i++;
+        debugPrint('  Qty: $qty');
+      }
+
+      // Skip "Box" label
+      if (i < lines.length &&
+          (lines[i].toLowerCase() == 'box' ||
+              lines[i].toLowerCase() == 'boxes')) {
+        i++;
+      }
+
+      // Get Box value
+      if (i < lines.length && RegExp(r'^\d+$').hasMatch(lines[i])) {
+        box = lines[i];
+        i++;
+        debugPrint('  Box: $box');
+      }
+
+      // Skip "Rate" label
+      if (i < lines.length && lines[i].toLowerCase() == 'rate') {
+        i++;
+      }
+
+      // Get Rate value
+      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+        rate = lines[i];
+        i++;
+        debugPrint('  Rate: $rate');
+      }
+
+      // Skip "Amount" label
+      if (i < lines.length && lines[i].toLowerCase() == 'amount') {
+        i++;
+      }
+
+      // Get Amount value
+      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+        amount = lines[i];
+        i++;
+        debugPrint('  Amount: $amount');
+      }
+
+      // Add product
+      products.add({
+        'description': desc,
+        'hsn': hsn,
+        'qty': qty,
+        'box': box,
+        'rate': rate,
+        'amount': amount,
+      });
+
+      debugPrint('  ✅ Added product: $desc');
+
+      if (products.length >= 50) break; // Safety limit
+    }
+
+    debugPrint('✅ Final count: ${products.length} products');
+    return products;
+  }
+
+  List<Map<String, String>> _parseBillText(String text) {
+    debugPrint('🔍 Parsing text...');
+
+    final products = <Map<String, String>>[];
+    final lines = text
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+
+    debugPrint('📄 Total lines: ${lines.length}');
+
+    // Find where products start
+    int startIdx = -1;
+    for (int i = 0; i < lines.length; i++) {
+      if (lines[i].toLowerCase() == 'products') {
+        startIdx = i + 1;
+        break;
+      }
+    }
+
+    if (startIdx == -1) {
+      debugPrint('❌ Products section not found');
+      return [];
+    }
+
+    // Parse products - expecting pattern:
+    // Line: serial number (skip)
+    // Line: description
+    // Line: "hsn" or "hgu" (skip labels)
+    // Line: hsn value
+    // Line: "qty." (skip)
+    // Line: qty value
+    // Line: box value
+    // Line: "rate" (skip)
+    // Line: rate value
+    // Line: "amount" (skip)
+    // Line: amount value
+
+    int i = startIdx;
+    int maxProducts = 50; // SAFETY LIMIT
+    int productCount = 0;
+
+    while (i < lines.length && productCount < maxProducts) {
+      // Skip serial number
+      if (RegExp(r'^\d+$').hasMatch(lines[i]) && lines[i].length < 3) {
+        i++;
+        continue;
+      }
+
+      // Get description (first non-label text line)
+      String desc = '';
+      if (i < lines.length &&
+          !['hsn', 'hgu', 'qty', 'qty.', 'box', 'rate', 'amount']
+              .contains(lines[i].toLowerCase())) {
+        desc = lines[i];
+        i++;
+      }
+
+      if (desc.isEmpty) break;
+
+      // Skip "hsn" or "hgu" label
+      if (i < lines.length &&
+          (lines[i].toLowerCase() == 'hsn' ||
+              lines[i].toLowerCase() == 'hgu')) {
+        i++;
+      }
+
+      // Get HSN value
+      String hsn = '';
+      if (i < lines.length && RegExp(r'^\d+$').hasMatch(lines[i])) {
+        hsn = lines[i];
+        i++;
+      }
+
+      // Skip "qty" label
+      if (i < lines.length &&
+          (lines[i].toLowerCase() == 'qty' ||
+              lines[i].toLowerCase() == 'qty.')) {
+        i++;
+      }
+
+      // Get qty value
+      String qty = '1';
+      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+        qty = lines[i];
+        i++;
+      }
+
+      // Get box (or skip "box" label)
+      String box = '';
+      if (i < lines.length) {
+        if (lines[i].toLowerCase() == 'box') {
+          i++;
+        }
+        if (i < lines.length && RegExp(r'^\d+$').hasMatch(lines[i])) {
+          box = lines[i];
+          i++;
+        }
+      }
+
+      // Skip "rate" label
+      if (i < lines.length && lines[i].toLowerCase() == 'rate') {
+        i++;
+      }
+
+      // Get rate value
+      String rate = '0';
+      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+        rate = lines[i];
+        i++;
+      }
+
+      // Skip "amount" label
+      if (i < lines.length && lines[i].toLowerCase() == 'amount') {
+        i++;
+      }
+
+      // Get amount value
+      String amount = '0';
+      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+        amount = lines[i];
+        i++;
+      }
+
+      // Add product
+      products.add({
+        'description': desc,
+        'hsn': hsn,
+        'qty': qty,
+        'box': box,
+        'rate': rate,
+        'amount': amount,
+      });
+
+      productCount++;
+      debugPrint('  ✅ Product $productCount: $desc');
+
+      // Stop at total/discount section
+      if (i < lines.length &&
+          (lines[i].toLowerCase().contains('total') ||
+              lines[i].toLowerCase().contains('discount'))) {
+        break;
+      }
+    }
+
+    debugPrint('✅ Final: ${products.length} products');
+    return products;
+  }
+
+// Parse products where each field is on a separate line
+  List<Map<String, String>> _parseFieldBasedProducts(
+      List<String> lines, int startIndex) {
+    final products = <Map<String, String>>[];
+
+    int i = startIndex;
+    while (i < lines.length) {
+      Map<String, String> product = {
+        'description': '',
+        'hsn': '',
+        'qty': '1',
+        'box': '',
+        'rate': '0',
+        'amount': '0',
+      };
+
+      bool foundProduct = false;
+      int fieldsFound = 0;
+
+      // Look ahead for the next ~15 lines for product data
+      for (int j = i; j < i + 15 && j < lines.length; j++) {
+        String line = lines[j];
+        String lower = line.toLowerCase();
+
+        // Description (first non-numeric, non-label line)
+        if (product['description']!.isEmpty &&
+            !RegExp(r'^\d+$').hasMatch(line) &&
+            !['hsn', 'qty', 'qty.', 'box', 'boxes', 'rate', 'amount']
+                .contains(lower) &&
+            line.length > 2) {
+          product['description'] = line;
+          fieldsFound++;
+          foundProduct = true;
+          continue;
+        }
+
+        // HSN (numeric, 4-8 digits)
+        if (lower == 'hsn' && j + 1 < lines.length) {
+          String nextLine = lines[j + 1];
+          if (RegExp(r'^\d{2,8}$').hasMatch(nextLine)) {
+            product['hsn'] = nextLine;
+            fieldsFound++;
+          }
+        }
+
+        // Qty
+        if ((lower == 'qty' || lower == 'qty.') && j + 1 < lines.length) {
+          String nextLine = lines[j + 1];
+          if (RegExp(r'^\d+\.?\d*$').hasMatch(nextLine)) {
+            product['qty'] = nextLine;
+            fieldsFound++;
+          }
+        }
+
+        // Box
+        if ((lower == 'box' || lower == 'boxes') && j + 1 < lines.length) {
+          product['box'] = lines[j + 1];
+          fieldsFound++;
+        }
+
+        // Rate
+        if (lower == 'rate' && j + 1 < lines.length) {
+          String nextLine = lines[j + 1];
+          if (RegExp(r'^\d+\.?\d*$').hasMatch(nextLine)) {
+            product['rate'] = nextLine;
+            fieldsFound++;
+          }
+        }
+
+        // Amount (stop after this)
+        if (lower == 'amount' && j + 1 < lines.length) {
+          String nextLine = lines[j + 1];
+          if (RegExp(r'^\d+\.?\d*$').hasMatch(nextLine)) {
+            product['amount'] = nextLine;
+            fieldsFound++;
+            i = j + 2; // Move to next potential product
+            break;
+          }
+        }
+      }
+
+      // Add product if we found at least description and one other field
+      if (foundProduct && fieldsFound >= 2) {
+        debugPrint('  ✅ Parsed product: $product');
+        products.add(product);
+
+        // Stop if we hit totals section
+        if (i < lines.length &&
+            (lines[i].toLowerCase().contains('total') ||
+                lines[i].toLowerCase().contains('discount'))) {
+          break;
+        }
+      } else {
+        i++; // Try next line
+
+        // Stop if no progress
+        if (i > startIndex + 50) break;
+      }
+    }
+
+    return products;
+  }
+
+// Fallback: try to match complete product lines
+  List<Map<String, String>> _parsePatternBasedProducts(String text) {
+    final products = <Map<String, String>>[];
+    final lines = text.split('\n');
+
+    for (String line in lines) {
+      line = line.trim();
+      if (line.isEmpty) continue;
+
+      // Pattern: Description HSN Qty Box Rate Amount
+      final match = RegExp(
+              r'^(.+?)\s+(\d{4,8})\s+(\d+\.?\d*)\s+(\d+\.?\d*)\s+(\d+\.?\d*)\s+(\d+\.?\d*)$')
+          .firstMatch(line);
+
+      if (match != null) {
+        products.add({
+          'description': match.group(1)?.trim() ?? '',
+          'hsn': match.group(2) ?? '',
+          'qty': match.group(3) ?? '1',
+          'box': match.group(4) ?? '',
+          'rate': match.group(5) ?? '0',
+          'amount': match.group(6) ?? '0',
+        });
+      }
+    }
+
+    return products;
+  }
+
+  bool _isHeaderOrFooter(String line) {
+    final lower = line.toLowerCase();
+    return lower.contains('total') ||
+        lower.contains('amount') ||
+        lower.contains('gstin') ||
+        lower.contains('bill no') ||
+        lower.contains('invoice') ||
+        lower.contains('product') ||
+        lower.contains('description') ||
+        lower.contains('qty') ||
+        lower.contains('rate') ||
+        lower.length < 5;
+  }
+
+  Map<String, String>? _tryPattern1(String line) {
+    // Pattern: Description HSN Qty Rate Amount
+    final match = RegExp(
+            r'^(.+?)\s+(\d{4,8})\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*$')
+        .firstMatch(line);
+
+    if (match != null) {
+      final desc = match.group(1)?.trim() ?? '';
+      final hsn = match.group(2) ?? '';
+      final qty = match.group(3) ?? '1';
+      final rate = match.group(4) ?? '0';
+      final amount = match.group(5) ?? '0';
+
+      return {
+        'description': desc,
+        'hsn': hsn,
+        'qty': qty,
+        'box': '',
+        'rate': rate,
+        'amount': amount,
+      };
+    }
+    return null;
+  }
+
+  Map<String, String>? _tryPattern2(String line) {
+    // Pattern: Description Qty Rate
+    final match = RegExp(r'^(.+?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*$')
+        .firstMatch(line);
+
+    if (match != null) {
+      final desc = match.group(1)?.trim() ?? '';
+      final qty = match.group(2) ?? '1';
+      final rate = match.group(3) ?? '0';
+
+      final qtyVal = double.tryParse(qty) ?? 1;
+      final rateVal = double.tryParse(rate) ?? 0;
+      final amount = (qtyVal * rateVal).toStringAsFixed(2);
+
+      return {
+        'description': desc,
+        'hsn': '',
+        'qty': qty,
+        'box': '',
+        'rate': rate,
+        'amount': amount,
+      };
+    }
+    return null;
+  }
+
+  Map<String, String>? _tryPattern3(String line) {
+    // Add your custom patterns here
+    return null;
+  }
+
+  bool _isValidProduct(Map<String, String> product) {
+    final desc = product['description'] ?? '';
+    final qty = double.tryParse(product['qty'] ?? '0') ?? 0;
+    final rate = double.tryParse(product['rate'] ?? '0') ?? 0;
+
+    return desc.length >= 3 && // Minimum description length
+        desc.length <= 100 && // Maximum description length
+        qty > 0 &&
+        rate >= 0;
   }
 
   static Widget _headerCell(String text) {
@@ -622,9 +1328,9 @@ class _AddBillsState extends State<AddBills> {
         // billNoController.text = nextNumber.toString(); // Plain number
       });
 
-      print('✅ Next bill number: ${_billNoController.text}');
+      debugPrint('✅ Next bill number: ${_billNoController.text}');
     } catch (e) {
-      print('❌ Error getting next bill number: $e');
+      debugPrint('❌ Error getting next bill number: $e');
       // Fallback to timestamp-based number
       setState(() {
         _billNoController.text =
@@ -915,10 +1621,12 @@ class _AddBillsState extends State<AddBills> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      // Products table
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                      // Products table (horizontal scroll to avoid overflow)
+                      SingleChildScrollView(
+                       
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                           // Left narrow column: No.
                           Container(
                             width: 40,
@@ -1120,7 +1828,8 @@ class _AddBillsState extends State<AddBills> {
                               ],
                             ),
                           ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 20),
 
@@ -1190,6 +1899,29 @@ class _AddBillsState extends State<AddBills> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            ElevatedButton.icon(
+                              onPressed:
+                                  _isProcessingPdf ? null : _importFromPdf,
+                              icon: _isProcessingPdf
+                                  ? SizedBox(
+                                      width: 66,
+                                      height: 16,
+                                      child: JumpingDots(
+                                        color: const Color.fromARGB(
+                                            255, 104, 104, 104),
+                                        numberOfDots: 4,
+                                        innerPadding: 2,
+                                      ))
+                                  : Icon(Icons.picture_as_pdf),
+                              label:
+                                  !_isProcessingPdf ? Text('Import') : Text(''),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.green,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(25)),
+                              ),
+                            ),
                             ElevatedButton(
                               onPressed: _generateBill,
                               style: ElevatedButton.styleFrom(
@@ -1218,4 +1950,22 @@ class _AddBillsState extends State<AddBills> {
       ),
     );
   }
+}
+
+class ProductData {
+  final String description;
+  final String hsn;
+  final String qty;
+  final String box;
+  final String rate;
+  final String amount;
+
+  ProductData({
+    required this.description,
+    required this.hsn,
+    required this.qty,
+    required this.box,
+    required this.rate,
+    required this.amount,
+  });
 }

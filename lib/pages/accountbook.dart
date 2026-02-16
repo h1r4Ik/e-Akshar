@@ -1,3 +1,4 @@
+// ignore_for_file: unused_element, unused_local_variable
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/widget/widget_support.dart';
@@ -5,6 +6,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:e_akshar/widget/snakebar.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 
 class AccountBook extends StatefulWidget {
@@ -619,7 +621,7 @@ class _AccountBookState extends State<AccountBook> {
         _isLoading = false;
       });
     } catch (e) {
-      print('❌ Error loading ledgers: $e');
+      debugPrint('❌ Error loading ledgers: $e');
       setState(() => _isLoading = false);
     }
   }
@@ -714,7 +716,7 @@ class _AccountBookState extends State<AccountBook> {
         _isLoading = false;
       });
     } catch (e) {
-      print('❌ Error loading transactions: $e');
+      debugPrint('❌ Error loading transactions: $e');
       setState(() => _isLoading = false);
     }
   }
@@ -895,7 +897,7 @@ class _AccountBookState extends State<AccountBook> {
         );
       }
     } catch (e) {
-      print('Date parse error: $e');
+      debugPrint('Date parse error: $e');
     }
     return DateTime.now();
   }
@@ -968,7 +970,7 @@ class _AccountBookState extends State<AccountBook> {
         );
       }
     } catch (e) {
-      print('Error generating PDF: $e');
+      debugPrint('Error generating PDF: $e');
       if (mounted) {
         CustomSnackBar.show(
           context,
@@ -1014,15 +1016,11 @@ class _AccountBookState extends State<AccountBook> {
                 style: const pw.TextStyle(fontSize: 11),
               ),
               pw.Text(
-                'MSME Reg.No.: UDYAM-GJ-01-0381020',
-                style: const pw.TextStyle(fontSize: 11),
-              ),
-              pw.Text(
                 'Contact : 9879929270 / 9408890989',
                 style: const pw.TextStyle(fontSize: 11),
               ),
               pw.Text(
-                'E-Mail : akshar@akshardepotax.com',
+                'E-Mail : aksharenterprise.ahd@gmail.com',
                 style: const pw.TextStyle(fontSize: 11),
               ),
               pw.SizedBox(height: 6),
@@ -1725,7 +1723,12 @@ class _AccountBookState extends State<AccountBook> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: JumpingDots(
+              color: Colors.grey,
+              numberOfDots: 4,
+              innerPadding: 4,
+            ))
           : SingleChildScrollView(
               child: Column(
                 children: [
@@ -2063,8 +2066,10 @@ class _AccountBookState extends State<AccountBook> {
                                                               ?.toString() ??
                                                           '';
 
-                                                  print('🔗 PDF URL: $pdfUrl');
-                                                  print('📄 Doc ID: $docId');
+                                                  debugPrint(
+                                                      '🔗 PDF URL: $pdfUrl');
+                                                  debugPrint(
+                                                      '📄 Doc ID: $docId');
                                                   print(
                                                       '📋 Voucher Type: $voucherType');
                                                   print(
@@ -2451,8 +2456,9 @@ class _AccountBookState extends State<AccountBook> {
                                                             ?.toString() ??
                                                         '';
 
-                                                print('🔗 PDF URL: $pdfUrl');
-                                                print('📄 Doc ID: $docId');
+                                                debugPrint(
+                                                    '🔗 PDF URL: $pdfUrl');
+                                                debugPrint('📄 Doc ID: $docId');
                                                 print(
                                                     '📋 Voucher Type: $voucherType');
                                                 print(
@@ -2624,4 +2630,22 @@ class _AccountBookState extends State<AccountBook> {
             ),
     );
   }
+}
+
+class ProductData {
+  final String description;
+  final String hsn;
+  final String qty;
+  final String box;
+  final String rate;
+  final String amount;
+
+  ProductData({
+    required this.description,
+    required this.hsn,
+    required this.qty,
+    required this.box,
+    required this.rate,
+    required this.amount,
+  });
 }

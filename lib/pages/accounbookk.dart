@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import 'package:e_akshar/widget/snakebar.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'dart:developer' as developer;
+import 'package:jumping_dot/jumping_dot.dart';
 
 class AccountBook extends StatefulWidget {
   final void Function(
@@ -335,7 +336,7 @@ class _AccountBookState extends State<AccountBook> {
         );
       }
     } catch (e) {
-      print('Date parse error: $e');
+      debugPrint('Date parse error: $e');
     }
     return DateTime.now();
   }
@@ -427,7 +428,7 @@ class _AccountBookState extends State<AccountBook> {
         );
       }
     } catch (e) {
-      print('Error generating PDF: $e');
+      debugPrint('Error generating PDF: $e');
       if (mounted) {
         CustomSnackBar.show(
           context,
@@ -470,10 +471,6 @@ class _AccountBookState extends State<AccountBook> {
               ),
               pw.Text(
                 'Gujrat - 382350',
-                style: const pw.TextStyle(fontSize: 10),
-              ),
-              pw.Text(
-                'MSME Reg.No.: UDYAM-GJ-01-0381020',
                 style: const pw.TextStyle(fontSize: 10),
               ),
               pw.Text(
@@ -873,7 +870,12 @@ class _AccountBookState extends State<AccountBook> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: JumpingDots(
+              color: Colors.grey,
+              numberOfDots: 4,
+              innerPadding: 4,
+            ))
           : SingleChildScrollView(
               child: Column(
                 children: [
@@ -1188,8 +1190,8 @@ class _AccountBookState extends State<AccountBook> {
                                                       ?.toString() ??
                                                   '';
 
-                                              print('🔗 PDF URL: $pdfUrl');
-                                              print('📄 Doc ID: $docId');
+                                              debugPrint('🔗 PDF URL: $pdfUrl');
+                                              debugPrint('📄 Doc ID: $docId');
                                               print(
                                                   '📋 Voucher Type: $voucherType');
                                               print(

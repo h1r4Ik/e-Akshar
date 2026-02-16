@@ -3,6 +3,7 @@ import 'package:e_akshar/widget/widget_support.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 
 class Transactions extends StatefulWidget {
   const Transactions({super.key});
@@ -35,7 +36,12 @@ class _Transactionstate extends State<Transactions> {
           }
 
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(
+                child: JumpingDots(
+              color: Colors.grey,
+              numberOfDots: 4,
+              innerPadding: 4,
+            ));
           }
 
           final billsSnapshot = snapshot.data![0];
@@ -212,7 +218,8 @@ class _Transactionstate extends State<Transactions> {
                       final isDebit = transaction['debit'] > 0;
                       final color =
                           Colors.white; // Could customize based on type
-                      final borderColor = isDebit ? Colors.red :  const Color(0xFF1A2D90);
+                      final borderColor =
+                          isDebit ? Colors.red : const Color(0xFF1A2D90);
                       final amount = isDebit
                           ? transaction['debit']
                           : transaction['credit'];

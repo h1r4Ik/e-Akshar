@@ -26,6 +26,9 @@ dependencies:
   firebase_storage: ^13.0.5
   cloud_firestore: ^6.1.2
   syncfusion_flutter_pdfviewer: ^32.1.25
+  syncfusion_flutter_pdf: 32.1.25
+  google_mlkit_text_recognition: ^0.11.0
+  pdf_render: ^1.4.5
   excel: ^4.0.6
   dio: ^5.5.0+1
   url_launcher: ^6.3.1
@@ -35,6 +38,9 @@ dependencies:
   jumping_dot: ^0.0.7
   http: ^1.6.0
   share_plus: ^7.2.2
+  google_ml_kit: ^0.16.3
+  firebase_ml_vision: ^0.12.0+3
+  permission_handler: ^12.0.1
 
 
 dev_dependencies:

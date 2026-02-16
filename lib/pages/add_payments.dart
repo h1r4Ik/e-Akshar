@@ -5,6 +5,7 @@ import 'package:e_akshar/widget/widget_support.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/widget/snakebar.dart';
 import '../services/payment_pdf_service.dart'; // Adjust path
+import 'package:jumping_dot/jumping_dot.dart';
 
 class AddPayment extends StatefulWidget {
   final String? paymentId;
@@ -104,7 +105,7 @@ class _AddPaymentState extends State<AddPayment> {
         _isLoadingClients = false;
       });
     } catch (e) {
-      print('❌ Error loading ledgers: $e');
+      debugPrint('❌ Error loading ledgers: $e');
       setState(() => _isLoadingClients = false);
     }
   }
@@ -140,7 +141,7 @@ class _AddPaymentState extends State<AddPayment> {
         // billNoController.text = nextNumber.toString(); // Plain number
       });
     } catch (e) {
-      print('❌ Error getting next voucher number: $e');
+      debugPrint('❌ Error getting next voucher number: $e');
       // Fallback to timestamp-based number
       setState(() {
         _voucherNoController.text =
@@ -166,7 +167,7 @@ class _AddPaymentState extends State<AddPayment> {
 
       return snapshot.docs.isNotEmpty;
     } catch (e) {
-      print('❌ Error checking duplicate voucher: $e');
+      debugPrint('❌ Error checking duplicate voucher: $e');
       return false;
     }
   }
@@ -240,7 +241,7 @@ class _AddPaymentState extends State<AddPayment> {
         _isLoadingBills = false;
       });
     } catch (e) {
-      print('❌ Error loading bills: $e');
+      debugPrint('❌ Error loading bills: $e');
       setState(() => _isLoadingBills = false);
     }
   }
@@ -384,7 +385,7 @@ class _AddPaymentState extends State<AddPayment> {
         }
       }
     } catch (e) {
-      print('❌ Error: $e');
+      debugPrint('❌ Error: $e');
       if (mounted) setState(() => _isGeneratingPdf = false);
       CustomSnackBar.show(
         context,
@@ -520,7 +521,12 @@ class _AddPaymentState extends State<AddPayment> {
 
                       // ✅ ledger AUTOCOMPLETE (Auto-fetch details)
                       _isLoadingClients
-                          ? const Center(child: CircularProgressIndicator())
+                          ? Center(
+                              child: JumpingDots(
+                              color: Colors.grey,
+                              numberOfDots: 4,
+                              innerPadding: 4,
+                            ))
                           : Autocomplete<Map<String, dynamic>>(
                               optionsBuilder:
                                   (TextEditingValue textEditingValue) {
@@ -660,7 +666,12 @@ class _AddPaymentState extends State<AddPayment> {
                       // ✅ PENDING BILLS DROPDOWN
                       // ✅ FIXED: Pending bills dropdown with null safety
                       if (_isLoadingBills)
-                        const Center(child: CircularProgressIndicator())
+                        Center(
+                            child: JumpingDots(
+                          color: Colors.grey,
+                          numberOfDots: 4,
+                          innerPadding: 4,
+                        ))
                       else if (_pendingBills.isNotEmpty) ...[
                         DropdownButtonFormField<String>(
                           initialValue:
@@ -824,13 +835,15 @@ class _AddPaymentState extends State<AddPayment> {
                           ElevatedButton.icon(
                             onPressed: _isGeneratingPdf ? null : _savePayment,
                             icon: _isGeneratingPdf
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 16,
                                     height: 16,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation(
-                                            Colors.white)))
+                                    child: JumpingDots(
+                                      color: Colors.grey,
+                                      numberOfDots: 4,
+                                      innerPadding: 2,
+                                    ),
+                                  )
                                 : null,
                             label: Text(_isGeneratingPdf
                                 ? 'Generating PDF...'

@@ -41,6 +41,7 @@ enum SnackBarType {
   error,
   warning,
   info,
+  ai,
 }
 
 class _AnimatedSnackBar extends StatefulWidget {
@@ -120,6 +121,8 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
         return const Color.fromARGB(255, 206, 211, 217);
       case SnackBarType.info:
         return const Color.fromARGB(255, 206, 211, 217); // Your app theme color
+        case SnackBarType.ai:
+        return const  Color(0xFF8DC6FB);
     }
   }
 
@@ -133,6 +136,8 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
         return Icons.info_outline;
       case SnackBarType.info:
         return Icons.info_outline;
+        case SnackBarType.ai:
+        return Icons.smart_toy_outlined;
     }
   }
 
