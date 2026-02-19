@@ -10,6 +10,7 @@ import 'package:e_akshar/pages/profile.dart';
 import 'package:e_akshar/pages/notification.dart';
 import 'package:e_akshar/pages/txns.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:e_akshar/pages/scan_and_upload_pdf.dart';
 import 'package:e_akshar/widget/mobile_billing_page.dart';
 
 class Home extends StatefulWidget {
@@ -329,6 +330,30 @@ class _HomeState extends State<Home> {
                             ],
                           ),
                         ),
+                            GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const ScanAndUploadPdf(),
+                              ),
+                            );
+                          },
+                          child: Column(
+                            children: [
+                              const Icon(
+                                Iconsax.scanner,
+                                color: Color.fromARGB(255, 141, 198, 251),
+                                size: 30.0,
+                              ),
+                              Text(
+                                "Txns",
+                                style: AppWidget.subTextFieldStyle(),
+                              ),
+                            ],
+                          ),
+                        ),
+                    
                       ],
                     ),
                   ],
