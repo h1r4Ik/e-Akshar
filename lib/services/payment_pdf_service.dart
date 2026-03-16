@@ -65,13 +65,13 @@ class PaymentPdfService {
                   width: 300, height: 100), // Adjust width/height as needed
             ],
           ),
-          pw.SizedBox(height: 4),
-          pw.Center(
-            child: pw.Text(
-              'Distributor & Wholesaler in All Kind of Hosiery, Children Wear & Night Wear',
-              style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
-            ),
-          ),
+         // pw.SizedBox(height: 4),
+          // pw.Center(
+          //   child: pw.Text(
+          //     'Distributor & Wholesaler in All Kind of Hosiery, Children Wear & Night Wear',
+          //     style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+          //   ),
+          // ),
           pw.SizedBox(height: 8),
           pw.Container(
             padding: pw.EdgeInsets.only(
@@ -188,9 +188,9 @@ class PaymentPdfService {
 
   // ---------- PARTY & BILL BLOCK ----------
   static pw.Widget _buildPartyAndBillBlock(String clientName,
-      String clientAddress, String clientGstin, String voucherNo, String date) {
+      String clientAddress,String clientCPS, String clientGstin, String recieptNo, String date) {
     return pw.Container(
-      height: 95,
+      height: 100,
       padding: const pw.EdgeInsets.only(top: 6, bottom: 6),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -214,36 +214,49 @@ class PaymentPdfService {
                     children: [
                       pw.Text('M/s.',
                           style: pw.TextStyle(
-                              fontSize: 12, fontWeight: pw.FontWeight.bold)),
-                      pw.SizedBox(width: 12),
+                              fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                      pw.SizedBox(width: 6),
                       pw.Text(clientName,
-                          style: const pw.TextStyle(fontSize: 12)),
+                          style: const pw.TextStyle(fontSize: 10)),
                     ],
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
-                  pw.SizedBox(height: 10),
-                  pw.Row(
-                    children: [
-                      pw.SizedBox(width: 40),
-                      pw.Text(
-                        clientAddress,
-                        style: const pw.TextStyle(fontSize: 12),
-                      ),
-                    ],
+                  pw.SizedBox(height: 6),
+                     pw.Padding(
+                    padding: const pw.EdgeInsets.only(left: 25,bottom:2),
+                    child: pw.Text(
+                      clientAddress,
+                      maxLines: 1,
+                      style: const pw.TextStyle(fontSize: 9),
+                    ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
-                  pw.SizedBox(height: 10),
+                  pw.SizedBox(height: 6),
+
+                       // 3. City (Line 3)
+                  pw.Container(
+                    height: 12,
+                    padding: const pw.EdgeInsets.only(left: 25,bottom: 2),
+                    child: pw.Text(
+                      clientCPS, 
+                      maxLines: 1,
+                      style: const pw.TextStyle(fontSize: 9),
+                    ),
+                  ),
+                  pw.Container(height: 0.5, color: PdfColors.black),
+                  pw.SizedBox(height: 6),
+
                   pw.Row(
                     children: [
                       pw.Text(
-                        'Buyer\'s GSTIN. : ',
+                        'GSTIN. : ',
                         style: pw.TextStyle(
-                            fontSize: 12, fontWeight: pw.FontWeight.bold),
+                            fontSize: 11, fontWeight: pw.FontWeight.bold),
                       ),
                       pw.SizedBox(width: 12),
                       pw.Text(
                         clientGstin,
-                        style: const pw.TextStyle(fontSize: 12),
+                        style: const pw.TextStyle(fontSize: 10),
                       ),
                     ],
                   ),
@@ -262,7 +275,7 @@ class PaymentPdfService {
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 12,
+                    vertical: 15,
                   ),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -271,17 +284,17 @@ class PaymentPdfService {
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     children: [
                       pw.Text('Date :',
-                          style: const pw.TextStyle(fontSize: 13)),
+                          style: const pw.TextStyle(fontSize: 11)),
                       pw.Text(
                           '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
-                          style: const pw.TextStyle(fontSize: 13)),
+                          style: const pw.TextStyle(fontSize: 11)),
                     ],
                   ),
                 ),
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 12,
+                    vertical: 15,
                   ),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -294,8 +307,8 @@ class PaymentPdfService {
                         style: const pw.TextStyle(fontSize: 11),
                       ),
                       pw.Text(
-                        voucherNo,
-                        style: const pw.TextStyle(fontSize: 13),
+                        recieptNo,
+                        style: const pw.TextStyle(fontSize: 11),
                       ),
                     ],
                   ),
@@ -333,15 +346,16 @@ class PaymentPdfService {
   }
 
   static Future<Uint8List> generatePaymentReceipt({
-    required String voucherNo,
+    required String recieptNo,
     required String date,
     required String clientName,
     required String clientGstin,
     required String clientAddress,
+    required String clientCPS,
     required String amount,
     required String paymentMode,
     required String remarks,
-    required String billNo,
+    required String billRefNo,
     required String billAmount,
     required Timestamp updatedAt,
   }) async {
@@ -378,7 +392,7 @@ class PaymentPdfService {
                     ),
                   ),
                   _buildPartyAndBillBlock(
-                      clientName, clientAddress, clientGstin, billNo, date),
+                      clientName, clientAddress, clientCPS, clientGstin, recieptNo, date),
                 ],
               )
             : pw.Container(),
@@ -436,7 +450,7 @@ class PaymentPdfService {
                     padding: const pw.EdgeInsets.symmetric(
                         vertical: 10, horizontal: 5),
                     child: pw.Text(
-                      billNo,
+                      billRefNo,
                       textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(
                         fontSize: 12,
@@ -459,12 +473,12 @@ class PaymentPdfService {
 
   static Future<String> uploadPaymentPdfToFirebase({
     required Uint8List pdfBytes,
-    required String voucherNo,
+    required String recieptNo,
     required String clientName,
   }) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final safeName = clientName.replaceAll(RegExp(r'[^\w\s-]'), '_');
-    final fileName = '${safeName}_${voucherNo}_$timestamp.pdf';
+    final fileName = '${safeName}_${recieptNo}_$timestamp.pdf';
     final ref =
         FirebaseStorage.instance.ref().child('payment_receipts/$fileName');
 

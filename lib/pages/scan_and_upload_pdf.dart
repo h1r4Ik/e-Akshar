@@ -4,7 +4,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'dart:io';
-import 'package:e_akshar/widget/snakebar.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
@@ -19,7 +19,7 @@ class ScanAndUploadPdf extends StatefulWidget {
 }
 
 class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
-  List<File> _scannedDocuments = []; // List of scanned image files
+  final List<File> _scannedDocuments = []; // List of scanned image files
   bool _isUploading = false;
   int _uploadProgress = 0;
   final ImagePicker _imagePicker = ImagePicker();
@@ -38,7 +38,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
         });
         CustomSnackBar.show(
           context,
-          message: '📸 Document scanned successfully',
+          message: 'Document scanned successfully',
           type: SnackBarType.success,
         );
       }
@@ -128,7 +128,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
       setState(() => _uploadProgress = 40);
 
       // Step 2: Upload PDF to Firebase Storage
-      final fileName = 'scanned_${timestamp}.pdf';
+      final fileName = 'scanned_$timestamp.pdf';
       debugPrint('📤 Uploading PDF: $fileName');
 
       final storageRef = FirebaseStorage.instance
@@ -156,7 +156,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
           'pageCount': _scannedDocuments.length,
           'fileSizeBytes': pdfBytes.length,
           'storageFolder': 'scanned_pdfs/$userId',
-          'filePrefix': 'scanned_${timestamp}',
+          'filePrefix': 'scanned_$timestamp',
         });
         
         debugPrint('✅ Firestore metadata saved');
@@ -174,7 +174,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
 
       CustomSnackBar.show(
         context,
-        message: '✨ PDF uploaded successfully!',
+        message: 'PDF uploaded successfully!',
         type: SnackBarType.success,
       );
 
@@ -207,6 +207,14 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
         title: const Text('Scan & Upload PDFs'),
         backgroundColor: const Color.fromARGB(255, 255, 255, 255),
         foregroundColor: const Color.fromARGB(255, 68, 68, 68),
+        actions: [
+         IconButton(
+                onPressed: () => Navigator.pop(context),
+               icon: Icon(Icons.close),
+                tooltip: 'cancel',
+              ),
+            
+        ],
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -217,7 +225,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
                      Container(
                 margin: const EdgeInsets.symmetric(
                   horizontal: 0.0,
-                  vertical: 20.0,
+                  vertical: 10.0,
                 ),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
@@ -290,7 +298,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                "Scan invoices and bills using your mobile camera. All documents will be stored in Firebase for easy access on desktop",
+                                "Scan invoices and bills. All documents will be stored in cloud for easy access",
                                 style: AppWidget.subTextFieldStyle(),
                                 softWrap: true,
                               ),
@@ -350,7 +358,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
                             onTap: () => _removeDocument(index),
                             child: Container(
                               decoration: BoxDecoration(
-                                color: const Color.fromARGB(255, 25, 65, 165),
+                                color: const Color.fromARGB(255, 48, 48, 48),
                                 shape: BoxShape.circle,
                               ),
                               padding: const EdgeInsets.all(4),
@@ -404,7 +412,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text(
-                              'Uploading to Firebase...',
+                              'Uploading to cloud...',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
@@ -421,7 +429,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
                         ),
                         const SizedBox(height: 8),
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(25),
                           child: LinearProgressIndicator(
                             value: _uploadProgress / 100,
                             minHeight: 8,
@@ -441,14 +449,14 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: _isUploading ? null : _scanDocument,
-                      icon: const Icon(Icons.camera_alt),
+                      icon: const Icon(FontAwesomeIcons.filePdf),
                       label: const Text('Scan'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color.fromARGB(255, 255, 255, 255),
                         foregroundColor: const Color.fromARGB(255, 35, 35, 35),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 20),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(25),
                         ),
                       ),
                     ),
@@ -469,16 +477,16 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
                                     AlwaysStoppedAnimation(Color.fromARGB(255, 49, 49, 49)),
                               ),
                             )
-                          : const Icon(Icons.cloud_upload),
+                          : const Icon(FontAwesomeIcons.cloudArrowUp),
                       label: Text(
                         _isUploading ? 'Uploading...' : 'Upload',
                       ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color.fromARGB(255, 255, 255, 255),
                         foregroundColor: const Color.fromARGB(255, 46, 46, 46),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(vertical: 20),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(25),
                         ),
                       ),
                     ),
@@ -486,19 +494,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
                 ],
               ),
               const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.grey,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: const Text('Cancel'),
-              ),
-            ],
+     ],
           ),
         ),
       ),

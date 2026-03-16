@@ -5,9 +5,14 @@ import 'package:e_akshar/widget/widget_support.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:e_akshar/widget/snakebar.dart';
+import 'package:path/path.dart' as p;
+import 'package:e_akshar/widget/snackbar.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
+import 'package:share_plus/share_plus.dart';
+import 'dart:io';
+import 'package:cross_file/cross_file.dart';
+import 'package:path_provider/path_provider.dart';
 
 class AccountBook extends StatefulWidget {
   final void Function(
@@ -506,18 +511,19 @@ class _AccountBookState extends State<AccountBook> {
         'name': _selectedLedgerName,
         'address': '',
         'gstin': '',
+        'contact': '',
       },
     );
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      margin: const EdgeInsets.only(left: 20, right: 20,bottom: 20),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFF8DC6FB),
-          width: 1.5,
+          color:  const Color.fromARGB(255, 86, 86, 86),
+          width: 0.5,
         ),
         boxShadow: [
           BoxShadow(
@@ -544,11 +550,11 @@ class _AccountBookState extends State<AccountBook> {
                         color: const Color(0xFF1A2D90),
                       ),
                     ),
-                    if (selectedLedger['address'].toString().isNotEmpty)
+                    if (selectedLedger['city'].toString().isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          selectedLedger['address'],
+                          selectedLedger['city'],
                           style: AppWidget.boldTextFieldStyle().copyWith(
                             fontSize: 13,
                             color: const Color.fromARGB(255, 52, 52, 52),
@@ -565,7 +571,7 @@ class _AccountBookState extends State<AccountBook> {
                   child: Column(
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
                             'GSTIN',
@@ -578,7 +584,7 @@ class _AccountBookState extends State<AccountBook> {
                       ),
                       const SizedBox(height: 2),
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
                             selectedLedger['gstin'],
@@ -593,6 +599,40 @@ class _AccountBookState extends State<AccountBook> {
                   ),
                 ),
               ],
+                if (selectedLedger['contact'].toString().isNotEmpty) ...[
+                Expanded(
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Contact',
+                            style: AppWidget.boldTextFieldStyle().copyWith(
+                              fontSize: 13,
+                              color: const Color.fromARGB(255, 52, 52, 52),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            selectedLedger['contact'],
+                            style: AppWidget.boldTextFieldStyle().copyWith(
+                              fontSize: 14,
+                              color: const Color(0xFF1A2D90),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+          
             ],
           ),
         ],
@@ -612,6 +652,10 @@ class _AccountBookState extends State<AccountBook> {
           'name': data['name']?.toString() ?? 'Unknown',
           'openingBalance': (data['openingBalance'] ?? 0).toDouble(),
           'address': data['address']?.toString() ?? '',
+          'city': data['city']?.toString() ?? '',
+          'pin': data['pin']?.toString() ?? '',
+          'state': data['state']?.toString() ?? '',
+          'contact': data['contact']?.toString() ?? '',
           'gstin': data['salesTaxNo']?.toString() ?? '',
         };
       }).toList();
@@ -737,7 +781,7 @@ class _AccountBookState extends State<AccountBook> {
           Container(
             margin: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFF8DC6FB), width: 1.5),
+              border: Border.all(color: Color.fromARGB(255, 96, 96, 96), width: 0.5),
               borderRadius: BorderRadius.circular(10),
             ),
             child: TextField(
@@ -847,6 +891,7 @@ class _AccountBookState extends State<AccountBook> {
       _openingBalance = ledger['openingBalance'] as double;
       _ledgerSearchQuery = ''; // Clear search
       _ledgerSearchController.clear();
+      _searching = false; // Automatically close search bar
     });
     _loadTransactions();
   }
@@ -918,7 +963,7 @@ class _AccountBookState extends State<AccountBook> {
       // Get ledger details
       final selectedLedger = _ledgers.firstWhere(
         (ledger) => ledger['id'] == _selectedLedgerId,
-        orElse: () => {'name': _selectedLedgerName, 'address': '', 'gstin': ''},
+        orElse: () => {'name': _selectedLedgerName, 'address': '','city':'','pin':'','state':'' ,'gstin': ''},
       );
 
       // Calculate totals
@@ -959,7 +1004,7 @@ class _AccountBookState extends State<AccountBook> {
       await Printing.layoutPdf(
         onLayout: (format) async => pdf.save(),
         name:
-            'LedgerAccount_${_selectedLedgerName}_${DateTime.now().millisecondsSinceEpoch}.pdf',
+            'Ledger_${_selectedLedgerName}_${DateTime.now().millisecondsSinceEpoch}.pdf',
       );
 
       if (mounted) {
@@ -980,6 +1025,128 @@ class _AccountBookState extends State<AccountBook> {
       }
     }
   }
+
+Future<void> _shareLedgerAccount() async {
+  if (_transactions.isEmpty) {
+    CustomSnackBar.show(
+      context,
+      message: 'No Transactions to Share',
+      type: SnackBarType.warning,
+    );
+    return;
+  }
+
+  CustomSnackBar.show(
+    context,
+    message: 'Preparing to Share...',
+    type: SnackBarType.info,
+  );
+
+  try {
+    final pdf = pw.Document();
+
+    // Get ledger details
+    final selectedLedger = _ledgers.firstWhere(
+      (ledger) => ledger['id'] == _selectedLedgerId,
+      orElse: () => {
+        'name': _selectedLedgerName,
+        'address': '',
+        'city': '',
+        'pin': '',
+        'state': '',
+        'gstin': ''
+      },
+    );
+
+    // Calculate totals
+    final totalDebit = _transactions.fold<double>(
+        0, (sum, t) => sum + (t['debit'] as double));
+    final totalCredit = _transactions.fold<double>(
+        0, (sum, t) => sum + (t['credit'] as double));
+
+    // Get date range
+    final firstDate = _transactions.isNotEmpty
+        ? _transactions.first['date']?.toString() ?? ''
+        : '';
+    final lastDate = _transactions.isNotEmpty
+        ? _transactions.last['date']?.toString() ?? ''
+        : '';
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(30),
+        header: (context) =>
+            _buildLedgerHeader(selectedLedger, firstDate, lastDate),
+        footer: (context) => pw.Container(
+          alignment: pw.Alignment.centerRight,
+          padding: const pw.EdgeInsets.only(top: 10),
+          child: pw.Text(
+            'Page ${context.pageNumber}',
+            style: const pw.TextStyle(fontSize: 10),
+          ),
+        ),
+        build: (context) => [
+          _buildLedgerTable(totalDebit, totalCredit),
+        ],
+      ),
+    );
+
+    // Save PDF locally using same pattern as _downloadPdf
+    final localPath = await _savePdfLocally(pdf);
+    
+    if (localPath != null) {
+      await Share.shareXFiles(
+        [XFile(localPath, mimeType: 'application/pdf')],
+        text: 'Ledger Account - $_selectedLedgerName\nShared from Akshar Depo',
+        subject: 'Ledger Account - $_selectedLedgerName',
+      );
+
+      if (mounted) {
+        CustomSnackBar.show(
+          context,
+          message: 'Sharing PDF...',
+          type: SnackBarType.success,
+        );
+      }
+    } else {
+      if (mounted) {
+        CustomSnackBar.show(
+          context,
+          message: 'Failed to prepare PDF for sharing',
+          type: SnackBarType.error,
+        );
+      }
+    }
+  } catch (e) {
+    debugPrint('Share failed: $e');
+    if (mounted) {
+      CustomSnackBar.show(
+        context,
+        message: 'Share failed: $e',
+        type: SnackBarType.error,
+      );
+    }
+  }
+}
+
+Future<String?> _savePdfLocally(pw.Document pdf) async {
+  try {
+    final directory = await getTemporaryDirectory();
+    final cleanFileName = 'Ledger_${_selectedLedgerName}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+    
+    final file = File(p.join(directory.path, cleanFileName));
+    final bytes = await pdf.save();
+    
+    await file.writeAsBytes(bytes);
+    debugPrint('✅ PDF saved: ${file.absolute.path}');
+    return file.absolute.path; // ✅ Absolute path for desktop
+  } catch (e) {
+    debugPrint('❌ PDF save failed: $e');
+  }
+  return null;
+}
+
 
 // Header with company info and ledger details
   static pw.Widget _buildLedgerHeader(
@@ -1035,7 +1202,7 @@ class _AccountBookState extends State<AccountBook> {
             ],
           ),
         ),
-        pw.SizedBox(height: 6),
+        pw.SizedBox(height: 8),
 
         // Ledger Name Section
         pw.Container(
@@ -1056,7 +1223,7 @@ class _AccountBookState extends State<AccountBook> {
             ],
           ),
         ),
-        pw.SizedBox(height: 4),
+        pw.SizedBox(height: 6),
 
         // Address
         if ((ledger['address']?.toString() ?? '').isNotEmpty)
@@ -1065,11 +1232,23 @@ class _AccountBookState extends State<AccountBook> {
             alignment: pw.Alignment.center,
             child: pw.Text(
               ledger['address'],
-              style: const pw.TextStyle(fontSize: 12),
+              style: const pw.TextStyle(fontSize: 10),
             ),
           ),
 
+
+
         pw.SizedBox(height: 4),
+
+        if ((ledger['city']?.toString() ?? ''  ).isNotEmpty && (ledger['pin']?.toString() ?? '').isNotEmpty&& (ledger['state']?.toString() ?? '').isNotEmpty)
+          pw.Container(
+            width: 400,
+            alignment: pw.Alignment.center,
+            child: pw.Text(
+              ledger['city'] + '-' + ledger['pin'] + ',' + ledger['state'] ,
+              style: const pw.TextStyle(fontSize: 10),
+            ),
+          ),
 
         // Address
         if ((ledger['msmeRg']?.toString() ?? '').isNotEmpty)
@@ -1078,7 +1257,7 @@ class _AccountBookState extends State<AccountBook> {
             alignment: pw.Alignment.center,
             child: pw.Text(
               "MSME Reg.No.: ${ledger['msmeRg']}",
-              style: const pw.TextStyle(fontSize: 12),
+              style: const pw.TextStyle(fontSize: 10),
             ),
           ),
         pw.SizedBox(height: 4),
@@ -1089,7 +1268,7 @@ class _AccountBookState extends State<AccountBook> {
             alignment: pw.Alignment.center,
             child: pw.Text(
               "Contact: ${ledger['contact']}",
-              style: const pw.TextStyle(fontSize: 12),
+              style: const pw.TextStyle(fontSize: 10),
             ),
           ),
         pw.SizedBox(height: 4),
@@ -1099,11 +1278,11 @@ class _AccountBookState extends State<AccountBook> {
             alignment: pw.Alignment.center,
             child: pw.Text(
               "Email: ${ledger['email']}",
-              style: const pw.TextStyle(fontSize: 12),
+              style: const pw.TextStyle(fontSize: 10),
             ),
           ),
 
-        pw.SizedBox(height: 8),
+        pw.SizedBox(height: 10),
 
         // Date Range
         pw.Container(
@@ -1624,13 +1803,13 @@ class _AccountBookState extends State<AccountBook> {
             ],
           ),
           pw.SizedBox(height: 4),
-          pw.Center(
-            child: pw.Text(
-              'Distributor & Wholesaler in All Kind of Hosiery, Children Wear & Night Wear',
-              style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
-            ),
-          ),
-          pw.SizedBox(height: 8),
+          // pw.Center(
+          //   child: pw.Text(
+          //     'Distributor & Wholesaler in All Kind of Hosiery, Children Wear & Night Wear',
+          //     style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+          //   ),
+          // ),
+          // pw.SizedBox(height: 8),
           pw.Container(
             padding: pw.EdgeInsets.only(
               top: 4,
@@ -1720,6 +1899,14 @@ class _AccountBookState extends State<AccountBook> {
               tooltip: 'Print Ledger Account',
               onPressed: _printLedgerAccount,
             ),
+              if (_selectedLedgerName.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.share,
+                  color: Color.fromARGB(255, 83, 83, 83)),
+              tooltip: 'Share Ledger Account',
+              onPressed: _shareLedgerAccount,
+            ),
+       
         ],
       ),
       body: _isLoading
@@ -1746,8 +1933,8 @@ class _AccountBookState extends State<AccountBook> {
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFF8DC6FB),
-                                width: 1.5,
+                                color: const Color.fromARGB(255, 86, 86, 86),
+                                width: 0.5,
                               ),
                               boxShadow: [
                                 BoxShadow(
@@ -1763,7 +1950,7 @@ class _AccountBookState extends State<AccountBook> {
                                   'Opening Balance',
                                   style:
                                       AppWidget.lightTextFieldStyle().copyWith(
-                                    fontSize: 13,
+                                    fontSize: 14,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
@@ -1788,8 +1975,8 @@ class _AccountBookState extends State<AccountBook> {
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: const Color(0xFF8DC6FB),
-                                width: 1.5,
+                                color:  const Color.fromARGB(255, 86, 86, 86),
+                                width: 0.5,
                               ),
                               boxShadow: [
                                 BoxShadow(
@@ -1805,7 +1992,7 @@ class _AccountBookState extends State<AccountBook> {
                                   'Closing Balance',
                                   style:
                                       AppWidget.lightTextFieldStyle().copyWith(
-                                    fontSize: 13,
+                                    fontSize: 14,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
@@ -2222,7 +2409,7 @@ class _AccountBookState extends State<AccountBook> {
                       margin: const EdgeInsets.symmetric(horizontal: 20),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(13),
                         border: Border.all(
                           color: const Color(0xFF8DC6FB),
                           width: 1.5,
@@ -2244,11 +2431,17 @@ class _AccountBookState extends State<AccountBook> {
                               vertical: 14,
                             ),
                             decoration: const BoxDecoration(
-                              color: Color.fromARGB(255, 96, 96, 96),
+                              color: Color.fromARGB(255, 136, 136, 136),
                               borderRadius: BorderRadius.only(
                                 topLeft: Radius.circular(12),
                                 topRight: Radius.circular(12),
                               ),
+                              boxShadow: [BoxShadow(
+                                color: Color.fromARGB(198, 31, 31, 31),
+                                blurRadius: 7,
+                                spreadRadius: 2.5,
+                                offset: Offset(0, 3),
+                              ),],
                             ),
                             child: Row(
                               children: [
@@ -2323,29 +2516,30 @@ class _AccountBookState extends State<AccountBook> {
                               ],
                             ),
                           ),
-
+                  
                           // ✅ TABLE BODY
                           _transactions.isEmpty
                               ? Padding(
                                   padding: const EdgeInsets.all(40),
                                   child: Column(
                                     children: [
-                                      Icon(
-                                        Icons.receipt_long_outlined,
-                                        size: 64,
-                                        color: Colors.grey[300],
+                                     Image(
+                                      image: const AssetImage(
+                                          'assets/acc_emp.png'),
+                                      width: 250,
+                                      height: 250,
+                                      opacity: AlwaysStoppedAnimation(0.6),
+                                     ),
+                                     Text(
+                                      'Search for a ledger to view transactions!',
+                                      style: AppWidget.lightTextFieldStyle()
+                                          .copyWith(fontSize: 16,
+                                        color: const Color.fromARGB(255, 188, 188, 188),
                                       ),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        'No transactions found',
-                                        style: AppWidget.lightTextFieldStyle()
-                                            .copyWith(
-                                          color: Colors.grey[500],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
+                                     )
+                                   ],
+                                    ),
+                                  )
                               : ListView.builder(
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
@@ -2388,7 +2582,7 @@ class _AccountBookState extends State<AccountBook> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: index.isEven
-                                            ? Colors.white
+                                            ? const Color.fromARGB(0, 255, 255, 255)
                                             : const Color(0xFFF9FDFF),
                                         border: Border(
                                           bottom: BorderSide(

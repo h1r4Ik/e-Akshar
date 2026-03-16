@@ -15,17 +15,18 @@ import 'package:e_akshar/pages/profile.dart';
 import 'package:e_akshar/widget/sidebar.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/nav_provider.dart';
+import 'package:e_akshar/providers/theme_provider.dart';
 import 'package:e_akshar/pages/single_group.dart';
 import 'package:e_akshar/pages/multiple_group.dart';
 import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:e_akshar/widget/responsive_home.dart';
+import 'package:e_akshar/services/temp_file_helper.dart';
 // or correct path
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+    await cleanupOldTempPdfs();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  // ✅ Optional: Disable Firestore threading warnings (from earlier fix)
 
   SharedPreferences prefs = await SharedPreferences.getInstance();
   bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
@@ -64,57 +65,82 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: const Color(0xFFf9fdff),
-        primaryColor: const Color(
-          0xFF8DC6FB,
-        ), //  Color.fromARGB(255, 141, 198, 251)
-        cardColor: Colors.white,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFf9fdff),
-          elevation: 0, // No shadow for app bar
-          iconTheme: IconThemeData(color: Color(0xFF4F5056)),
-          titleTextStyle: TextStyle(
-            color: Color(0xFF1E3A5F),
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-          ),
-        ),
-        iconTheme: const IconThemeData(
-          color: Color(0xFF4F5056), // for other icons
-        ),
-        colorScheme: const ColorScheme.light(
-          secondary: Color(0xFF8DC6FB),
-          tertiary: Color(0xFF4F5056),
-          primary: Color(0xFF1E3A5F),
-          surface: Colors.white, // Card color
-        ),
+    return ChangeNotifierProvider(
+      create: (_) => ThemeProvider(),
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, child) {
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              brightness: Brightness.light,
+              scaffoldBackgroundColor: const Color(0xFFf9fdff),
+              primaryColor: const Color(0xFF8DC6FB),
+              cardColor: Colors.white,
+              appBarTheme: const AppBarTheme(
+                backgroundColor: Color(0xFFf9fdff),
+                elevation: 0,
+                iconTheme: IconThemeData(color: Color(0xFF4F5056)),
+                titleTextStyle: TextStyle(
+                  color: Color(0xFF1E3A5F),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 22,
+                ),
+              ),
+              iconTheme: const IconThemeData(color: Color(0xFF4F5056)),
+              colorScheme: const ColorScheme.light(
+                secondary: Color(0xFF8DC6FB),
+                tertiary: Color(0xFF4F5056),
+                primary: Color(0xFF1E3A5F),
+                surface: Colors.white,
+              ),
+            ),
+            darkTheme: ThemeData(
+              brightness: Brightness.dark,
+              scaffoldBackgroundColor: const Color(0xFF121212),
+              primaryColor: const Color(0xFF8DC6FB),
+              cardColor: const Color(0xFF1E1E1E),
+              appBarTheme: const AppBarTheme(
+                backgroundColor: Color(0xFF1E1E1E),
+                elevation: 0,
+                iconTheme: IconThemeData(color: Color(0xFFE0E0E0)),
+                titleTextStyle: TextStyle(
+                  color: Color(0xFF8DC6FB),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 22,
+                ),
+              ),
+              iconTheme: const IconThemeData(color: Color(0xFFE0E0E0)),
+              colorScheme: const ColorScheme.dark(
+                secondary: Color(0xFF8DC6FB),
+                tertiary: Color(0xFF5B7EAA),
+                primary: Color(0xFF8DC6FB),
+                surface: Color(0xFF1E1E1E),
+              ),
+            ),
+            themeMode: themeProvider.isDarkMode ? ThemeMode.light : ThemeMode.light,
+            builder: (context, child) {
+              return RawKeyboardListener(
+                focusNode: _rootFocusNode,
+                autofocus: true,
+                onKey: (event) {
+                  // ✅ UNIVERSAL ESC - Works everywhere
+                  if (event is RawKeyDownEvent &&
+                      event.logicalKey.keyLabel == 'Escape') {
+                    // Unfocus any text field
+                    FocusScope.of(context).unfocus();
+                    // Clear any overlays (snackbars, tooltips)
+                    ScaffoldMessenger.of(context).clearSnackBars();
+                  }
+                },
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
+            home: !_isUnlocked
+                ? PasskeyLock(onUnlock: _handleUnlock)
+                : (widget.isLoggedIn ? const ResponsiveHome() : const LogIn()),
+          );
+        },
       ),
-      // home: ResponsiveScaffold(),
-
-      builder: (context, child) {
-        return RawKeyboardListener(
-          focusNode: _rootFocusNode,
-          autofocus: true,
-          onKey: (event) {
-            // ✅ UNIVERSAL ESC - Works everywhere
-            if (event is RawKeyDownEvent &&
-                event.logicalKey.keyLabel == 'Escape') {
-              // Unfocus any text field
-              FocusScope.of(context).unfocus();
-              // Clear any overlays (snackbars, tooltips)
-              ScaffoldMessenger.of(context).clearSnackBars();
-            }
-          },
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
-      home: !_isUnlocked
-          ? PasskeyLock(onUnlock: _handleUnlock)
-          : (widget.isLoggedIn ? const ResponsiveHome() : const LogIn()),
     );
   }
 }

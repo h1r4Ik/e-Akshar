@@ -12,13 +12,13 @@ class PdfDownloadService {
       // For Android 6+ (API 23+)
       final status = await Permission.storage.request();
 
-      debugPrint('📱 Storage permission status: $status');
+      debugPrint(' Storage permission status: $status');
 
       if (status.isDenied) {
-        debugPrint('❌ Storage permission denied');
+        debugPrint('Storage permission denied');
         return false;
       } else if (status.isPermanentlyDenied) {
-        debugPrint('⚠️ Storage permission permanently denied');
+        debugPrint(' Storage permission permanently denied');
         openAppSettings();
         return false;
       }
@@ -37,12 +37,12 @@ class PdfDownloadService {
     bool saveToDownloads = true,
   }) async {
     try {
-      debugPrint('📥 Starting PDF download: $pdfUrl');
+      debugPrint(' Starting PDF download: $pdfUrl');
 
       // Request permission first
       final hasPermission = await requestStoragePermission();
       if (!hasPermission) {
-        debugPrint('❌ No storage permission');
+        debugPrint(' No storage permission');
         return null;
       }
 
@@ -65,18 +65,18 @@ class PdfDownloadService {
           final downloadsDir = await getDownloadsDirectory();
           if (downloadsDir != null) {
             directory = downloadsDir;
-            debugPrint('📂 Saving to Android Downloads: ${directory.path}');
+            debugPrint(' Saving to Android Downloads: ${directory.path}');
           } else {
             // Fallback to app documents
             directory = await getApplicationDocumentsDirectory();
-            debugPrint('📂 Fallback to app documents: ${directory.path}');
+            debugPrint(' Fallback to app documents: ${directory.path}');
           }
         } else {
           directory = await getApplicationDocumentsDirectory();
         }
       } else if (Platform.isIOS) {
         directory = await getApplicationDocumentsDirectory();
-        debugPrint('📂 iOS Documents: ${directory.path}');
+        debugPrint(' iOS Documents: ${directory.path}');
       } else {
         directory = await getApplicationDocumentsDirectory();
       }
@@ -91,12 +91,12 @@ class PdfDownloadService {
         final nameWithoutExt = fileName.replaceAll('.pdf', '');
         finalFileName = '${nameWithoutExt}_$timestamp.pdf';
         file = File('${directory.path}/$finalFileName');
-        debugPrint('⚠️ File exists, using unique name: $finalFileName');
+        debugPrint(' File exists, using unique name: $finalFileName');
       }
 
       // Save PDF
       await file.writeAsBytes(response.bodyBytes);
-      debugPrint('✅ PDF saved successfully: ${file.path}');
+      debugPrint('PDF saved successfully: ${file.path}');
 
       return file.path;
     } catch (e) {
@@ -111,7 +111,7 @@ class PdfDownloadService {
     required String fileName,
   }) async {
     try {
-      debugPrint('📥 Downloading to temp: $pdfUrl');
+      debugPrint(' Downloading to temp: $pdfUrl');
 
       final response = await http.get(Uri.parse(pdfUrl)).timeout(
             const Duration(minutes: 5),
@@ -130,10 +130,10 @@ class PdfDownloadService {
       final file = File('${directory.path}/$tempFileName');
       await file.writeAsBytes(response.bodyBytes);
 
-      debugPrint('✅ Temp PDF saved: ${file.path}');
+      debugPrint(' Temp PDF saved: ${file.path}');
       return file.path;
     } catch (e) {
-      debugPrint('❌ Temp download error: $e');
+      debugPrint('Temp download error: $e');
       return null;
     }
   }
@@ -153,11 +153,11 @@ class PdfDownloadService {
       final file = File(filePath);
       if (file.existsSync()) {
         await file.delete();
-        debugPrint('🗑️ PDF deleted: $filePath');
+        debugPrint(' PDF deleted: $filePath');
         return true;
       }
     } catch (e) {
-      debugPrint('❌ Delete error: $e');
+      debugPrint(' Delete error: $e');
     }
     return false;
   }

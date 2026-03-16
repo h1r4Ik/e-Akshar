@@ -4,10 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/utils/pdf_generator.dart';
 import 'package:e_akshar/widget/widget_support.dart';
-import 'package:e_akshar/widget/snakebar.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 import 'dart:io';
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:e_akshar/services/pdf_parser.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
@@ -16,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'dart:math' as math;
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'dart:ui';
 
 class Product {
   // ✅ ADD: Unique key for each product
@@ -60,6 +59,7 @@ class AddBills extends StatefulWidget {
     this.billId,
     this.billData,
     this.showAppBar = false,
+
   });
 
   @override
@@ -76,11 +76,19 @@ class _AddBillsState extends State<AddBills> {
   final _clientNameController = TextEditingController();
   final _clientGstinController = TextEditingController();
   final _clientAdressController = TextEditingController();
+  final _clientCityController = TextEditingController();
+  final _clientPinController = TextEditingController();
+  final _clientStateController = TextEditingController();
+  final _clientCPSController = TextEditingController();
 
   final _discountController = TextEditingController(text: '0');
+  final _discountedAmountController = TextEditingController();
   final _totalController = TextEditingController(text: '0');
-  final _sgstController = TextEditingController(text: '0');
-  final _cgstController = TextEditingController(text: '0');
+  final _sgstController = TextEditingController(text: '2.5');
+  final _sgstAmountController = TextEditingController();
+  final _cgstAmountController = TextEditingController();
+  final _igstAmountController = TextEditingController();
+  final _cgstController = TextEditingController(text: '2.5');
   final _igstController = TextEditingController(text: '0');
   final _roundoffController = TextEditingController(text: '0');
   final _grandTotalController = TextEditingController(text: '0');
@@ -90,6 +98,7 @@ class _AddBillsState extends State<AddBills> {
   // Add these variables to state class
   File? _selectedPdf;
   bool _isProcessingPdf = false;
+  bool _isGeneratingPdf = false;
 
   final TextRecognizer _textRecognizer =
       TextRecognizer(script: TextRecognitionScript.latin);
@@ -239,7 +248,7 @@ class _AddBillsState extends State<AddBills> {
     return words;
   }
 
-   Widget _buildTermsAndSign() {
+  Widget _buildTermsAndSign() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
       decoration: BoxDecoration(
@@ -306,14 +315,14 @@ class _AddBillsState extends State<AddBills> {
                       ),
                     ),
                     SizedBox(height: 4),
-                     if (logoImage != null)
-                Image(
-                    image: logoImage!,
-                    width: 120,
-                    height: 40,
-                    fit: BoxFit.contain)
-              else
-                SizedBox(width: 120, height: 40, child: Placeholder()),
+                    if (logoImage != null)
+                      Image(
+                          image: logoImage!,
+                          width: 120,
+                          height: 40,
+                          fit: BoxFit.contain)
+                    else
+                      SizedBox(width: 120, height: 40, child: Placeholder()),
                   ],
                 ),
               ),
@@ -397,13 +406,6 @@ class _AddBillsState extends State<AddBills> {
                 SizedBox(width: 300, height: 100, child: Placeholder()),
             ],
           ),
-          Center(
-            child: Text(
-              'Distributor & Wholesaler in All Kind of Hosiery, Children Wear & Night Wear',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-          ),
-          SizedBox(height: 8),
           Container(
             padding: EdgeInsets.only(
               top: 4,
@@ -423,6 +425,20 @@ class _AddBillsState extends State<AddBills> {
     );
   }
 
+  static String formatCityPinState({
+    String city = '',
+    String pin = '',
+    String state = '',
+  }) {
+    final cityPin = city.isNotEmpty && pin.isNotEmpty ? '$city-$pin' : '';
+    final formatted = cityPin.isNotEmpty && state.isNotEmpty
+        ? '$cityPin, $state'
+        : cityPin.isNotEmpty
+            ? cityPin
+            : state;
+    return formatted.trim();
+  }
+
   Future<void> _loadLedgers() async {
     try {
       final snapshot =
@@ -431,10 +447,14 @@ class _AddBillsState extends State<AddBills> {
       setState(() {
         _ledgers = snapshot.docs.map((doc) {
           final data = doc.data();
+
           return {
             'name': data['name']?.toString() ?? 'Unknown',
             'gstin': data['salesTaxNo']?.toString() ?? '',
             'address': data['address']?.toString() ?? '',
+            'city': data['city']?.toString() ?? '',
+            'pin': data['pin']?.toString() ?? '',
+            'state': data['state']?.toString() ?? '',
             'parentFolder': data['parentFolder']?.toString() ?? 'Uncategorized',
           };
         }).toList();
@@ -483,7 +503,9 @@ class _AddBillsState extends State<AddBills> {
     final rate = double.tryParse(product.rateController.text) ?? 0;
     final qty = double.tryParse(product.qtyController.text) ?? 0;
     final amount = rate * qty;
+
     product.amountController.text = amount.toStringAsFixed(2);
+
     _calculateTotal();
   }
 
@@ -492,26 +514,35 @@ class _AddBillsState extends State<AddBills> {
     for (final p in products) {
       totalAmount += double.tryParse(p.amountController.text) ?? 0;
     }
-    final discount = double.tryParse(_discountController.text) ?? 0;
-    final total = totalAmount - (discount / 100) * totalAmount;
+
+    final total = totalAmount;
     _totalController.text = total.toStringAsFixed(2);
     _calculateGrandTotal();
   }
 
   void _calculateGrandTotal() {
     final total = double.tryParse(_totalController.text) ?? 0;
+        final discount = double.tryParse(_discountController.text) ?? 0;
+
+    final discountedAmount = (discount / 100) * total;
+    _discountedAmountController.text = discountedAmount.toStringAsFixed(2);
     final sgst = double.tryParse(_sgstController.text) ?? 0;
     final cgst = double.tryParse(_cgstController.text) ?? 0;
     final igst = double.tryParse(_igstController.text) ?? 0;
-
-    final grandTotal = total +
-        (sgst / 100) * total +
-        (cgst / 100) * total +
-        (igst / 100) * total;
-
+    final sgstAmount = (sgst / 100) * total;
+    final cgstAmount = (cgst / 100) * total;
+    final igstAmount = (igst / 100) * total;
+    final discountedTotal = total - discountedAmount;
+    final grandTotal = discountedTotal +
+        (sgst / 100) * discountedTotal +
+        (cgst / 100) * discountedTotal +
+        (igst / 100) * discountedTotal;
+    
     final rounded = grandTotal.roundToDouble();
     final roundOff = rounded - grandTotal;
-
+    _sgstAmountController.text = sgstAmount.toStringAsFixed(2);
+    _cgstAmountController.text = cgstAmount.toStringAsFixed(2);
+    _igstAmountController.text = igstAmount.toStringAsFixed(2);
     _grandTotalController.text = rounded.toStringAsFixed(2);
     _roundoffController.text = roundOff.toStringAsFixed(2);
   }
@@ -531,6 +562,10 @@ class _AddBillsState extends State<AddBills> {
   }
 
   void _loadBillData(Map<String, dynamic> data) {
+    debugPrint(
+        'SAVED DATA city="${data['clientCity']}" (${data['clientCity'].runtimeType})');
+    debugPrint('PIN="${data['clientPin']}" (${data['clientPin'].runtimeType})');
+
     _billNoController.text = (data['billNo'] ?? '').toString();
     _lrNoController.text = (data['lrNo'] ?? '').toString();
     _dateController.text = (data['date'] ?? '').toString();
@@ -544,14 +579,28 @@ class _AddBillsState extends State<AddBills> {
 
     _clientGstinController.text = (data['clientGstin'] ?? '').toString();
     _clientAdressController.text = (data['clientAddress'] ?? '').toString();
+    _clientCityController.text = (data['clientCity'] ?? '').toString();
+    _clientPinController.text = (data['clientPin'] ?? '').toString();
+    _clientStateController.text = (data['clientState'] ?? '').toString();
+
+    _clientCPSController.text = formatCityPinState(
+      city: (data['clientCity'] ?? '').toString(),
+      pin: (data['clientPin'] ?? '').toString(),
+      state: (data['clientState'] ?? '').toString(),
+    );
 
     _selectedVoucherType = (data['voucherType'] ?? 'Sales').toString();
     _selectedParentFolder =
         (data['parentFolder'] ?? 'Uncategorized').toString();
 
     _discountController.text = (data['discount'] ?? '0').toString();
-    _sgstController.text = (data['sgst'] ?? '0').toString();
-    _cgstController.text = (data['cgst'] ?? '0').toString();
+    _discountedAmountController.text =
+        (data['discountAmount'] ?? '0').toString();
+    _sgstAmountController.text = (data['sgstAmount'] ?? '2.5').toString();
+    _cgstAmountController.text = (data['cgstAmount'] ?? '2.5').toString();
+    _igstAmountController.text = (data['igstAmount'] ?? '2.5').toString();
+    _sgstController.text = (data['sgst'] ?? '2.5').toString();
+    _cgstController.text = (data['cgst'] ?? '2.5').toString();
     _igstController.text = (data['igst'] ?? '0').toString();
 
     _totalController.text = (data['total'] ?? '0').toString();
@@ -660,6 +709,7 @@ class _AddBillsState extends State<AddBills> {
         .toList();
 
     final productList = nonEmptyProducts.map((p) => p.toMap()).toList();
+    setState(() => _isGeneratingPdf = true);
 
     try {
       await PdfGenerator.generateAndOpenPdf(
@@ -669,29 +719,43 @@ class _AddBillsState extends State<AddBills> {
         clientName: _clientNameController.text,
         clientGstin: _clientGstinController.text,
         clientAddress: _clientAdressController.text,
+        clientCity: _clientCityController.text,
+        clientCPS: _clientCPSController.text,
+        clientPin: _clientPinController.text,
+        clientState: _clientStateController.text,
         voucherType: _selectedVoucherType,
         parentFolder: _selectedParentFolder.isEmpty
             ? 'Uncategorized'
             : _selectedParentFolder,
         products: productList,
         discount: _discountController.text,
+        discountAmount: _discountedAmountController.text,
         total: _totalController.text,
+        sgstAmount: _sgstAmountController.text,
+        cgstAmount: _cgstAmountController.text,
+        igstAmount: _igstAmountController.text,
         sgst: _sgstController.text,
         cgst: _cgstController.text,
         igst: _igstController.text,
         roundOff: _roundoffController.text,
         grandTotal: _grandTotalController.text,
         existingBillId: widget.billId,
+        paymentStatus: 'Unpaid',
       );
 
       if (!mounted) return;
-      CustomSnackBar.show(
-        context,
-        message: isEditMode
-            ? 'Voucher updated successfully!'
-            : 'Voucher created successfully!',
-        type: SnackBarType.success,
-      );
+
+      if (mounted) {
+        setState(() => _isGeneratingPdf = false);
+
+        CustomSnackBar.show(
+          context,
+          message: isEditMode
+              ? 'Voucher updated successfully!'
+              : 'Voucher created successfully!',
+          type: SnackBarType.success,
+        );
+      }
 
       // ✅ CLEAR FORM AFTER SUCCESSFUL GENERATION
       if (!isEditMode) {
@@ -700,6 +764,7 @@ class _AddBillsState extends State<AddBills> {
     } catch (e) {
       if (mounted) {
         debugPrint('Bill error: $e'); // For logs
+        if (mounted) setState(() => _isGeneratingPdf = false);
         CustomSnackBar.show(
           context,
           message: 'Error $e',
@@ -751,7 +816,7 @@ class _AddBillsState extends State<AddBills> {
               textEditingController, // ✅ Always use the autocomplete controller
           focusNode: focusNode,
           readOnly: false, // ✅ MUST be false to allow typing
-          style: const TextStyle(fontSize: 15),
+          style: const TextStyle(fontSize: 13),
           decoration: const InputDecoration(
             border: InputBorder.none,
             isDense: true,
@@ -768,6 +833,17 @@ class _AddBillsState extends State<AddBills> {
           _clientGstinController.text = (selection['gstin'] ?? '').toString();
           _clientAdressController.text =
               (selection['address'] ?? '').toString();
+          _clientCityController.text = (selection['city'] ?? '').toString();
+          _clientPinController.text = (selection['pin'] ?? '').toString();
+          _clientStateController.text = (selection['state'] ?? '').toString();
+
+          _clientCPSController.text = formatCityPinState(
+            city: selection['city'] ?? '',
+            pin: selection['pin'] ?? '',
+            state: selection['state'] ?? '',
+          );
+          _clientPinController.text = (selection['pin'] ?? '').toString();
+          _clientStateController.text = (selection['state'] ?? '').toString();
 
           final pf = selection['parentFolder'];
           _selectedParentFolder = (pf != null &&
@@ -789,8 +865,16 @@ class _AddBillsState extends State<AddBills> {
     _clientNameController.dispose();
     _clientGstinController.dispose();
     _clientAdressController.dispose();
+    _clientCityController.dispose();
+    _clientCPSController.dispose();
+    _clientPinController.dispose();
+    _clientStateController.dispose();
     _discountController.dispose();
+    _discountedAmountController.dispose();
     _totalController.dispose();
+    _sgstAmountController.dispose();
+    _cgstAmountController.dispose();
+    _igstAmountController.dispose();
     _sgstController.dispose();
     _cgstController.dispose();
     _igstController.dispose();
@@ -826,7 +910,7 @@ class _AddBillsState extends State<AddBills> {
               Navigator.pop(context);
               _importFromFirebase();
             },
-            child: const Text('Firebase Cloud'),
+            child: const Text('Cloud Storage'),
           ),
         ],
       ),
@@ -857,9 +941,20 @@ class _AddBillsState extends State<AddBills> {
         debugPrint('🧹 Cleared existing products');
 
         // Extract data from PDF
-        final extractedProducts = await _extractProductsFromPdf(_selectedPdf!);
+        final extraction = await _extractProductsFromPdf(_selectedPdf!);
+        final extractedProductsList =
+            extraction['products'] as List<dynamic>? ?? [];
+        final discountPercent = extraction['discount'] as String? ?? '0';
+
+        // ✅ Convert List<dynamic> to List<Map<String, String>>
+        final List<Map<String, String>> extractedProducts =
+            extractedProductsList
+                .map((item) =>
+                    Map<String, String>.from(item as Map<dynamic, dynamic>))
+                .toList();
 
         debugPrint('📦 Extracted ${extractedProducts.length} products');
+        debugPrint('💰 Extracted discount: $discountPercent%');
 
         if (extractedProducts.isEmpty) {
           // ✅ FIX: Add empty product if nothing extracted
@@ -899,28 +994,19 @@ class _AddBillsState extends State<AddBills> {
           _setupProductListeners(emptyProduct);
         }
 
+        // Apply discount from PDF
+        if (discountPercent != '0' && discountPercent.isNotEmpty) {
+          _discountController.text = discountPercent;
+          debugPrint('✅ Applied discount: $discountPercent%');
+        }
+
         debugPrint('✅ Total products after import: ${products.length}');
 
         // ✅ FIX: Call setState BEFORE showing snackbar
         setState(() => _isProcessingPdf = false);
 
         if (mounted) {
-          CustomSnackBar.show(
-            context,
-            message:
-                '✨ AI extracted ${extractedProducts.length} products perfectly!',
-            type: SnackBarType.success,
-          );
-
-          Future.delayed(Duration(milliseconds: 1500), () {
-            if (mounted) {
-              CustomSnackBar.show(
-                context,
-                message: 'Powered by Google Gemini ✨ ',
-                type: SnackBarType.ai,
-              );
-            }
-          });
+          Future.delayed(Duration(milliseconds: 1500), () {});
         }
       } else {
         setState(() => _isProcessingPdf = false);
@@ -942,10 +1028,13 @@ class _AddBillsState extends State<AddBills> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Loading Firebase PDFs...'),
-        content: const SizedBox(
+        content: SizedBox(
           height: 100,
           child: Center(
-            child: CircularProgressIndicator(),
+            child: JumpingDots(
+              color: Color.fromARGB(145, 92, 92, 92),
+              numberOfDots: 4,
+            ),
           ),
         ),
       ),
@@ -955,6 +1044,7 @@ class _AddBillsState extends State<AddBills> {
       // Fetch all scanned PDFs from Firestore
       final snapshot = await FirebaseFirestore.instance
           .collection('scanned_pdfs')
+          .where('userId', isEqualTo: 'JxUwZWP2H6RsA64wQvxQPEpvW423')
           .orderBy('timestamp', descending: true)
           .get();
 
@@ -1031,50 +1121,26 @@ class _AddBillsState extends State<AddBills> {
     setState(() => _isProcessingPdf = true);
 
     try {
-      // Download images from Firebase Storage
+      // Download PDF directly from Firebase Storage
       final tempDir = Directory.systemTemp;
       final tempPdfDir = Directory('${tempDir.path}/temp_pdf_scan');
       if (!tempPdfDir.existsSync()) {
         tempPdfDir.createSync(recursive: true);
       }
 
-      // Download all pages
-      for (int i = 0; i < pageCount; i++) {
-        final fileName = '${filePrefix}_page_${i + 1}.jpg';
-        final storageRef =
-            FirebaseStorage.instance.ref().child('$storageFolder/$fileName');
+      // Download the uploaded PDF file
+      final fileName = '$filePrefix.pdf';
+      final storageRef =
+          FirebaseStorage.instance.ref().child('$storageFolder/$fileName');
 
-        final bytes = await storageRef.getData();
-        final localFile = File('${tempPdfDir.path}/$fileName');
-        await localFile.writeAsBytes(bytes!);
+      final bytes = await storageRef.getData();
 
-        debugPrint('✅ Downloaded page ${i + 1}/$pageCount');
-      }
+      // Save downloaded PDF locally
+      _selectedPdf = File(
+          '${tempPdfDir.path}/downloaded_${DateTime.now().millisecondsSinceEpoch}.pdf');
+      await _selectedPdf!.writeAsBytes(bytes!);
 
-      // Convert images to PDF using syncfusion
-      final pdfDocument = PdfDocument();
-
-      for (int i = 0; i < pageCount; i++) {
-        final imagePath = '${tempPdfDir.path}/${filePrefix}_page_${i + 1}.jpg';
-        final page = pdfDocument.pages.add();
-
-        // Add image to PDF page
-        final imageFile = File(imagePath);
-        final imageBytes = await imageFile.readAsBytes();
-        final pdfImage = PdfBitmap(imageBytes);
-
-        page.graphics.drawImage(
-          pdfImage,
-          Rect.fromLTWH(0, 0, page.size.width, page.size.height),
-        );
-      }
-
-      // Save generated PDF
-      final pdfBytes = await pdfDocument.save();
-      pdfDocument.dispose();
-
-      _selectedPdf = File('${tempPdfDir.path}/converted_${DateTime.now().millisecondsSinceEpoch}.pdf');
-      await _selectedPdf!.writeAsBytes(pdfBytes);
+      debugPrint('✅ Downloaded PDF from Firebase: $fileName');
 
       // ✅ FIX: Properly dispose before clearing
       for (final p in products) {
@@ -1085,9 +1151,19 @@ class _AddBillsState extends State<AddBills> {
       debugPrint('🧹 Cleared existing products');
 
       // Extract data from PDF
-      final extractedProducts = await _extractProductsFromPdf(_selectedPdf!);
+      final extraction = await _extractProductsFromPdf(_selectedPdf!);
+      final extractedProductsList =
+          extraction['products'] as List<dynamic>? ?? [];
+      final discountPercent = extraction['discount'] as String? ?? '0';
+
+      // ✅ Convert List<dynamic> to List<Map<String, String>>
+      final List<Map<String, String>> extractedProducts = extractedProductsList
+          .map(
+              (item) => Map<String, String>.from(item as Map<dynamic, dynamic>))
+          .toList();
 
       debugPrint('📦 Extracted ${extractedProducts.length} products');
+      debugPrint('💰 Extracted discount: $discountPercent%');
 
       if (extractedProducts.isEmpty) {
         final emptyProduct = Product();
@@ -1126,27 +1202,18 @@ class _AddBillsState extends State<AddBills> {
         _setupProductListeners(emptyProduct);
       }
 
+      // Apply discount from PDF
+      if (discountPercent != '0' && discountPercent.isNotEmpty) {
+        _discountController.text = discountPercent;
+        debugPrint('✅ Applied discount: $discountPercent%');
+      }
+
       debugPrint('✅ Total products after import: ${products.length}');
 
       setState(() => _isProcessingPdf = false);
 
       if (mounted) {
-        CustomSnackBar.show(
-          context,
-          message:
-              '✨ AI extracted ${extractedProducts.length} products perfectly!',
-          type: SnackBarType.success,
-        );
-
-        Future.delayed(const Duration(milliseconds: 1500), () {
-          if (mounted) {
-            CustomSnackBar.show(
-              context,
-              message: 'Powered by Google Gemini ✨ ',
-              type: SnackBarType.ai,
-            );
-          }
-        });
+        Future.delayed(const Duration(milliseconds: 1500), () {});
       }
 
       // Cleanup temp files
@@ -1165,17 +1232,31 @@ class _AddBillsState extends State<AddBills> {
     }
   }
 
-  Future<List<Map<String, String>>> _extractProductsFromPdf(
-      File pdfFile) async {
+  Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
     try {
-      // Extract text from PDF
+      // Extract text from PDF - ALL PAGES
       final bytes = await pdfFile.readAsBytes();
       final PdfDocument document = PdfDocument(inputBytes: bytes);
       final PdfTextExtractor extractor = PdfTextExtractor(document);
-      final String pdfText = extractor.extractText(startPageIndex: 0);
+
+      // ✅ Extract from ALL pages, not just first page
+      String pdfText = '';
+      final pageCount = document.pages.count;
+      debugPrint('📄 Total PDF pages: $pageCount');
+
+      for (int pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+        try {
+          final pageText = extractor.extractText(startPageIndex: pageIndex);
+          pdfText += '\n--- PAGE ${pageIndex + 1} ---\n$pageText';
+          debugPrint('✅ Extracted text from page ${pageIndex + 1}');
+        } catch (e) {
+          debugPrint('⚠️ Error extracting page ${pageIndex + 1}: $e');
+        }
+      }
+
       document.dispose();
 
-      debugPrint('📝 Extracted text length: ${pdfText.length} chars');
+      debugPrint('📝 Total extracted text length: ${pdfText.length} chars');
       print(
           '📝 First 500 chars: ${pdfText.substring(0, pdfText.length > 500 ? 500 : pdfText.length)}');
 
@@ -1195,8 +1276,8 @@ class _AddBillsState extends State<AddBills> {
               'parts': [
                 {
                   'text':
-                      '''Extract products from invoice. Return ONLY JSON array, no markdown.
-Format: [{"description":"Item","hsn":"123","qty":"5","box":"","rate":"50","amount":"250"}]
+                      '''Extract products and discount percentage from invoice. Return ONLY JSON object with two keys: "products" (array) and "discount" (string percentage number). No markdown.
+Format: {"products":[{"description":"Item","hsn":"123","qty":"5","box":"","rate":"50","amount":"250"}],"discount":"10"}
 
 Invoice:
 $pdfText'''
@@ -1217,19 +1298,99 @@ $pdfText'''
             .replaceAll('```', '')
             .trim();
 
-        final List<dynamic> json = jsonDecode(text);
-        if (json.isNotEmpty) {
-          debugPrint('✅ AI extracted ${json.length} products');
-          return json
-              .map((p) => {
-                    'description': (p['description'] ?? '').toString(),
-                    'hsn': (p['hsn'] ?? '').toString(),
-                    'qty': (p['qty'] ?? '1').toString(),
-                    'box': (p['box'] ?? '').toString(),
-                    'rate': (p['rate'] ?? '0').toString(),
-                    'amount': (p['amount'] ?? '0').toString(),
-                  })
-              .toList();
+        final Map<String, dynamic> json = jsonDecode(text);
+        final List<dynamic> jsonProducts =
+            json['products'] as List<dynamic>? ?? [];
+        final String extractedDiscount =
+            (json['discount'] ?? '0').toString().trim();
+
+        if (jsonProducts.isNotEmpty) {
+          debugPrint('✅ AI extracted ${jsonProducts.length} products');
+          debugPrint('💰 AI extracted discount: $extractedDiscount%');
+
+          // ✅ VALIDATE products before returning
+          final List<Map<String, String>> validProducts = [];
+          final pdfTextLower = pdfText.toLowerCase();
+
+          for (var p in jsonProducts) {
+            final description = (p['description'] ?? '').toString().trim();
+            final qty = (p['qty'] ?? '0').toString().trim();
+            final rate = (p['rate'] ?? '0').toString().trim();
+
+            // Check if product is valid (non-empty description and non-zero values)
+            if (description.isEmpty ||
+                description.length < 2 ||
+                qty == '0' ||
+                qty.isEmpty ||
+                rate == '0' ||
+                rate.isEmpty) {
+              debugPrint(
+                  '❌ Skipping invalid product: $description, qty: $qty, rate: $rate');
+              continue;
+            }
+
+            // ✅ RELAXED CHECK: Check if key parts of description exist in PDF text
+            // Normalize by removing special characters for comparison
+            final normalizedDesc = description
+                .replaceAll(RegExp(r'[^\w\s]'), '') // Remove special chars
+                .toLowerCase();
+            final normalizedPdf =
+                pdfTextLower.replaceAll(RegExp(r'[^\w\s]'), '');
+
+            if (!normalizedPdf.contains(normalizedDesc)) {
+              // ✅ Try checking if any significant word from description exists
+              final words =
+                  normalizedDesc.split(' ').where((w) => w.length > 2).toList();
+              bool foundWord = false;
+              for (final word in words) {
+                if (normalizedPdf.contains(word)) {
+                  foundWord = true;
+                  break;
+                }
+              }
+
+              if (!foundWord && description.length > 5) {
+                debugPrint(
+                    '⚠️ Partial match for: $description (accepting anyway)');
+              }
+            }
+
+            // Additional check: ensure rate and qty are numeric and reasonable
+            try {
+              final qtyNum = double.parse(qty);
+              final rateNum = double.parse(rate);
+
+              if (qtyNum <= 0 || rateNum <= 0) {
+                debugPrint(
+                    '❌ Skipping product with zero/negative values: $description');
+                continue;
+              }
+            } catch (e) {
+              debugPrint(
+                  '❌ Skipping product with non-numeric values: $description');
+              continue;
+            }
+
+            // Product is valid, add it
+            validProducts.add({
+              'description': description,
+              'hsn': (p['hsn'] ?? '').toString(),
+              'qty': qty,
+              'box': (p['box'] ?? '').toString(),
+              'rate': rate,
+              'amount': (p['amount'] ?? '0').toString(),
+            });
+          }
+
+          if (validProducts.isNotEmpty) {
+            debugPrint('✅ Valid products: ${validProducts.length}');
+            return {
+              'products': validProducts,
+              'discount': extractedDiscount,
+            };
+          } else {
+            debugPrint('⚠️ No valid products found in Gemini response');
+          }
         }
       }
 
@@ -1238,12 +1399,13 @@ $pdfText'''
       return _parseTableFormat(pdfText);
     } catch (e) {
       debugPrint('❌ Error: $e');
-      return [];
+      return {'products': [], 'discount': '0'};
     }
   }
 
-  List<Map<String, String>> _parseTableFormat(String text) {
+  Map<String, dynamic> _parseTableFormat(String text) {
     final products = <Map<String, String>>[];
+    String discount = '0';
     final lines = text
         .split('\n')
         .map((l) => l.trim())
@@ -1251,6 +1413,44 @@ $pdfText'''
         .toList();
 
     debugPrint('📊 Total lines: ${lines.length}');
+
+    // Extract discount percentage from text (look for patterns like "Discount: 10%", "Discount 10", etc.)
+    for (int i = 0; i < lines.length; i++) {
+      final lower = lines[i].toLowerCase();
+      if (lower.contains('discount')) {
+        // Try to extract discount value from this line
+        if (lower.contains('%')) {
+          // Pattern: "Discount: 10%" or "Discount 10%"
+          final match = RegExp(r'(\d+\.?\d*)%').firstMatch(lines[i]);
+          if (match != null) {
+            discount = match.group(1) ?? '0';
+            debugPrint('💰 Found discount % in line: $discount%');
+            break;
+          }
+        } else if (lower.contains(':')) {
+          // Pattern: "Discount: 10" (without %)
+          final parts = lines[i].split(':');
+          if (parts.length > 1) {
+            final value = parts[1].trim();
+            if (RegExp(r'^\d+\.?\d*').hasMatch(value)) {
+              discount =
+                  RegExp(r'\d+\.?\d*').firstMatch(value)!.group(0) ?? '0';
+              debugPrint('💰 Found discount value: $discount%');
+              break;
+            }
+          }
+        } else if (i + 1 < lines.length &&
+            RegExp(r'^\d+\.?\d*$').hasMatch(lines[i + 1])) {
+          // Discount on one line, value on next line
+          final value = lines[i + 1];
+          if (!value.contains('%')) {
+            discount = value;
+            debugPrint('💰 Found discount value on next line: $discount%');
+            break;
+          }
+        }
+      }
+    }
 
     // Find "Products" section
     int productsIndex = -1;
@@ -1264,7 +1464,7 @@ $pdfText'''
 
     if (productsIndex == -1) {
       debugPrint('❌ No products section found');
-      return [];
+      return {'products': [], 'discount': discount};
     }
 
     // Parse vertical format (each field on separate line)
@@ -1284,7 +1484,7 @@ $pdfText'''
             lower.contains('rupees') ||
             lower.contains('discount')) {
           debugPrint('⏹️ Stopped at: $line');
-          return products;
+          return {'products': products, 'discount': discount};
         }
 
         // Skip labels and serial numbers
@@ -1340,13 +1540,6 @@ $pdfText'''
         debugPrint('  Qty: $qty');
       }
 
-      // Skip "Box" label
-      if (i < lines.length &&
-          (lines[i].toLowerCase() == 'box' ||
-              lines[i].toLowerCase() == 'boxes')) {
-        i++;
-      }
-
       // Get Box value
       if (i < lines.length && RegExp(r'^\d+$').hasMatch(lines[i])) {
         box = lines[i];
@@ -1394,371 +1587,372 @@ $pdfText'''
     }
 
     debugPrint('✅ Final count: ${products.length} products');
-    return products;
+    debugPrint('💰 Final discount: $discount%');
+    return {'products': products, 'discount': discount};
   }
 
-  List<Map<String, String>> _parseBillText(String text) {
-    debugPrint('🔍 Parsing text...');
+//   List<Map<String, String>> _parseBillText(String text) {
+//     debugPrint('🔍 Parsing text...');
 
-    final products = <Map<String, String>>[];
-    final lines = text
-        .split('\n')
-        .map((l) => l.trim())
-        .where((l) => l.isNotEmpty)
-        .toList();
+//     final products = <Map<String, String>>[];
+//     final lines = text
+//         .split('\n')
+//         .map((l) => l.trim())
+//         .where((l) => l.isNotEmpty)
+//         .toList();
 
-    debugPrint('📄 Total lines: ${lines.length}');
+//     debugPrint('📄 Total lines: ${lines.length}');
 
-    // Find where products start
-    int startIdx = -1;
-    for (int i = 0; i < lines.length; i++) {
-      if (lines[i].toLowerCase() == 'products') {
-        startIdx = i + 1;
-        break;
-      }
-    }
+//     // Find where products start
+//     int startIdx = -1;
+//     for (int i = 0; i < lines.length; i++) {
+//       if (lines[i].toLowerCase() == 'products') {
+//         startIdx = i + 1;
+//         break;
+//       }
+//     }
 
-    if (startIdx == -1) {
-      debugPrint('❌ Products section not found');
-      return [];
-    }
+//     if (startIdx == -1) {
+//       debugPrint('❌ Products section not found');
+//       return [];
+//     }
 
-    // Parse products - expecting pattern:
-    // Line: serial number (skip)
-    // Line: description
-    // Line: "hsn" or "hgu" (skip labels)
-    // Line: hsn value
-    // Line: "qty." (skip)
-    // Line: qty value
-    // Line: box value
-    // Line: "rate" (skip)
-    // Line: rate value
-    // Line: "amount" (skip)
-    // Line: amount value
+//     // Parse products - expecting pattern:
+//     // Line: serial number (skip)
+//     // Line: description
+//     // Line: "hsn" or "hgu" (skip labels)
+//     // Line: hsn value
+//     // Line: "qty." (skip)
+//     // Line: qty value
+//     // Line: box value
+//     // Line: "rate" (skip)
+//     // Line: rate value
+//     // Line: "amount" (skip)
+//     // Line: amount value
 
-    int i = startIdx;
-    int maxProducts = 50; // SAFETY LIMIT
-    int productCount = 0;
+//     int i = startIdx;
+//     int maxProducts = 50; // SAFETY LIMIT
+//     int productCount = 0;
 
-    while (i < lines.length && productCount < maxProducts) {
-      // Skip serial number
-      if (RegExp(r'^\d+$').hasMatch(lines[i]) && lines[i].length < 3) {
-        i++;
-        continue;
-      }
+//     while (i < lines.length && productCount < maxProducts) {
+//       // Skip serial number
+//       if (RegExp(r'^\d+$').hasMatch(lines[i]) && lines[i].length < 3) {
+//         i++;
+//         continue;
+//       }
 
-      // Get description (first non-label text line)
-      String desc = '';
-      if (i < lines.length &&
-          !['hsn', 'hgu', 'qty', 'qty.', 'box', 'rate', 'amount']
-              .contains(lines[i].toLowerCase())) {
-        desc = lines[i];
-        i++;
-      }
+//       // Get description (first non-label text line)
+//       String desc = '';
+//       if (i < lines.length &&
+//           !['hsn', 'hgu', 'qty', 'qty.', 'box', 'rate', 'amount']
+//               .contains(lines[i].toLowerCase())) {
+//         desc = lines[i];
+//         i++;
+//       }
 
-      if (desc.isEmpty) break;
+//       if (desc.isEmpty) break;
 
-      // Skip "hsn" or "hgu" label
-      if (i < lines.length &&
-          (lines[i].toLowerCase() == 'hsn' ||
-              lines[i].toLowerCase() == 'hgu')) {
-        i++;
-      }
+//       // Skip "hsn" or "hgu" label
+//       if (i < lines.length &&
+//           (lines[i].toLowerCase() == 'hsn' ||
+//               lines[i].toLowerCase() == 'hgu')) {
+//         i++;
+//       }
 
-      // Get HSN value
-      String hsn = '';
-      if (i < lines.length && RegExp(r'^\d+$').hasMatch(lines[i])) {
-        hsn = lines[i];
-        i++;
-      }
+//       // Get HSN value
+//       String hsn = '';
+//       if (i < lines.length && RegExp(r'^\d+$').hasMatch(lines[i])) {
+//         hsn = lines[i];
+//         i++;
+//       }
 
-      // Skip "qty" label
-      if (i < lines.length &&
-          (lines[i].toLowerCase() == 'qty' ||
-              lines[i].toLowerCase() == 'qty.')) {
-        i++;
-      }
+//       // Skip "qty" label
+//       if (i < lines.length &&
+//           (lines[i].toLowerCase() == 'qty' ||
+//               lines[i].toLowerCase() == 'qty.')) {
+//         i++;
+//       }
 
-      // Get qty value
-      String qty = '1';
-      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
-        qty = lines[i];
-        i++;
-      }
+//       // Get qty value
+//       String qty = '1';
+//       if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+//         qty = lines[i];
+//         i++;
+//       }
 
-      // Get box (or skip "box" label)
-      String box = '';
-      if (i < lines.length) {
-        if (lines[i].toLowerCase() == 'box') {
-          i++;
-        }
-        if (i < lines.length && RegExp(r'^\d+$').hasMatch(lines[i])) {
-          box = lines[i];
-          i++;
-        }
-      }
+//       // Get box (or skip "box" label)
+//       String box = '';
+//       if (i < lines.length) {
+//         if (lines[i].toLowerCase() == 'box') {
+//           i++;
+//         }
+//         if (i < lines.length && RegExp(r'^\d+$').hasMatch(lines[i])) {
+//           box = lines[i];
+//           i++;
+//         }
+//       }
 
-      // Skip "rate" label
-      if (i < lines.length && lines[i].toLowerCase() == 'rate') {
-        i++;
-      }
+//       // Skip "rate" label
+//       if (i < lines.length && lines[i].toLowerCase() == 'rate') {
+//         i++;
+//       }
 
-      // Get rate value
-      String rate = '0';
-      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
-        rate = lines[i];
-        i++;
-      }
+//       // Get rate value
+//       String rate = '0';
+//       if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+//         rate = lines[i];
+//         i++;
+//       }
 
-      // Skip "amount" label
-      if (i < lines.length && lines[i].toLowerCase() == 'amount') {
-        i++;
-      }
+//       // Skip "amount" label
+//       if (i < lines.length && lines[i].toLowerCase() == 'amount') {
+//         i++;
+//       }
 
-      // Get amount value
-      String amount = '0';
-      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
-        amount = lines[i];
-        i++;
-      }
+//       // Get amount value
+//       String amount = '0';
+//       if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+//         amount = lines[i];
+//         i++;
+//       }
 
-      // Add product
-      products.add({
-        'description': desc,
-        'hsn': hsn,
-        'qty': qty,
-        'box': box,
-        'rate': rate,
-        'amount': amount,
-      });
+//       // Add product
+//       products.add({
+//         'description': desc,
+//         'hsn': hsn,
+//         'qty': qty,
+//         'box': box,
+//         'rate': rate,
+//         'amount': amount,
+//       });
 
-      productCount++;
-      debugPrint('  ✅ Product $productCount: $desc');
+//       productCount++;
+//       debugPrint('  ✅ Product $productCount: $desc');
 
-      // Stop at total/discount section
-      if (i < lines.length &&
-          (lines[i].toLowerCase().contains('total') ||
-              lines[i].toLowerCase().contains('discount'))) {
-        break;
-      }
-    }
+//       // Stop at total/discount section
+//       if (i < lines.length &&
+//           (lines[i].toLowerCase().contains('total') ||
+//               lines[i].toLowerCase().contains('discount'))) {
+//         break;
+//       }
+//     }
 
-    debugPrint('✅ Final: ${products.length} products');
-    return products;
-  }
+//     debugPrint('✅ Final: ${products.length} products');
+//     return products;
+//   }
 
-// Parse products where each field is on a separate line
-  List<Map<String, String>> _parseFieldBasedProducts(
-      List<String> lines, int startIndex) {
-    final products = <Map<String, String>>[];
+// // Parse products where each field is on a separate line
+//   List<Map<String, String>> _parseFieldBasedProducts(
+//       List<String> lines, int startIndex) {
+//     final products = <Map<String, String>>[];
 
-    int i = startIndex;
-    while (i < lines.length) {
-      Map<String, String> product = {
-        'description': '',
-        'hsn': '',
-        'qty': '1',
-        'box': '',
-        'rate': '0',
-        'amount': '0',
-      };
+//     int i = startIndex;
+//     while (i < lines.length) {
+//       Map<String, String> product = {
+//         'description': '',
+//         'hsn': '',
+//         'qty': '1',
+//         'box': '',
+//         'rate': '0',
+//         'amount': '0',
+//       };
 
-      bool foundProduct = false;
-      int fieldsFound = 0;
+//       bool foundProduct = false;
+//       int fieldsFound = 0;
 
-      // Look ahead for the next ~15 lines for product data
-      for (int j = i; j < i + 15 && j < lines.length; j++) {
-        String line = lines[j];
-        String lower = line.toLowerCase();
+//       // Look ahead for the next ~15 lines for product data
+//       for (int j = i; j < i + 15 && j < lines.length; j++) {
+//         String line = lines[j];
+//         String lower = line.toLowerCase();
 
-        // Description (first non-numeric, non-label line)
-        if (product['description']!.isEmpty &&
-            !RegExp(r'^\d+$').hasMatch(line) &&
-            !['hsn', 'qty', 'qty.', 'box', 'boxes', 'rate', 'amount']
-                .contains(lower) &&
-            line.length > 2) {
-          product['description'] = line;
-          fieldsFound++;
-          foundProduct = true;
-          continue;
-        }
+//         // Description (first non-numeric, non-label line)
+//         if (product['description']!.isEmpty &&
+//             !RegExp(r'^\d+$').hasMatch(line) &&
+//             !['hsn', 'qty', 'qty.', 'box', 'boxes', 'rate', 'amount']
+//                 .contains(lower) &&
+//             line.length > 2) {
+//           product['description'] = line;
+//           fieldsFound++;
+//           foundProduct = true;
+//           continue;
+//         }
 
-        // HSN (numeric, 4-8 digits)
-        if (lower == 'hsn' && j + 1 < lines.length) {
-          String nextLine = lines[j + 1];
-          if (RegExp(r'^\d{2,8}$').hasMatch(nextLine)) {
-            product['hsn'] = nextLine;
-            fieldsFound++;
-          }
-        }
+//         // HSN (numeric, 4-8 digits)
+//         if (lower == 'hsn' && j + 1 < lines.length) {
+//           String nextLine = lines[j + 1];
+//           if (RegExp(r'^\d{2,8}$').hasMatch(nextLine)) {
+//             product['hsn'] = nextLine;
+//             fieldsFound++;
+//           }
+//         }
 
-        // Qty
-        if ((lower == 'qty' || lower == 'qty.') && j + 1 < lines.length) {
-          String nextLine = lines[j + 1];
-          if (RegExp(r'^\d+\.?\d*$').hasMatch(nextLine)) {
-            product['qty'] = nextLine;
-            fieldsFound++;
-          }
-        }
+//         // Qty
+//         if ((lower == 'qty' || lower == 'qty.') && j + 1 < lines.length) {
+//           String nextLine = lines[j + 1];
+//           if (RegExp(r'^\d+\.?\d*$').hasMatch(nextLine)) {
+//             product['qty'] = nextLine;
+//             fieldsFound++;
+//           }
+//         }
 
-        // Box
-        if ((lower == 'box' || lower == 'boxes') && j + 1 < lines.length) {
-          product['box'] = lines[j + 1];
-          fieldsFound++;
-        }
+//         // Box
+//         if ((lower == 'box' || lower == 'boxes') && j + 1 < lines.length) {
+//           product['box'] = lines[j + 1];
+//           fieldsFound++;
+//         }
 
-        // Rate
-        if (lower == 'rate' && j + 1 < lines.length) {
-          String nextLine = lines[j + 1];
-          if (RegExp(r'^\d+\.?\d*$').hasMatch(nextLine)) {
-            product['rate'] = nextLine;
-            fieldsFound++;
-          }
-        }
+//         // Rate
+//         if (lower == 'rate' && j + 1 < lines.length) {
+//           String nextLine = lines[j + 1];
+//           if (RegExp(r'^\d+\.?\d*$').hasMatch(nextLine)) {
+//             product['rate'] = nextLine;
+//             fieldsFound++;
+//           }
+//         }
 
-        // Amount (stop after this)
-        if (lower == 'amount' && j + 1 < lines.length) {
-          String nextLine = lines[j + 1];
-          if (RegExp(r'^\d+\.?\d*$').hasMatch(nextLine)) {
-            product['amount'] = nextLine;
-            fieldsFound++;
-            i = j + 2; // Move to next potential product
-            break;
-          }
-        }
-      }
+//         // Amount (stop after this)
+//         if (lower == 'amount' && j + 1 < lines.length) {
+//           String nextLine = lines[j + 1];
+//           if (RegExp(r'^\d+\.?\d*$').hasMatch(nextLine)) {
+//             product['amount'] = nextLine;
+//             fieldsFound++;
+//             i = j + 2; // Move to next potential product
+//             break;
+//           }
+//         }
+//       }
 
-      // Add product if we found at least description and one other field
-      if (foundProduct && fieldsFound >= 2) {
-        debugPrint('  ✅ Parsed product: $product');
-        products.add(product);
+//       // Add product if we found at least description and one other field
+//       if (foundProduct && fieldsFound >= 2) {
+//         debugPrint('  ✅ Parsed product: $product');
+//         products.add(product);
 
-        // Stop if we hit totals section
-        if (i < lines.length &&
-            (lines[i].toLowerCase().contains('total') ||
-                lines[i].toLowerCase().contains('discount'))) {
-          break;
-        }
-      } else {
-        i++; // Try next line
+//         // Stop if we hit totals section
+//         if (i < lines.length &&
+//             (lines[i].toLowerCase().contains('total') ||
+//                 lines[i].toLowerCase().contains('discount'))) {
+//           break;
+//         }
+//       } else {
+//         i++; // Try next line
 
-        // Stop if no progress
-        if (i > startIndex + 50) break;
-      }
-    }
+//         // Stop if no progress
+//         if (i > startIndex + 50) break;
+//       }
+//     }
 
-    return products;
-  }
+//     return products;
+//   }
 
-// Fallback: try to match complete product lines
-  List<Map<String, String>> _parsePatternBasedProducts(String text) {
-    final products = <Map<String, String>>[];
-    final lines = text.split('\n');
+// // Fallback: try to match complete product lines
+//   List<Map<String, String>> _parsePatternBasedProducts(String text) {
+//     final products = <Map<String, String>>[];
+//     final lines = text.split('\n');
 
-    for (String line in lines) {
-      line = line.trim();
-      if (line.isEmpty) continue;
+//     for (String line in lines) {
+//       line = line.trim();
+//       if (line.isEmpty) continue;
 
-      // Pattern: Description HSN Qty Box Rate Amount
-      final match = RegExp(
-              r'^(.+?)\s+(\d{4,8})\s+(\d+\.?\d*)\s+(\d+\.?\d*)\s+(\d+\.?\d*)\s+(\d+\.?\d*)$')
-          .firstMatch(line);
+//       // Pattern: Description HSN Qty Box Rate Amount
+//       final match = RegExp(
+//               r'^(.+?)\s+(\d{4,8})\s+(\d+\.?\d*)\s+(\d+\.?\d*)\s+(\d+\.?\d*)\s+(\d+\.?\d*)$')
+//           .firstMatch(line);
 
-      if (match != null) {
-        products.add({
-          'description': match.group(1)?.trim() ?? '',
-          'hsn': match.group(2) ?? '',
-          'qty': match.group(3) ?? '1',
-          'box': match.group(4) ?? '',
-          'rate': match.group(5) ?? '0',
-          'amount': match.group(6) ?? '0',
-        });
-      }
-    }
+//       if (match != null) {
+//         products.add({
+//           'description': match.group(1)?.trim() ?? '',
+//           'hsn': match.group(2) ?? '',
+//           'qty': match.group(3) ?? '1',
+//           'box': match.group(4) ?? '',
+//           'rate': match.group(5) ?? '0',
+//           'amount': match.group(6) ?? '0',
+//         });
+//       }
+//     }
 
-    return products;
-  }
+//     return products;
+//   }
 
-  bool _isHeaderOrFooter(String line) {
-    final lower = line.toLowerCase();
-    return lower.contains('total') ||
-        lower.contains('amount') ||
-        lower.contains('gstin') ||
-        lower.contains('bill no') ||
-        lower.contains('invoice') ||
-        lower.contains('product') ||
-        lower.contains('description') ||
-        lower.contains('qty') ||
-        lower.contains('rate') ||
-        lower.length < 5;
-  }
+//   bool _isHeaderOrFooter(String line) {
+//     final lower = line.toLowerCase();
+//     return lower.contains('total') ||
+//         lower.contains('amount') ||
+//         lower.contains('gstin') ||
+//         lower.contains('bill no') ||
+//         lower.contains('invoice') ||
+//         lower.contains('product') ||
+//         lower.contains('description') ||
+//         lower.contains('qty') ||
+//         lower.contains('rate') ||
+//         lower.length < 5;
+//   }
 
-  Map<String, String>? _tryPattern1(String line) {
-    // Pattern: Description HSN Qty Rate Amount
-    final match = RegExp(
-            r'^(.+?)\s+(\d{4,8})\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*$')
-        .firstMatch(line);
+//   Map<String, String>? _tryPattern1(String line) {
+//     // Pattern: Description HSN Qty Rate Amount
+//     final match = RegExp(
+//             r'^(.+?)\s+(\d{4,8})\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*$')
+//         .firstMatch(line);
 
-    if (match != null) {
-      final desc = match.group(1)?.trim() ?? '';
-      final hsn = match.group(2) ?? '';
-      final qty = match.group(3) ?? '1';
-      final rate = match.group(4) ?? '0';
-      final amount = match.group(5) ?? '0';
+//     if (match != null) {
+//       final desc = match.group(1)?.trim() ?? '';
+//       final hsn = match.group(2) ?? '';
+//       final qty = match.group(3) ?? '1';
+//       final rate = match.group(4) ?? '0';
+//       final amount = match.group(5) ?? '0';
 
-      return {
-        'description': desc,
-        'hsn': hsn,
-        'qty': qty,
-        'box': '',
-        'rate': rate,
-        'amount': amount,
-      };
-    }
-    return null;
-  }
+//       return {
+//         'description': desc,
+//         'hsn': hsn,
+//         'qty': qty,
+//         'box': '',
+//         'rate': rate,
+//         'amount': amount,
+//       };
+//     }
+//     return null;
+//   }
 
-  Map<String, String>? _tryPattern2(String line) {
-    // Pattern: Description Qty Rate
-    final match = RegExp(r'^(.+?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*$')
-        .firstMatch(line);
+//   Map<String, String>? _tryPattern2(String line) {
+//     // Pattern: Description Qty Rate
+//     final match = RegExp(r'^(.+?)\s+(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*$')
+//         .firstMatch(line);
 
-    if (match != null) {
-      final desc = match.group(1)?.trim() ?? '';
-      final qty = match.group(2) ?? '1';
-      final rate = match.group(3) ?? '0';
+//     if (match != null) {
+//       final desc = match.group(1)?.trim() ?? '';
+//       final qty = match.group(2) ?? '1';
+//       final rate = match.group(3) ?? '0';
 
-      final qtyVal = double.tryParse(qty) ?? 1;
-      final rateVal = double.tryParse(rate) ?? 0;
-      final amount = (qtyVal * rateVal).toStringAsFixed(2);
+//       final qtyVal = double.tryParse(qty) ?? 1;
+//       final rateVal = double.tryParse(rate) ?? 0;
+//       final amount = (qtyVal * rateVal).toStringAsFixed(2);
 
-      return {
-        'description': desc,
-        'hsn': '',
-        'qty': qty,
-        'box': '',
-        'rate': rate,
-        'amount': amount,
-      };
-    }
-    return null;
-  }
+//       return {
+//         'description': desc,
+//         'hsn': '',
+//         'qty': qty,
+//         'box': '',
+//         'rate': rate,
+//         'amount': amount,
+//       };
+//     }
+//     return null;
+//   }
 
-  Map<String, String>? _tryPattern3(String line) {
-    // Add your custom patterns here
-    return null;
-  }
+//   Map<String, String>? _tryPattern3(String line) {
+//     // Add your custom patterns here
+//     return null;
+//   }
 
-  bool _isValidProduct(Map<String, String> product) {
-    final desc = product['description'] ?? '';
-    final qty = double.tryParse(product['qty'] ?? '0') ?? 0;
-    final rate = double.tryParse(product['rate'] ?? '0') ?? 0;
+//   bool _isValidProduct(Map<String, String> product) {
+//     final desc = product['description'] ?? '';
+//     final qty = double.tryParse(product['qty'] ?? '0') ?? 0;
+//     final rate = double.tryParse(product['rate'] ?? '0') ?? 0;
 
-    return desc.length >= 3 && // Minimum description length
-        desc.length <= 100 && // Maximum description length
-        qty > 0 &&
-        rate >= 0;
-  }
+//     return desc.length >= 3 && // Minimum description length
+//         desc.length <= 100 && // Maximum description length
+//         qty > 0 &&
+//         rate >= 0;
+//   }
 
   static Widget _headerCell(String text) {
     return Container(
@@ -1780,6 +1974,7 @@ $pdfText'''
 
   static TableRow _taxRow(
       String label, String rightSmall, TextEditingController controller) {
+    final bool isDiscount = label == 'Discount';
     return TableRow(
       children: [
         Padding(
@@ -1788,6 +1983,18 @@ $pdfText'''
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(label, style: const TextStyle(fontSize: 15)),
+              if (isDiscount)
+               TextField(
+                    controller: controller,
+                    style: const TextStyle(fontSize: 15),
+                    readOnly: false,
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                
               Text(rightSmall, style: const TextStyle(fontSize: 15)),
             ],
           ),
@@ -1808,7 +2015,74 @@ $pdfText'''
       ],
     );
   }
-
+static TableRow _taxDiscRow(
+  String label,
+  TextEditingController percentController,  // _discountController
+  TextEditingController amountController,
+     // _discountedAmountController
+) {
+  
+  return TableRow(
+    children: [
+      Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+        Text(
+          label,
+          style: const TextStyle(fontSize: 15),
+        ),
+ SizedBox(
+              width: 60,  // Narrow percent field
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: percentController,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(fontSize: 15),
+                      decoration: const InputDecoration(
+                       border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                      
+                    ),
+                  ),
+                  Text('%', style: TextStyle(fontSize: 15)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      
+      
+      Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // RIGHT: Amount field
+            Expanded(
+              flex: 2,
+              child: TextField(
+                controller: amountController,
+                style: const TextStyle(fontSize: 15),
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
   // ✅ CLEAR FORM AFTER SUCCESSFUL GENERATION
   void _clearForm() {
     _billNoController.clear();
@@ -1816,10 +2090,18 @@ $pdfText'''
     _clientNameController.clear();
     _clientGstinController.clear();
     _clientAdressController.clear();
+    _clientCityController.clear();
+    _clientCPSController.clear();
+    _clientPinController.clear();
+    _clientStateController.clear();
     _discountController.text = '0';
+    _discountedAmountController.text = '0';
     _totalController.text = '0';
-    _sgstController.text = '0';
-    _cgstController.text = '0';
+    _sgstAmountController.text = '0';
+    _cgstAmountController.text = '0';
+    _igstAmountController.text = '0';
+    _sgstController.text = '2.5';
+    _cgstController.text = '2.5';
     _igstController.text = '0';
     _roundoffController.text = '0';
     _grandTotalController.text = '0';
@@ -1936,621 +2218,332 @@ $pdfText'''
           autofocus: true,
           child: Scaffold(
             backgroundColor: Colors.white,
-            appBar:AppBar(
+            appBar: isEditMode
+                ? AppBar(
                     title: Column(
                       children: [
-                        if(widget.showAppBar == true)
+                        if (widget.showAppBar == true)
                           Text(
-                            isEditMode ? "Edit Bill" : "Bill Creation",
+                            "Edit Bill",
                             style: AppWidget.boldTextFieldStyle(),
                           ),
-                 
-                       SizedBox(
-                                height: 40,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    ElevatedButton.icon(
-                                      onPressed: _isProcessingPdf
-                                          ? null
-                                          : _importFromPdf,
-                                      icon: _isProcessingPdf
-                                          ? SizedBox(
-                                              width: 56,
-                                              height: 8,
-                                              child: JumpingDots(
-                                                color: const Color.fromARGB(
-                                                    255, 104, 104, 104),
-                                                numberOfDots: 4,
-                                                innerPadding: 0.3,
-                                                
-                                              ))
-                                          :null,
-                                      label: !_isProcessingPdf
-                                          ? 
-                                           
-                                          Text('Import')
-                                          : SizedBox(),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color.fromARGB(255, 191, 191, 191),
-                                        foregroundColor: const Color.fromARGB(255, 39, 39, 39),
-                                        shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(10)),
-                                            
-                                      ),
-                                    ),
-                                    SizedBox(width: 10,),
-                                    ElevatedButton(
-                                      onPressed: _generateBill,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color.fromARGB(255, 191, 191, 191),
-                                        foregroundColor: const Color.fromARGB(255, 36, 36, 36),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 24,
-                                          vertical: 12,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                        ),
-                                      ),
-                                      child: Text(
-                                          isEditMode ? 'Update' : 'Generate'),
-                                    ),
-                                    SizedBox(width: 10,),
-                                    ElevatedButton.icon(
-                                      onPressed: _clearForm,
-                                      icon: Icon(Icons.refresh),
-                                      label: Text('Reset'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor:
-                                            const Color.fromARGB(115, 220, 100, 100),
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 24,
-                                          vertical: 12,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            ],
-                      ),
+                      ],
+                    ),
                     backgroundColor: const Color.fromARGB(255, 255, 255, 255),
                     foregroundColor: Colors.white,
-                  ),
-              
-            body: Form(
-              key: _formKey,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(10),
-                child:Column(
-                  
-                  children: [
-                    
-                      
-                  
-                 Center(
-                  child: Container( 
-                    width: 800,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: const Color.fromARGB(215, 252, 252, 252),
-                      border: Border.all(width: 1, color: Colors.black),
-                      borderRadius: BorderRadius.circular(15),
-                    ),
+                  )
+                : null,
+            body: Stack(
+              children: [
+                Form(
+                  key: _formKey,
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.all(10),
                     child: Column(
                       children: [
-                        // Top section with client info and bill details
-                        _buildHeader(),
-                        // Top section with client info and bill details
-                        Container(
-                          padding: const EdgeInsets.only(top: 6, bottom: 6),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // ✅ LEFT: Client details (Ms, Address, GSTIN)
-                              Expanded(
-                                flex: 2,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                        width: 1, color: Colors.black),
-                                  ),
-                                  margin: const EdgeInsets.only(right: 6),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 12),
-                                  child: Column(
+                        Center(
+                          child: Container(
+                            width: 800,
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: const Color.fromARGB(215, 252, 252, 252),
+                              border: Border.all(width: 1, color: Colors.black),
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                            child: Column(
+                              children: [
+                                // Top section with client info and bill details
+                                _buildHeader(),
+                                // Top section with client info and bill details
+                                Container(
+                                  padding:
+                                      const EdgeInsets.only(top: 6, bottom: 6),
+                                  child: Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      // Ms. with Autocomplete
-                                      Row(
-                                        children: [
-                                          const Text(
-                                            "Ms.",
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                      // ✅ LEFT: Client details (Ms, Address, GSTIN)
+                                      Expanded(
+                                        flex: 2,
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            border: Border.all(
+                                                width: 1, color: Colors.black),
                                           ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child:
-                                                _partyAutocomplete(), // ✅ Auto-complete
-                                          ),
-                                        ],
-                                      ),
-                                      Container(
-                                          height: 0.5, color: Colors.black),
-                                      const SizedBox(height: 10),
+                                          margin:
+                                              const EdgeInsets.only(right: 6),
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 12),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              // Ms. with Autocomplete
+                                              Row(
+                                                children: [
+                                                  const Text(
+                                                    "M/s.",
+                                                    style: TextStyle(
+                                                      fontSize: 15,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  Expanded(
+                                                    child:
+                                                        _partyAutocomplete(), // ✅ Auto-complete
+                                                  ),
+                                                ],
+                                              ),
+                                              Container(
+                                                  height: 0.5,
+                                                  color: Colors.black),
+                                              const SizedBox(height: 8),
 
-                                      // Address (auto-filled)
-                                      Row(
-                                        children: [
-                                          const SizedBox(width: 40),
-                                          Expanded(
-                                            child: TextField(
-                                              controller:
-                                                  _clientAdressController,
-                                              style:
-                                                  const TextStyle(fontSize: 15),
-                                              readOnly: true,
-                                              decoration: const InputDecoration(
-                                                border: InputBorder.none,
-                                                isDense: true,
-                                                contentPadding: EdgeInsets.zero,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      Container(
-                                          height: 0.5, color: Colors.black),
-                                      const SizedBox(height: 10),
+                                              // Address (auto-filled)
+                                              Row(
+                                                children: [
+                                                  const SizedBox(width: 40),
+                                                  Expanded(
+                                                    child: TextField(
+                                                      controller:
+                                                          _clientAdressController,
+                                                      maxLines:
+                                                          1, // ✅ Allows unlimited lines
+                                                      minLines:
+                                                          1, // ✅ Starts as single line
+                                                      expands: false,
+                                                      style: const TextStyle(
+                                                          fontSize: 13,
+                                                          overflow: TextOverflow
+                                                              .ellipsis),
+                                                      readOnly: false,
 
-                                      // Buyer's GSTIN (auto-filled)
-                                      Row(
-                                        children: [
-                                          const Text(
-                                            "Buyer's GSTIN. ",
-                                            style: TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: TextField(
-                                              controller:
-                                                  _clientGstinController,
-                                              style:
-                                                  const TextStyle(fontSize: 15),
-                                              readOnly: true,
-                                              decoration: const InputDecoration(
-                                                border: InputBorder.none,
-                                                isDense: true,
-                                                contentPadding: EdgeInsets.zero,
+                                                      decoration:
+                                                          const InputDecoration(
+                                                        border:
+                                                            InputBorder.none,
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.zero,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      Container(
-                                          height: 0.5, color: Colors.black),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                                              Container(
+                                                  height: 0.5,
+                                                  color: Colors.black),
+                                              const SizedBox(height: 8),
+                                              Row(
+                                                children: [
+                                                  const SizedBox(width: 40),
+                                                  Expanded(
+                                                    child: TextField(
+                                                      controller:
+                                                          _clientCPSController,
+                                                      maxLines: 1,
+                                                      minLines: 1,
+                                                      expands: false,
+                                                      readOnly: false,
+                                                      style: const TextStyle(
+                                                          fontSize: 13),
+                                                      decoration:
+                                                          const InputDecoration(
+                                                        border:
+                                                            InputBorder.none,
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.zero,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                              Container(
+                                                  height: 0.5,
+                                                  color: Colors.black),
+                                              const SizedBox(height: 8),
 
-                              // ✅ RIGHT: Bill No, Date, LR No
-                              Expanded(
-                                flex: 1,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 7),
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                            width: 1, color: Colors.black),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          const Text(
-                                            'Bill No. ',
-                                            style: TextStyle(fontSize: 15),
-                                          ),
-                                          Expanded(
-                                            child: TextField(
-                                              controller: _billNoController,
-                                              style:
-                                                  const TextStyle(fontSize: 15),
-                                              readOnly: false,
-                                              decoration: const InputDecoration(
-                                                border: InputBorder.none,
-                                                isDense: true,
-                                                contentPadding: EdgeInsets.zero,
+                                              // Buyer's GSTIN (auto-filled)
+                                              Row(
+                                                children: [
+                                                  const Text(
+                                                    "GSTIN. ",
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  Expanded(
+                                                    child: TextField(
+                                                      controller:
+                                                          _clientGstinController,
+                                                      style: const TextStyle(
+                                                          fontSize: 13),
+                                                      readOnly: true,
+                                                      decoration:
+                                                          const InputDecoration(
+                                                        border:
+                                                            InputBorder.none,
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.zero,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 7),
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                            width: 1, color: Colors.black),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          const Text('Date : ',
-                                              style: TextStyle(fontSize: 15)),
-                                          Expanded(
-                                            child: TextField(
-                                              controller: _dateController,
-                                              style:
-                                                  const TextStyle(fontSize: 15),
-                                              readOnly:
-                                                  false, // ✅ Allow manual typing
-                                              decoration: const InputDecoration(
-                                                border: InputBorder.none,
-                                                isDense: true,
-                                                contentPadding: EdgeInsets.zero,
-                                                hintText: 'dd/MM/yyyy',
-                                              ),
-                                            ),
-                                          ),
-                                          // ✅ Calendar icon button
-                                          InkWell(
-                                            onTap: _selectDate,
-                                            child: const Padding(
-                                              padding: EdgeInsets.only(left: 4),
-                                              child: Icon(
-                                                Icons.calendar_today,
-                                                size: 16,
-                                                color: Color.fromARGB(
-                                                    255, 63, 63, 63),
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 7),
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                            width: 1, color: Colors.black),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          const Text(
-                                            'L.R. No. ',
-                                            style: TextStyle(fontSize: 15),
-                                          ),
-                                          Expanded(
-                                            child: TextField(
-                                              controller: _lrNoController,
-                                              style:
-                                                  const TextStyle(fontSize: 15),
-                                              readOnly: false,
-                                              decoration: const InputDecoration(
-                                                border: InputBorder.none,
-                                                isDense: true,
-                                                contentPadding: EdgeInsets.zero,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        // Products table (horizontal scroll to avoid overflow)
-                        SingleChildScrollView(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Left narrow column: No.
-                              Container(
-                                width: 40,
-                                decoration: BoxDecoration(
-                                    border: Border.all(
-                                  width: 1,
-                                  color: Colors.black,
-                                )),
-                                child: Column(
-                                  children: [
-                                    _headerCell('No.'),
-                                    ...products.asMap().entries.map((entry) {
-                                      int index =
-                                          entry.key + 1; // 1-based numbering
-                                      return Container(
-                                        height:
-                                            50, // Fixed row height for consistency
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          '$index',
-                                          style: const TextStyle(fontSize: 15),
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ),
-                              ),
-                              // Products column
-                              Expanded(
-                                flex: 3,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                        width: 1, color: Colors.black),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      _headerCell('Products'),
-                                      ...products.map((product) {
-                                        return Container(
-                                          height: 50,
-                                          padding: const EdgeInsets.all(4),
-                                          alignment: Alignment.centerLeft,
-                                          child: TextField(
-                                            controller:
-                                                product.descriptionController,
-                                            style:
-                                                const TextStyle(fontSize: 15),
-                                            readOnly: false,
-                                            decoration: const InputDecoration(
-                                              border: InputBorder.none,
-                                              isDense: true,
-                                              contentPadding: EdgeInsets.zero,
-                                            ),
-                                          ),
-                                        );
-                                      }),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              // HSN
-                              Container(
-                                width: 55,
-                                decoration: BoxDecoration(
-                                  border:
-                                      Border.all(width: 1, color: Colors.black),
-                                ),
-                                child: Column(
-                                  children: [
-                                    _headerCell('HSN'),
-                                    ...products.map((product) {
-                                      return Container(
-                                        height: 50,
-                                        alignment: Alignment.center,
-                                        child: TextField(
-                                          controller: product.hsnController,
-                                          style: const TextStyle(fontSize: 15),
-                                          readOnly: false,
-                                          decoration: const InputDecoration(
-                                            border: InputBorder.none,
-                                            isDense: true,
-                                            contentPadding: EdgeInsets.all(4),
+                                              Container(
+                                                  height: 0.5,
+                                                  color: Colors.black),
+                                            ],
                                           ),
                                         ),
-                                      );
-                                    }),
-                                  ],
-                                ),
-                              ),
-                              // Qty
-                              Container(
-                                width: 50,
-                                decoration: BoxDecoration(
-                                  border:
-                                      Border.all(width: 1, color: Colors.black),
-                                ),
-                                child: Column(
-                                  children: [
-                                    _headerCell('Qty.'),
-                                    ...products.map((product) {
-                                      return Container(
-                                        height: 50,
-                                        alignment: Alignment.center,
-                                        child: TextField(
-                                          controller: product.qtyController,
-                                          style: const TextStyle(fontSize: 15),
-                                          readOnly: false,
-                                          decoration: const InputDecoration(
-                                            border: InputBorder.none,
-                                            isDense: true,
-                                            contentPadding: EdgeInsets.all(4),
-                                          ),
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ),
-                              ),
-                              // Box
-                              Container(
-                                width: 60,
-                                decoration: BoxDecoration(
-                                  border:
-                                      Border.all(width: 1, color: Colors.black),
-                                ),
-                                child: Column(
-                                  children: [
-                                    _headerCell('Boxes'),
-                                    ...products.map((product) {
-                                      return Container(
-                                        height: 50,
-                                        alignment: Alignment.center,
-                                        child: TextField(
-                                          controller: product.boxController,
-                                          style: const TextStyle(fontSize: 15),
-                                          readOnly: false,
-                                          decoration: const InputDecoration(
-                                            border: InputBorder.none,
-                                            isDense: true,
-                                            contentPadding: EdgeInsets.all(4),
-                                          ),
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ),
-                              ),
-                              // Rate
-                              Container(
-                                width: 70,
-                                decoration: BoxDecoration(
-                                  border:
-                                      Border.all(width: 1, color: Colors.black),
-                                ),
-                                child: Column(
-                                  children: [
-                                    _headerCell('Rate'),
-                                    ...products.map((product) {
-                                      return Container(
-                                        height: 50,
-                                        alignment: Alignment.center,
-                                        child: TextField(
-                                          controller: product.rateController,
-                                          style: const TextStyle(fontSize: 15),
-                                          readOnly: false,
-                                          decoration: const InputDecoration(
-                                            border: InputBorder.none,
-                                            isDense: true,
-                                            contentPadding: EdgeInsets.all(4),
-                                          ),
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ),
-                              ),
-                              // Amount Rs Ps
-                              Container(
-                                width: 90,
-                                decoration: BoxDecoration(
-                                  border:
-                                      Border.all(width: 1, color: Colors.black),
-                                ),
-                                child: Column(
-                                  children: [
-                                    _headerCell('Amount\nRs.     Ps.'),
-                                    ...products.map((product) {
-                                      return Container(
-                                        height: 50,
-                                        alignment: Alignment.center,
-                                        child: TextField(
-                                          controller: product.amountController,
-                                          style: const TextStyle(fontSize: 15),
-                                          readOnly: false,
-                                          decoration: const InputDecoration(
-                                            border: InputBorder.none,
-                                            isDense: true,
-                                            contentPadding: EdgeInsets.all(4),
-                                          ),
-                                        ),
-                                      );
-                                    }),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        SizedBox(
-                          height: 230,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // Left: Bank details and amount in words
-                              Expanded(
-                                flex: 2,
-                                child: Container(
-                                  margin: const EdgeInsets.only(
-                                      top: 0, right: 6, bottom: 0),
-                                  decoration: BoxDecoration(
-                                    border: Border.all(
-                                        width: 1, color: Colors.black),
-                                  ),
-                                  padding: const EdgeInsets.all(8),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Bank of India',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.bold,
-                                        ),
                                       ),
-                                      SizedBox(height: 4),
-                                      Text(
-                                        'A/C No. : 202220110000657',
-                                        style: const TextStyle(fontSize: 13),
-                                      ),
-                                      SizedBox(height: 2),
-                                      Text(
-                                        'IFSC Code : BKID0002022',
-                                        style: const TextStyle(fontSize: 13),
-                                      ),
-                                      Spacer(),
-                                      Container(
-                                        height: 30,
-                                        decoration: BoxDecoration(
-                                          border: Border.all(
-                                              width: 1, color: Colors.black),
-                                        ),
-                                        padding: const EdgeInsets.all(2),
-                                        child: Row(
+
+                                      // ✅ RIGHT: Bill No, Date, LR No
+                                      Expanded(
+                                        flex: 1,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
                                           children: [
-                                            Text(
-                                              'Rupees: ',
-                                              style:
-                                                  const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 9),
+                                              decoration: BoxDecoration(
+                                                border: Border.all(
+                                                    width: 1,
+                                                    color: Colors.black),
+                                              ),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  const Text(
+                                                    'Bill No. ',
+                                                    style:
+                                                        TextStyle(fontSize: 15),
+                                                  ),
+                                                  Expanded(
+                                                    child: TextField(
+                                                      controller:
+                                                          _billNoController,
+                                                      style: const TextStyle(
+                                                          fontSize: 15),
+                                                      readOnly: false,
+                                                      decoration:
+                                                          const InputDecoration(
+                                                        border:
+                                                            InputBorder.none,
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.zero,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
-                                            SizedBox(width: 15),
-                                            Expanded(
-                                              child: Text(
-                                                convertToWords(
-                                                    _grandTotalController.text.isEmpty
-                                                        ? '0'
-                                                        : _grandTotalController.text),
-                                                style:
-                                                    const TextStyle(fontSize: 13),
-                                                overflow: TextOverflow.ellipsis,
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 9),
+                                              decoration: BoxDecoration(
+                                                border: Border.all(
+                                                    width: 1,
+                                                    color: Colors.black),
+                                              ),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  const Text('Date : ',
+                                                      style: TextStyle(
+                                                          fontSize: 15)),
+                                                  Expanded(
+                                                    child: TextField(
+                                                      controller:
+                                                          _dateController,
+                                                      style: const TextStyle(
+                                                          fontSize: 15),
+                                                      readOnly:
+                                                          false, // ✅ Allow manual typing
+                                                      decoration:
+                                                          const InputDecoration(
+                                                        border:
+                                                            InputBorder.none,
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.zero,
+                                                        hintText: 'dd/MM/yyyy',
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  // ✅ Calendar icon button
+                                                  InkWell(
+                                                    onTap: _selectDate,
+                                                    child: const Padding(
+                                                      padding: EdgeInsets.only(
+                                                          left: 4),
+                                                      child: Icon(
+                                                        Icons.calendar_today,
+                                                        size: 16,
+                                                        color: Color.fromARGB(
+                                                            255, 63, 63, 63),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 9),
+                                              decoration: BoxDecoration(
+                                                border: Border.all(
+                                                    width: 1,
+                                                    color: Colors.black),
+                                              ),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  const Text(
+                                                    'L.R. No. ',
+                                                    style:
+                                                        TextStyle(fontSize: 15),
+                                                  ),
+                                                  Expanded(
+                                                    child: TextField(
+                                                      controller:
+                                                          _lrNoController,
+                                                      style: const TextStyle(
+                                                          fontSize: 15),
+                                                      readOnly: false,
+                                                      decoration:
+                                                          const InputDecoration(
+                                                        border:
+                                                            InputBorder.none,
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.zero,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ],
@@ -2559,58 +2552,134 @@ $pdfText'''
                                     ],
                                   ),
                                 ),
-                              ),
-
-                              // Bottom section with bank details and tax calculations
-                              Expanded(
-                                flex: 1,
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    // Right: Discount / Taxes table
-                                    Expanded(
-                                      flex: 1,
-                                      child: Table(
-                                        border: TableBorder.all(
-                                            width: 1, color: Colors.black),
-                                        columnWidths: const {
-                                          0: FlexColumnWidth(2),
-                                          1: FlexColumnWidth(1),
-                                        },
-                                        children: [
-                                          _taxRow('Discount', '%',
-                                              _discountController),
-                                          _taxRow(
-                                              'TOTAL', '', _totalController),
-                                          _taxRow(
-                                              'SGST', '2.5%', _sgstController),
-                                          _taxRow(
-                                              'CGST', '2.5%', _cgstController),
-                                          _taxRow(
-                                              'IGST', '5%', _igstController),
-                                          _taxRow('ROUND OFF', '',
-                                              _roundoffController),
-                                          TableRow(
-                                            decoration: const BoxDecoration(
-                                                color: Colors.grey),
-                                            children: [
-                                              const Padding(
-                                                padding: EdgeInsets.all(4),
+                                const SizedBox(height: 20),
+                                // Products table (horizontal scroll to avoid overflow)
+                                SingleChildScrollView(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      // Left narrow column: No.
+                                      Container(
+                                        width: 40,
+                                        decoration: BoxDecoration(
+                                            border: Border.all(
+                                          width: 1,
+                                          color: Colors.black,
+                                        )),
+                                        child: Column(
+                                          children: [
+                                            _headerCell('No.'),
+                                            ...products
+                                                .asMap()
+                                                .entries
+                                                .map((entry) {
+                                              int index = entry.key +
+                                                  1; // 1-based numbering
+                                              return Container(
+                                                height:
+                                                    50, // Fixed row height for consistency
+                                                alignment: Alignment.center,
                                                 child: Text(
-                                                  'G.Total',
-                                                  style: TextStyle(
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
+                                                  '$index',
+                                                  style: const TextStyle(
+                                                      fontSize: 15),
                                                 ),
-                                              ),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.all(4),
+                                              );
+                                            }),
+                                          ],
+                                        ),
+                                      ),
+                                      // Products column
+                                      Expanded(
+                                        flex: 3,
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            border: Border.all(
+                                                width: 1, color: Colors.black),
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              _headerCell('Products'),
+                                              ...products.map((product) {
+                                                return Container(
+                                                  height: 50,
+                                                  padding:
+                                                      const EdgeInsets.all(4),
+                                                  alignment:
+                                                      Alignment.centerLeft,
+                                                  child: TextField(
+                                                    controller: product
+                                                        .descriptionController,
+                                                    style: const TextStyle(
+                                                        fontSize: 15),
+                                                    readOnly: false,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                      border: InputBorder.none,
+                                                      isDense: true,
+                                                      contentPadding:
+                                                          EdgeInsets.zero,
+                                                    ),
+                                                  ),
+                                                );
+                                              }),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      // HSN
+                                      Container(
+                                        width: 75,
+                                        decoration: BoxDecoration(
+                                          border: Border.all(
+                                              width: 1, color: Colors.black),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            _headerCell('HSN'),
+                                            ...products.map((product) {
+                                              return Container(
+                                                height: 50,
+                                                alignment: Alignment.center,
                                                 child: TextField(
                                                   controller:
-                                                      _grandTotalController,
+                                                      product.hsnController,
+                                                  style: const TextStyle(
+                                                      fontSize: 13),
+                                                  readOnly: false,
+                                                  decoration:
+                                                      const InputDecoration(
+                                                    border: InputBorder.none,
+                                                    isDense: true,
+                                                    contentPadding:
+                                                        EdgeInsets.all(4),
+                                                  ),
+                                                ),
+                                              );
+                                            }),
+                                          ],
+                                        ),
+                                      ),
+                                      // Qty
+                                      Container(
+                                        width: 50,
+                                        decoration: BoxDecoration(
+                                          border: Border.all(
+                                              width: 1, color: Colors.black),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            _headerCell('Qty.'),
+                                            ...products.map((product) {
+                                              return Container(
+                                                height: 50,
+                                                alignment: Alignment.center,
+                                                child: TextField(
+                                                  controller:
+                                                      product.qtyController,
                                                   style: const TextStyle(
                                                       fontSize: 15),
                                                   readOnly: false,
@@ -2619,30 +2688,460 @@ $pdfText'''
                                                     border: InputBorder.none,
                                                     isDense: true,
                                                     contentPadding:
-                                                        EdgeInsets.zero,
+                                                        EdgeInsets.all(4),
                                                   ),
+                                                ),
+                                              );
+                                            }),
+                                          ],
+                                        ),
+                                      ),
+                                      // Rate
+                                      Container(
+                                        width: 70,
+                                        decoration: BoxDecoration(
+                                          border: Border.all(
+                                              width: 1, color: Colors.black),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            _headerCell('Rate'),
+                                            ...products.map((product) {
+                                              return Container(
+                                                height: 50,
+                                                alignment: Alignment.center,
+                                                child: TextField(
+                                                  controller:
+                                                      product.rateController,
+                                                  style: const TextStyle(
+                                                      fontSize: 15),
+                                                  readOnly: false,
+                                                  decoration:
+                                                      const InputDecoration(
+                                                    border: InputBorder.none,
+                                                    isDense: true,
+                                                    contentPadding:
+                                                        EdgeInsets.all(4),
+                                                  ),
+                                                ),
+                                              );
+                                            }),
+                                          ],
+                                        ),
+                                      ),
+                                      // Amount Rs Ps
+                                      Container(
+                                        width: 90,
+                                        decoration: BoxDecoration(
+                                          border: Border.all(
+                                              width: 1, color: Colors.black),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            _headerCell('Amount\nRs.     Ps.'),
+                                            ...products.map((product) {
+                                              return Container(
+                                                height: 50,
+                                                alignment: Alignment.center,
+                                                child: TextField(
+                                                  controller:
+                                                      product.amountController,
+                                                  style: const TextStyle(
+                                                      fontSize: 15),
+                                                  readOnly: true,
+                                                  
+                                                  decoration:
+                                                      const InputDecoration(
+                                                    border: InputBorder.none,
+                                                    isDense: true,
+                                                    contentPadding:
+                                                        EdgeInsets.all(4),
+                                                  ),
+                                                ),
+                                              );
+                                            }),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                SizedBox(
+                                  height: 230,
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      // Left: Bank details and amount in words
+                                      Expanded(
+                                        flex: 2,
+                                        child: Container(
+                                          margin: const EdgeInsets.only(
+                                              top: 0, right: 6, bottom: 0),
+                                          decoration: BoxDecoration(
+                                            border: Border.all(
+                                                width: 1, color: Colors.black),
+                                          ),
+                                          padding: const EdgeInsets.all(8),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'KOTAK MAHINDRA BANK',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              SizedBox(height: 4),
+                                              Text(
+                                                'A/C No. : 9150233955',
+                                                style: const TextStyle(
+                                                    fontSize: 13),
+                                              ),
+                                              SizedBox(height: 2),
+                                              Text(
+                                                'IFSC Code : KKBK0000827',
+                                                style: const TextStyle(
+                                                    fontSize: 13),
+                                              ),
+                                              Spacer(),
+                                              Container(
+                                                height: 30,
+                                                decoration: BoxDecoration(
+                                                  border: Border.all(
+                                                      width: 1,
+                                                      color: Colors.black),
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.all(2),
+                                                child: Row(
+                                                  children: [
+                                                    Text(
+                                                      'Rupees: ',
+                                                      style: const TextStyle(
+                                                          fontSize: 15,
+                                                          fontWeight:
+                                                              FontWeight.bold),
+                                                    ),
+                                                    SizedBox(width: 15),
+                                                    Expanded(
+                                                      child: Text(
+                                                        convertToWords(
+                                                            _grandTotalController
+                                                                    .text
+                                                                    .isEmpty
+                                                                ? '0'
+                                                                : _grandTotalController
+                                                                    .text),
+                                                        style: const TextStyle(
+                                                            fontSize: 13),
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                             ],
                                           ),
-                                        ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
+
+                                      // Bottom section with bank details and tax calculations
+                                      Expanded(
+                                        flex: 1,
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            // Right: Discount / Taxes table
+                                            Expanded(
+                                              flex: 1,
+                                              child: Table(
+                                                border: TableBorder.all(
+                                                    width: 1,
+                                                    color: Colors.black),
+                                                columnWidths: const {
+                                                  0: FlexColumnWidth(2),
+                                                  1: FlexColumnWidth(1),
+                                                },
+                                                children: [
+                                                       _taxRow('TOTAL', '',
+                                                      _totalController),
+                                                  _taxDiscRow('Discount',_discountController,
+                                                      _discountedAmountController),
+                                             
+                                                  _taxDiscRow('SGST', _sgstController,
+                                                      _sgstAmountController),
+                                                  _taxDiscRow('CGST', _cgstController,
+                                                      _cgstAmountController),
+                                                  _taxDiscRow('IGST', _igstController,
+                                                      _igstAmountController),
+                                                  _taxRow('ROUND OFF', '',
+                                                      _roundoffController),
+                                                  TableRow(
+                                                    decoration:
+                                                        const BoxDecoration(
+                                                            color: Colors.grey),
+                                                    children: [
+                                                      const Padding(
+                                                        padding:
+                                                            EdgeInsets.all(4),
+                                                        child: Text(
+                                                          'G.Total',
+                                                          style: TextStyle(
+                                                            fontSize: 15,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      Padding(
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .all(4),
+                                                        child: TextField(
+                                                          controller:
+                                                              _grandTotalController,
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize: 15),
+                                                          readOnly: false,
+                                                          decoration:
+                                                              const InputDecoration(
+                                                            border: InputBorder
+                                                                .none,
+                                                            isDense: true,
+                                                            contentPadding:
+                                                                EdgeInsets.zero,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                                SizedBox(
+                                  height: 10,
+                                ),
+                                _buildTermsAndSign(),
+                              ],
+                            ),
                           ),
                         ),
-                        SizedBox(height: 10,),
-                        _buildTermsAndSign(),
-          ],
+                      ],
                     ),
                   ),
                 ),
-                  ],
+                Positioned(
+                  right: 10,
+                  child: SizedBox(
+                    height: 40,
+                    width: 380,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color: const Color.fromARGB(255, 152, 152, 152),
+                            width: 1),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.35),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                    color: Colors.white.withOpacity(0.2)),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.08),
+                                    blurRadius: 16,
+                                    offset: Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  GestureDetector(
+                                    onTap: _importFromPdf,
+                                    child: Container(
+                                      padding:
+                                          EdgeInsets.symmetric(horizontal: 20),
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                          right: BorderSide(
+                                            width: 1,
+                                            color: const Color.fromARGB(
+                                                255, 152, 152, 152),
+                                          ),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          if (_isProcessingPdf)
+                                            SizedBox(
+                                                width: 50,
+                                                height: 8,
+                                                child: JumpingDots(
+                                                  color: const Color.fromARGB(
+                                                      255, 104, 104, 104),
+                                                  numberOfDots: 4,
+                                                  innerPadding: 0.6,
+                                                )),
+                                          if (!_isProcessingPdf)
+                                            Text('Import',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  color: const Color.fromARGB(
+                                                      255, 39, 39, 39),
+                                                )),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  // ElevatedButton(
+                                  //     onPressed: _generateBill,
+                                  //     style: ElevatedButton.styleFrom(
+                                  //       backgroundColor:
+                                  //           const Color.fromARGB(255, 191, 191, 191),
+                                  //       foregroundColor: const Color.fromARGB(255, 36, 36, 36),
+                                  //       padding: const EdgeInsets.symmetric(
+                                  //         horizontal: 14,
+                                  //         vertical: 12,
+                                  //       ),
+                                  //       shape: RoundedRectangleBorder(
+                                  //         borderRadius:
+                                  //             BorderRadius.circular(10),
+                                  //       ),
+                                  //     ),
+                                  //     child: Text(
+                                  //         isEditMode ? 'Update' : 'Generate'),
+                                  //   ),
+                                  //   ElevatedButton.icon(
+                                  //     onPressed: _clearForm,
+                                  //     icon: Icon(Icons.refresh),
+                                  //     label: Text('Reset'),
+                                  //     style: ElevatedButton.styleFrom(
+                                  //       backgroundColor:
+                                  //           const Color.fromARGB(115, 220, 100, 100),
+                                  //       foregroundColor: Colors.white,
+                                  //       padding: const EdgeInsets.symmetric(
+                                  //         horizontal: 14,
+                                  //         vertical: 12,
+                                  //       ),
+                                  //       shape: RoundedRectangleBorder(
+                                  //         borderRadius:
+                                  //             BorderRadius.circular(10),
+                                  //       ),
+                                  //     ),
+                                  //   ),
+                                  // ],
+
+                                  GestureDetector(
+                                    onTap: _generateBill,
+                                    child: Container(
+                                      padding:
+                                          EdgeInsets.symmetric(horizontal: 20),
+                                      decoration: BoxDecoration(
+                                        border: Border(
+                                          right: BorderSide(
+                                            width: 1,
+                                            color: const Color.fromARGB(
+                                                255, 152, 152, 152),
+                                          ),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          if (_isGeneratingPdf)
+                                            SizedBox(
+                                              width: 50,
+                                              height: 8,
+                                              child: JumpingDots(
+                                                color: const Color.fromARGB(
+                                                    255, 56, 56, 56),
+                                                numberOfDots: 4,
+                                                innerPadding: 0.7,
+                                              ),
+                                            )
+                                          else
+                                            Text('Generate',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  color: const Color.fromARGB(
+                                                      255, 39, 39, 39),
+                                                )),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                   GestureDetector(
+                                    onTap:   () => setState(() {}), 
+                                    child: Container(
+                                      padding:
+                                          EdgeInsets.symmetric(horizontal: 20),
+                                           decoration: BoxDecoration(
+                                        border: Border(
+                                          right: BorderSide(
+                                            width: 1,
+                                            color: const Color.fromARGB(
+                                                255, 152, 152, 152),
+                                          ),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Text('Reload',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                color: const Color.fromARGB(
+                                                    255, 39, 39, 39),
+                                              )),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                              
+                                  GestureDetector(
+                                    onTap: _clearForm,
+                                    child: Container(
+                                      padding:
+                                          EdgeInsets.symmetric(horizontal: 20),
+                                      child: Row(
+                                        children: [
+                                          Text('Reset',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                color: const Color.fromARGB(
+                                                    255, 39, 39, 39),
+                                              )),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),

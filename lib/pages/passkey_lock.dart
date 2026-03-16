@@ -31,6 +31,25 @@ class _PasskeyLockState extends State<PasskeyLock> {
     _passkeyController.addListener(() {
       _onPasskeyChanged();
     });
+    // Auto-attempt biometric if enabled
+    _autoAttemptBiometric();
+  }
+
+  Future<void> _autoAttemptBiometric() async {
+    try {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      bool biometricEnabled = prefs.getBool('biometricEnabled') ?? false;
+      
+      if (biometricEnabled && _isBiometricAvailable) {
+        // Add a small delay to ensure UI is fully rendered
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (mounted) {
+          await _attemptBiometricUnlock();
+        }
+      }
+    } catch (e) {
+      // Silently fail - user can manually tap the button
+    }
   }
 
   Future<void> _checkBiometricAvailability() async {
@@ -43,7 +62,17 @@ class _PasskeyLockState extends State<PasskeyLock> {
   }
 
   Future<void> _attemptBiometricUnlock() async {
-    if (!_isBiometricAvailable) return;
+    if (!_isBiometricAvailable) {
+      setState(() {
+        _errorMessage = 'Biometric not available on this device';
+      });
+      return;
+    }
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = '';
+    });
 
     try {
       final bool didAuthenticate = await _localAuth.authenticate(
@@ -55,12 +84,24 @@ class _PasskeyLockState extends State<PasskeyLock> {
       );
 
       if (didAuthenticate) {
-        widget.onUnlock();
+        // Save biometric preference
+        SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('biometricEnabled', true);
+        
+        if (mounted) {
+          widget.onUnlock();
+        }
+      } else {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Biometric authentication cancelled';
+        });
       }
     } catch (e) {
       // Biometric failed, user can enter passkey instead
       setState(() {
-        _errorMessage = 'Biometric authentication failed. Use passkey instead';
+        _isLoading = false;
+        _errorMessage = 'Biometric Authentication failed';
       });
     }
   }
@@ -215,7 +256,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                   Padding(
                     padding: const EdgeInsets.only(top: 16),
                     child: Text(
-                      '${_errorMessage}!',
+                      '$_errorMessage!',
                       style: const TextStyle(
                         color: Color.fromARGB(255, 46, 46, 46),
                         fontSize: 16,
@@ -260,7 +301,40 @@ class _PasskeyLockState extends State<PasskeyLock> {
                   ),
                 ),
 
-                // Biometric Option
+                // Biometric Unlock Button
+                if (_isBiometricAvailable)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 56,
+                      child: OutlinedButton.icon(
+                        onPressed: _isLoading ? null : _attemptBiometricUnlock,
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(
+                            color: Color.fromARGB(255, 30, 45, 95),
+                            width: 2,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(
+                          Icons.fingerprint,
+                          color: Color.fromARGB(255, 30, 45, 95),
+                          size: 24,
+                        ),
+                        label: const Text(
+                          'Unlock with Biometric',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Color.fromARGB(255, 30, 45, 95),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

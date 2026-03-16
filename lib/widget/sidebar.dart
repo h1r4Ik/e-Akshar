@@ -132,7 +132,7 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
                         ]
                       },
                       {
-                        'label': 'Vouchers',
+                        'label': 'Voucher Types',
                         'index': 10,
                       },
                     ],
@@ -202,7 +202,7 @@ Widget _buildNavItem(IconData icon, String label,
       return Tooltip(
         message: shortcut != null ? 'Press "$shortcut" to navigate' : '',
         child: Container(
-            margin: EdgeInsets.symmetric(horizontal: 20),
+            margin: EdgeInsets.only(left: 20, right: 20, top: 10),
             // ← Wrap in Container for full control
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30),
@@ -272,7 +272,7 @@ Widget _buildDropdownNavItem(IconData icon, String label,
         child: Column(
           children: [
             Container(
-              margin: EdgeInsets.symmetric(horizontal: 20),
+               margin: EdgeInsets.only(left: 20, right: 20, top: 10),
               decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
                   color: expanded
@@ -357,7 +357,7 @@ Widget _buildDropdownNavItem(IconData icon, String label,
                       borderRadius: BorderRadius.circular(0),
                       color: Colors.transparent,
                       border: Border(
-                          top: BorderSide(width: 0.5, color: Colors.grey)),
+                          bottom: BorderSide(width: 0.5, color: Colors.grey)),
                       boxShadow: [
                         BoxShadow(
                           color: Colors.transparent,
@@ -410,7 +410,7 @@ Widget _buildNestedDropdownItem(Map<String, dynamic> item,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(0),
                 color: Colors.transparent,
-                border: Border(top: BorderSide(width: 0.5, color: Colors.grey)),
+                border: Border(bottom: BorderSide(width: 0.5, color: Colors.grey)),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.transparent,
@@ -451,7 +451,7 @@ Widget _buildNestedDropdownItem(Map<String, dynamic> item,
                     borderRadius: BorderRadius.circular(0),
                     color: Colors.transparent,
                     border:
-                        Border(top: BorderSide(width: 0.5, color: Colors.grey)),
+                        Border(bottom: BorderSide(width: 0.5, color: Colors.grey)),
                   ),
                   child: ListTile(
                     title: highlightShortcutBold(

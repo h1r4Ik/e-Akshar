@@ -7,6 +7,7 @@ import 'package:iconsax/iconsax.dart';
 class AddVoucher extends StatefulWidget {
   final String? voucherType; // ✅ Type of voucher (Sales, Payment, etc.)
   final String? voucherId; // ✅ For editing existing voucher
+   final bool startWithPayment;
   final Map<String, dynamic>? voucherData;
 // ✅ Existing voucher data
 
@@ -15,6 +16,7 @@ class AddVoucher extends StatefulWidget {
     this.voucherType,
     this.voucherId,
     this.voucherData,
+    this.startWithPayment = false,
   });
 
   @override
@@ -34,6 +36,9 @@ class _AddVoucherState extends State<AddVoucher> {
 
     _currentVoucherType = widget.voucherType ?? 'Sales';
     _keyboardFocusNode = FocusNode();
+     if(widget.startWithPayment){
+      _currentVoucherType = 'Payment';
+    }
   }
 
   @override
@@ -144,7 +149,7 @@ class _AddVoucherState extends State<AddVoucher> {
         if (MediaQuery.of(context).size.width < 600) {
           return Center(
             child: Text(
-              'Voucher creation is not supported on mobile devices. Please use a tablet or desktop for this feature.',
+              'Rotate your device to create $_currentVoucherType vouchers',
               style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 16),
               textAlign: TextAlign.center,
             ),

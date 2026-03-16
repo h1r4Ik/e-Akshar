@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Add this import
 import 'package:firebase_auth/firebase_auth.dart'; // For current user ID
-import 'package:e_akshar/widget/snakebar.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 
 class MyStyledTextField extends StatelessWidget {
   final TextEditingController controller;

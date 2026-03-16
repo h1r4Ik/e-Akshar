@@ -1,5 +1,6 @@
 // lib/utils/pdf_generator.dart
 import 'dart:io';
+import 'dart:math' as math;
 // import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -103,9 +104,17 @@ class PdfGenerator {
     required String date,
     required String clientName,
     required String clientAddress,
+    required String clientCity,
+    required String clientPin,
+    required String clientState,
+    required String clientCPS,
     required String clientGstin,
     required String discount,
+    required String discountAmount,
     required String total,
+    required String sgstAmount,
+    required String cgstAmount,
+    required String igstAmount,
     required String sgst,
     required String cgst,
     required String igst,
@@ -116,6 +125,7 @@ class PdfGenerator {
     required String parentFolder,
     String? existingBillId,
     Map<String, dynamic>? billData,
+    required String paymentStatus,
   }) async {
     try {
       // ✅ CHECK FOR DUPLICATE BILL NUMBER (only in create mode)
@@ -139,79 +149,98 @@ class PdfGenerator {
 
       final pdf = pw.Document();
 
-      // If products exceed 12 rows, put items on first page and bottom/terms on a second page
-      if (products.length > 12) {
-        // First page: header + items only
-        pdf.addPage(
-          pw.MultiPage(
-            pageFormat: PdfPageFormat.a4,
-            margin: pw.EdgeInsets.all(10),
-            header: (context) => context.pageNumber == 1
-                ? pw.Column(
-                    children: [
-                      _buildHeader(logoImage),
-                      _buildPartyAndBillBlock(clientName, clientAddress,
-                          clientGstin, billNo, lrNo, date),
-                    ],
-                  )
-                : pw.Container(),
-            build: (context) => [
-              _buildItemsGrid(products: products),
-            ],
-          ),
-        );
+      
+  const itemsPerPage = 15;
+  const double maxGridHeight = 280;
 
-        // Second page: bottom block + terms (no repeated header)
-        pdf.addPage(
-          pw.MultiPage(
-            pageFormat: PdfPageFormat.a4,
-            margin: pw.EdgeInsets.all(10),
-            header: (context) => pw.Container(),
-            build: (context) => [
+// Only real product pages
+final paginatedProducts = _paginateProducts(products, itemsPerPage);
+
+
+final bool forceExtraSummaryPage =products.length>=8 && products.length<=15; 
+
+
+final int totalPages =
+    paginatedProducts.length + (forceExtraSummaryPage ? 1 : 0);
+
+ for (int pageNum = 0; pageNum < totalPages; pageNum++) {
+  final bool isForcedLastPage =
+      forceExtraSummaryPage && pageNum == totalPages - 1;
+  final bool isLastPage = pageNum == totalPages - 1;
+  final int pageNumber = pageNum + 1;
+  final int startingIndex = pageNum * itemsPerPage;
+
+  final List<Map<String, String>> pageProducts =
+      isForcedLastPage
+          ? <Map<String, String>>[] // blank grid on extra page
+          : paginatedProducts[pageNum];
+
+  pdf.addPage(
+    pw.MultiPage(
+      pageFormat: PdfPageFormat.a4,
+      margin: pw.EdgeInsets.all(10),
+      header: (context) => pw.Column(
+        children: [
+          _buildHeader(logoImage),
+          _buildPartyAndBillBlock(
+            clientName,
+            clientAddress,
+            clientCPS,
+            clientGstin,
+            billNo,
+            lrNo,
+            date,
+          ),
+        ],
+      ),
+      build: (context) => [
+        _buildItemsGrid(
+          products: pageProducts,
+          startingIndex: isForcedLastPage ? products.length : startingIndex,
+          minHeight: 275,
+        ),
+
+        if (!isLastPage)
+          pw.Container(
+            margin: const pw.EdgeInsets.only(top: 8),
+            alignment: pw.Alignment.centerRight,
+            child: pw.Text(
+              'Continued on page ${pageNumber + 1}...',
+              style: pw.TextStyle(
+                fontSize: 11,
+                fontStyle: pw.FontStyle.italic,
+                color: PdfColors.grey700,
+              ),
+            ),
+          ),
+
+        if (isLastPage)
+          pw.Column(
+            children: [
               _buildBottomBlock(
                 discount: discount,
+                discountAmount: discountAmount,
                 total: total,
                 sgst: sgst,
                 cgst: cgst,
+                sgstAmount: sgstAmount,
+                cgstAmount: cgstAmount,
                 igst: igst,
+                igstAmount: igstAmount,
                 roundOff: roundOff,
                 grandTotal: grandTotal,
               ),
               _buildTermsAndSign(logoImage),
+              _buildAutoGenNote(),
             ],
-          ),
-        );
-      } else {
-        // Single page flow for <=12 products
-        pdf.addPage(
-          pw.MultiPage(
-            pageFormat: PdfPageFormat.a4,
-            margin: pw.EdgeInsets.all(10),
-            header: (context) => context.pageNumber == 1
-                ? pw.Column(
-                    children: [
-                      _buildHeader(logoImage),
-                      _buildPartyAndBillBlock(clientName, clientAddress,
-                          clientGstin, billNo, lrNo, date),
-                    ],
-                  )
-                : pw.Container(),
-            build: (context) => [
-              _buildItemsGrid(products: products),
-              _buildBottomBlock(
-                discount: discount,
-                total: total,
-                sgst: sgst,
-                cgst: cgst,
-                igst: igst,
-                roundOff: roundOff,
-                grandTotal: grandTotal,
-              ),
-              _buildTermsAndSign(logoImage),
-            ],
-          ),
-        );
-      }
+          )
+        else
+          _buildAutoGenNote(),
+      ],
+    ),
+  );
+}
+
 
       // ✅ FIXED: Print first, save second
 
@@ -229,8 +258,6 @@ class PdfGenerator {
         await storageRef.putFile(file);
         final pdfUrl = await storageRef.getDownloadURL();
 
-        // PDF uploaded; continue with creating/updating Firestore document below.
-        // ✅ DEFINE billData HERE (THIS WAS MISSING!)
         final Map<String, dynamic> billData = {
           'billNo': billNo,
           'lrNo': lrNo,
@@ -238,6 +265,10 @@ class PdfGenerator {
           'clientName': clientName,
           'clientGstin': clientGstin,
           'clientAddress': clientAddress,
+          'clientCity': clientCity,
+          'clientPin': clientPin,
+          'clientState': clientState,
+          'clientCPS': clientCPS,
           'voucherType': voucherType,
           'parentFolder': parentFolder,
           'products': products,
@@ -250,6 +281,7 @@ class PdfGenerator {
           'grandTotal': grandTotal,
           'url': pdfUrl,
           'updatedAt': DateTime.now(),
+          'paymentStatus': paymentStatus
         };
 
         // ✅ UPDATE OR CREATE
@@ -279,13 +311,27 @@ class PdfGenerator {
     // 4) OPEN PDF LOCALLY
   }
 
+  // ✅ Helper: Paginate products into chunks
+  static List<List<Map<String, String>>> _paginateProducts(
+      List<Map<String, String>> products, int itemsPerPage) {
+
+    final pages = <List<Map<String, String>>>[];
+    for (int i = 0; i < products.length; i += itemsPerPage) {
+      final end = (i + itemsPerPage < products.length)
+          ? i + itemsPerPage
+          : products.length;
+      pages.add(products.sublist(i, end));
+    }
+    return pages;
+  }
+
   // ---------- HEADER (TOP STRIP) ----------
   static pw.Widget _buildHeader(pw.MemoryImage logoImage) {
     return pw.Container(
       decoration: pw.BoxDecoration(
         border: pw.Border.all(width: 1, color: PdfColors.black),
       ),
-      padding: const pw.EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      padding: const pw.EdgeInsets.only(top:4, bottom:8, right: 4, left: 4),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
@@ -337,14 +383,14 @@ class PdfGenerator {
                   width: 300, height: 100), // Adjust width/height as needed
             ],
           ),
-          pw.SizedBox(height: 4),
-          pw.Center(
-            child: pw.Text(
-              'Distributor & Wholesaler in All Kind of Hosiery, Children Wear & Night Wear',
-              style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
-            ),
-          ),
-          pw.SizedBox(height: 8),
+          // pw.SizedBox(height: 4),
+          // pw.Center(
+          //   child: pw.Text(
+          //     'Distributor & Wholesaler in All Kind of Hosiery, Children Wear & Night Wear',
+          //     style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+          //   ),
+          // ),
+          pw.SizedBox(height: 12),
           pw.Container(
             padding: pw.EdgeInsets.only(
               top: 4,
@@ -370,12 +416,13 @@ class PdfGenerator {
   static pw.Widget _buildPartyAndBillBlock(
       String clientName,
       String clientAddress,
+      String clientCPS,
       String clientGstin,
       String billNo,
       String lrNo,
       String date) {
     return pw.Container(
-      height: 95,
+      height: 100,
       padding: const pw.EdgeInsets.only(top: 6, bottom: 6),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -395,44 +442,68 @@ class PdfGenerator {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
+                  // 1. M/s. Name (Line 1)
                   pw.Row(
                     children: [
                       pw.Text('M/s.',
                           style: pw.TextStyle(
-                              fontSize: 12, fontWeight: pw.FontWeight.bold)),
-                      pw.SizedBox(width: 12),
-                      pw.Text(clientName,
-                          style: const pw.TextStyle(fontSize: 12)),
+                              fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                      pw.SizedBox(width: 6),
+                      pw.Expanded(
+                        child: pw.Text(
+                          clientName,
+                          maxLines: 1,
+                          style: const pw.TextStyle(fontSize: 10),
+                        ),
+                      ),
                     ],
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
-                  pw.SizedBox(height: 10),
+                  pw.SizedBox(height: 6),
+
+                  // 2. Street Address (Line 2) - ONLY ONCE!
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.only(left: 25,bottom:2),
+                    child: pw.Text(
+                      clientAddress,
+                      maxLines: 1,
+                      style: const pw.TextStyle(fontSize: 8),
+                    ),
+                  ),
+                  pw.Container(height: 0.5, color: PdfColors.black),
+                  pw.SizedBox(height: 6),
+
+                  // 3. City (Line 3)
+                  pw.Container(
+                    height: 12,
+                    padding: const pw.EdgeInsets.only(left: 25,bottom: 2),
+                    child: pw.Text(
+                      clientCPS, 
+                      maxLines: 1,
+                      style: const pw.TextStyle(fontSize: 9),
+                    ),
+                  ),
+                  pw.Container(height: 0.5, color: PdfColors.black),
+                  pw.SizedBox(height: 6),
+
+                  // 4. GSTIN (Line 4)
                   pw.Row(
                     children: [
-                      pw.SizedBox(width: 40),
-                      pw.Text(
-                        clientAddress,
-                        style: const pw.TextStyle(fontSize: 12),
+                      pw.Text('GSTIN. : ',
+                          style: pw.TextStyle(
+                              fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                      pw.SizedBox(width: 4),
+                      pw.Expanded(
+                        child: pw.Text(
+                          clientGstin,
+                          maxLines: 1,
+                          style: const pw.TextStyle(fontSize:9),
+                        ),
                       ),
                     ],
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
-                  pw.SizedBox(height: 10),
-                  pw.Row(
-                    children: [
-                      pw.Text(
-                        'Buyer\'s GSTIN. : ',
-                        style: pw.TextStyle(
-                            fontSize: 12, fontWeight: pw.FontWeight.bold),
-                      ),
-                      pw.SizedBox(width: 12),
-                      pw.Text(
-                        clientGstin,
-                        style: const pw.TextStyle(fontSize: 12),
-                      ),
-                    ],
-                  ),
-                  pw.Container(height: 0.5, color: PdfColors.black),
+      
                 ],
               ),
             ),
@@ -446,7 +517,7 @@ class PdfGenerator {
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 7,
+                    vertical: 8,
                   ),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -465,7 +536,7 @@ class PdfGenerator {
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 7,
+                    vertical: 8,
                   ),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -482,7 +553,7 @@ class PdfGenerator {
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 7,
+                    vertical: 8,
                   ),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -510,38 +581,56 @@ class PdfGenerator {
   }
 
   // ---------- ITEMS GRID (MIDDLE BIG TABLE) ----------
-  static pw.Widget _buildItemsGrid({
-    required List<Map<String, String>> products,
-  }) {
-    return pw.Row(
+static pw.Widget _buildItemsGrid({
+  required List<Map<String, String>> products,
+  int startingIndex = 0,
+  double minHeight = 275,
+  double maxHeight = 275,
+}) {
+  // 1️⃣ Decide how many rows this page can show
+  const rowsPerPage = 15;
+
+final displayProducts = [
+  ...products,
+  ...List.generate(
+    products.length>9 && products.length <15  ? 15 - products.length : 0,
+    (_) => <String, String>{},
+  ),
+].take(15).toList();
+
+
+
+  return pw.SizedBox(
+    height: math.max(minHeight, displayProducts.length * 30 + 40), // header + rows
+    child: pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
-        // Left narrow column: No.
         pw.Container(
           width: 40,
           decoration: pw.BoxDecoration(
-              border: pw.Border.all(
-            width: 1,
-            color: PdfColors.black,
-          )),
+            border: pw.Border.all(width: 1, color: PdfColors.black),
+          ),
           child: pw.Column(
             children: [
               _headerCell('No.'),
-              ...products.asMap().entries.map((entry) {
-                int index = entry.key + 1; // 1-based numbering
+              ...displayProducts.asMap().entries.map((entry) {
+                final product = entry.value;
+                int index = startingIndex + entry.key + 1;
+                final bool isBlank = product.isEmpty;
                 return pw.Container(
-                  height: 30, // Fixed row height for consistency
+                  height: 30,
                   alignment: pw.Alignment.center,
-                  child: pw.Text(
+                  child: isBlank? 
+                   pw.SizedBox()
+                  :pw.Text(
                     '$index',
-                    style: const pw.TextStyle(fontSize: 12),
+                    style: const pw.TextStyle(fontSize: 11),
                   ),
                 );
               }),
             ],
           ),
-        ),
-        // Products column
+        ),  // Products column
         pw.Expanded(
           flex: 3,
           child: pw.Container(
@@ -552,14 +641,15 @@ class PdfGenerator {
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
                 _headerCell('Products'),
-                ...products.map((product) {
+                ...displayProducts.map((product) {
+                   final bool isBlank = product.isEmpty;
                   return pw.Container(
                     height: 30,
                     padding: const pw.EdgeInsets.all(4),
                     alignment: pw.Alignment.centerLeft,
                     child: pw.Text(
                       product['description'] ?? '',
-                      style: const pw.TextStyle(fontSize: 12),
+                      style: const pw.TextStyle(fontSize: 11),
                     ),
                   );
                 }),
@@ -569,20 +659,20 @@ class PdfGenerator {
         ),
         // HSN
         pw.Container(
-          width: 45,
+          width: 65,
           decoration: pw.BoxDecoration(
             border: pw.Border.all(width: 1, color: PdfColors.black),
           ),
           child: pw.Column(
             children: [
               _headerCell('HSN'),
-              ...products.map((product) {
+              ...displayProducts.map((product) {
                 return pw.Container(
                   height: 30,
                   alignment: pw.Alignment.center,
                   child: pw.Text(
                     product['hsn'] ?? '',
-                    style: const pw.TextStyle(fontSize: 12),
+                    style: const pw.TextStyle(fontSize: 10),
                   ),
                 );
               }),
@@ -598,41 +688,20 @@ class PdfGenerator {
           child: pw.Column(
             children: [
               _headerCell('Qty.'),
-              ...products.map((product) {
+              ...displayProducts.map((product) {
                 return pw.Container(
                   height: 30,
                   alignment: pw.Alignment.center,
                   child: pw.Text(
                     product['qty'] ?? '',
-                    style: const pw.TextStyle(fontSize: 12),
+                    style: const pw.TextStyle(fontSize: 11),
                   ),
                 );
               }),
             ],
           ),
         ),
-        // Box
-        pw.Container(
-          width: 40,
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(width: 1, color: PdfColors.black),
-          ),
-          child: pw.Column(
-            children: [
-              _headerCell('Boxes'),
-              ...products.map((product) {
-                return pw.Container(
-                  height: 30,
-                  alignment: pw.Alignment.center,
-                  child: pw.Text(
-                    product['box'] ?? '',
-                    style: const pw.TextStyle(fontSize: 12),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
+
         // Rate
         pw.Container(
           width: 50,
@@ -642,13 +711,13 @@ class PdfGenerator {
           child: pw.Column(
             children: [
               _headerCell('Rate'),
-              ...products.map((product) {
+              ...displayProducts.map((product) {
                 return pw.Container(
                   height: 30,
                   alignment: pw.Alignment.center,
                   child: pw.Text(
                     product['rate'] ?? '',
-                    style: const pw.TextStyle(fontSize: 12),
+                    style: const pw.TextStyle(fontSize: 11),
                   ),
                 );
               }),
@@ -664,13 +733,13 @@ class PdfGenerator {
           child: pw.Column(
             children: [
               _headerCell('Amount\nRs.     Ps.'),
-              ...products.map((product) {
+              ...displayProducts.map((product) {
                 return pw.Container(
                   height: 30,
                   alignment: pw.Alignment.center,
                   child: pw.Text(
                     product['amount'] ?? '',
-                    style: const pw.TextStyle(fontSize: 12),
+                    style: const pw.TextStyle(fontSize: 11),
                   ),
                 );
               }),
@@ -678,14 +747,19 @@ class PdfGenerator {
           ),
         ),
       ],
+    ),
     );
   }
 
   // ---------- BOTTOM BLOCK (BANK + TAX TABLE) ----------
   static pw.Widget _buildBottomBlock({
     required String discount,
+    required String discountAmount,
     required String total,
     required String sgst,
+    required String sgstAmount,
+    required String cgstAmount,
+    required String igstAmount,
     required String cgst,
     required String igst,
     required String roundOff,
@@ -714,7 +788,7 @@ class PdfGenerator {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    'Bank of India',
+                    'KOTAK MAHINDRA BANK',
                     style: pw.TextStyle(
                       fontSize: 14,
                       fontWeight: pw.FontWeight.bold,
@@ -722,12 +796,12 @@ class PdfGenerator {
                   ),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    'A/C No. : 202220110000657',
+                    'A/C No. : 9150233955',
                     style: const pw.TextStyle(fontSize: 11),
                   ),
                   pw.SizedBox(height: 2),
                   pw.Text(
-                    'IFSC Code : BKID0002022',
+                    'IFSC Code : KKBK0000827',
                     style: const pw.TextStyle(fontSize: 11),
                   ),
                   pw.Spacer(),
@@ -736,7 +810,7 @@ class PdfGenerator {
                     decoration: pw.BoxDecoration(
                       border: pw.Border.all(width: 1, color: PdfColors.black),
                     ),
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 4),
+                    padding: const pw.EdgeInsets.symmetric(horizontal: 8),
                     child: pw.Row(
                       children: [
                         pw.Text(
@@ -746,6 +820,7 @@ class PdfGenerator {
                         pw.SizedBox(width: 12),
                         pw.Text(
                           convertToWords(grandTotal),
+                          softWrap: true,
                           style: const pw.TextStyle(fontSize: 11),
                         ),
                       ],
@@ -758,18 +833,21 @@ class PdfGenerator {
           // Right: Discount / Taxes table
           pw.Expanded(
             flex: 1,
-            child: pw.Table(
+             child: pw.Container(
+              margin: const pw.EdgeInsets.only(bottom: 6),
+            child:
+             pw.Table(
               border: pw.TableBorder.all(width: 1, color: PdfColors.black),
               columnWidths: const {
                 0: pw.FlexColumnWidth(2),
                 1: pw.FlexColumnWidth(1),
               },
               children: [
-                _taxRow('Discount', '%', discount),
                 _taxRow('TOTAL', '', total),
-                _taxRow('SGST', '2.5%', sgst),
-                _taxRow('CGST', '2.5%', cgst),
-                _taxRow('IGST', '5%', igst),
+                _taxDiscRow('Discount', discount, discountAmount),
+                _taxDiscRow('SGST', sgst, sgstAmount),
+                _taxDiscRow('CGST',cgst , cgstAmount),
+                _taxDiscRow('IGST',igst, igstAmount),
                 _taxRow('ROUND OFF', '', roundOff),
                 pw.TableRow(
                   decoration: const pw.BoxDecoration(color: PdfColors.grey300),
@@ -799,7 +877,7 @@ class PdfGenerator {
                 ),
               ],
             ),
-          ),
+          ),),
         ],
       ),
     );
@@ -882,17 +960,27 @@ class PdfGenerator {
           ),
           pw.SizedBox(height: 8),
           // Bottom: Computer generated message
-          pw.Center(
-            child: pw.Text(
-              'This is a Computer Generated Bill and Does Not Require Signature.',
-              style: const pw.TextStyle(
-                fontSize: 10,
-              ),
-              textAlign: pw.TextAlign.center,
-            ),
-          ),
         ],
       ),
+    );
+  }
+
+  // ---------- TERMS & SIGNATURE ----------
+  static pw.Widget _buildAutoGenNote() {
+    return pw.Container(
+      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 25),
+
+      child: pw.Center(
+        child: pw.Text(
+          'This is a computer generated invoice and does not require a physical signature.',
+          style: pw.TextStyle(
+            fontSize: 10,
+            fontStyle: pw.FontStyle.italic,
+            color: PdfColors.grey700,
+          ),
+        ),
+      ),
+      // Bottom: Computer generated message
     );
   }
 
@@ -943,4 +1031,39 @@ class PdfGenerator {
       ],
     );
   }
+  static pw.TableRow _taxDiscRow(
+  String label,
+  String percentController,  // _discountController
+  String value,
+     // _discountedAmountController
+) {
+  
+  return pw.TableRow(
+    children: [
+      pw.Padding(
+        padding: const pw.EdgeInsets.all(4),
+        child: pw.Row(
+          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          children: [
+        pw.Text(
+          label,
+          style: const pw.TextStyle(fontSize: 11),
+        ),
+              pw.Text(percentController +'%', style: const pw.TextStyle(fontSize: 11)),
+    ],
+        ),
+      ),
+      
+      
+      pw.Padding(
+        padding: const pw.EdgeInsets.all(4),
+      child: pw.Text(
+            value,
+            textAlign: pw.TextAlign.right,
+            style: const pw.TextStyle(fontSize: 11),
+          ),),
+    ],
+  );
+}
+
 }

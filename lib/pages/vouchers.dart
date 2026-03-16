@@ -7,9 +7,12 @@ import 'package:e_akshar/pages/pdfview_screen.dart'; //
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 import 'dart:io';
-import 'package:e_akshar/widget/snakebar.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 import 'package:jumping_dot/jumping_dot.dart';
+// Ensure this is enabled
+
 
 class Billing extends StatefulWidget {
   final void Function(
@@ -151,15 +154,47 @@ class _BillingState extends State<Billing> {
     }
   }
 
+  Future<void> _updatePaymentStatus({
+  required String collection,
+  required String docId,
+  required String newStatus,
+}) async {
+  try {
+    await FirebaseFirestore.instance
+        .collection(collection)
+        .doc(docId)
+        .update({'paymentStatus': newStatus});
+
+    if (mounted) {
+      CustomSnackBar.show(
+        context,
+        message: 'Status updated to $newStatus',
+        type: SnackBarType.warning,
+      );
+    }
+  } catch (e) {
+    if (mounted) {
+      CustomSnackBar.show(
+        context,
+        message: 'Failed to update status: $e',
+        type: SnackBarType.error,
+      );
+    }
+  }
+}
+
+
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width <= 800;
+
     return KeyboardListener(
       focusNode: _keyboardFocusNode,
       autofocus: true,
       onKeyEvent: _handleKeyboardShortcut,
       child: Scaffold(
         appBar: AppBar(
-          title: Text("Accounting & Vouchers",
+          title: Text("Saved Vouchers",
               style: AppWidget.boldTextFieldStyle()),
           actions: [
             if (MediaQuery.of(context).size.width < 600)
@@ -184,10 +219,9 @@ class _BillingState extends State<Billing> {
                 child: TextField(
                   controller: searchController,
                   decoration: InputDecoration(
-                    hintText: 'Search vouchers...',
-                    prefixIcon: const Icon(Icons.search),
+                    hintText: 'Search vouchers',
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.circular(12),
                       borderSide: const BorderSide(color: Color(0xFF8DC6FB)),
                     ),
                     filled: true,
@@ -236,7 +270,7 @@ class _BillingState extends State<Billing> {
                             color: const Color.fromARGB(255, 67, 67, 67),
                             width: 1,
                           ),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.circular(10),
                         ),
                         child: Text(
                           type,
@@ -266,7 +300,7 @@ class _BillingState extends State<Billing> {
   Future<void> _shareVoucher(Map<String, dynamic> voucher) async {
     final pdfUrl = (voucher['url'] ?? '').toString();
     final voucherNo = voucher['billNo']?.toString() ??
-        voucher['voucherNo']?.toString() ??
+        voucher['reciptNo']?.toString() ??
         'N/A';
     final clientName = voucher['clientName']?.toString() ?? 'Unknown';
 
@@ -279,12 +313,12 @@ class _BillingState extends State<Billing> {
     if (pdfUrl.isNotEmpty) {
       try {
         // Download PDF first
-        final localPath = await _downloadPdf(pdfUrl);
+        final localPath = await _downloadPdf(pdfUrl,voucher);
         if (localPath != null) {
           await Share.shareXFiles(
             [XFile(localPath)],
-            text: 'Voucher #$voucherNo - $clientName\nAkshar Depo',
-            subject: 'Invoice #$voucherNo',
+            text: 'Voucher $voucherNo - $clientName\nAkshar Depo',
+            subject: 'Invoice $voucherNo',
           );
           return;
         }
@@ -299,21 +333,32 @@ class _BillingState extends State<Billing> {
     );
   }
 
-  Future<String?> _downloadPdf(String pdfUrl) async {
-    try {
-      final response = await http.get(Uri.parse(pdfUrl));
-      if (response.statusCode == 200) {
-        final directory = await getTemporaryDirectory();
-        final fileName = 'voucher_${DateTime.now().millisecondsSinceEpoch}.pdf';
-        final file = File('${directory.path}/$fileName');
-        await file.writeAsBytes(response.bodyBytes);
-        return file.path;
-      }
-    } catch (e) {
-      debugPrint('Download error: $e');
+Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
+  try {
+    // Use temporary directory (works across all platforms including desktop)
+    final directory = await getTemporaryDirectory();
+    
+    // Extract original filename with .pdf extension from URL
+    final fileName = p.basename(url).toLowerCase();
+    final voucherNo= voucher['billNo']?.toString() ??
+        voucher['reciptNo']?.toString() ?? DateTime.now().millisecondsSinceEpoch;
+    final cleanFileName = fileName.endsWith('.pdf') 
+        ? fileName 
+        : 'Voucher_${voucher['clientName']}_$voucherNo.pdf';
+    
+    final file = File(p.join(directory.path, cleanFileName));
+    final response = await http.get(Uri.parse(url));
+    
+    if (response.statusCode == 200) {
+      await file.writeAsBytes(response.bodyBytes);
+      debugPrint('PDF downloaded to: ${file.path}');
+      return file.absolute.path; // Return absolute path for desktop
     }
-    return null;
+  } catch (e) {
+    debugPrint('Download failed: $e');
   }
+  return null;
+}
 
   Widget _buildBillsList() {
     return Container(
@@ -371,7 +416,7 @@ class _BillingState extends State<Billing> {
           if (searchQuery.isNotEmpty) {
             filtered = filtered.where((voucher) {
               final voucherNo =
-                  (voucher['billNo'] ?? voucher['voucherNo'] ?? '')
+                  (voucher['billNo'] ?? voucher['recieptNo'] ?? '')
                       .toString()
                       .toLowerCase();
               final clientName =
@@ -431,13 +476,51 @@ class _BillingState extends State<Billing> {
     }
   }
 
+//   Widget _buildStatusChip(String paymentstatus) {
+//   final isPaid = status.toLowerCase() == 'paid';
+
+//   return GestureDetector(
+//     onTap: () async {
+//   if (paymentStatus == 'Unpaid') {
+//     final pickedDate = await showDatePicker(
+//       context: context,
+//       initialDate: DateTime.now(),
+//       firstDate: DateTime(2020),
+//       lastDate: DateTime.now(),
+//     );
+
+//     if (pickedDate != null) {
+//       await _updatePaymentStatus(
+//         collection: collection,
+//         docId: docId,
+//         newStatus: 'Paid',
+//         paidDate: pickedDate,
+//       );
+//     }
+//   }
+//    },
+//   child: Container(
+
+//     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  
+    
+//     child: Text(
+//       isPaid ? 'Paid' : 'Unpaid',
+//       style: isPaid? AppWidget.headerTextFieldStyle().copyWith(fontSize: 11):AppWidget.lightTextFieldStyle().copyWith(fontSize: 11),
+//       ),
+//   ),
+   
+//   );
+// }
+
+
   // ✅ FIXED: No overflow Row
   Widget _buildVoucherCard(Map<String, dynamic> voucher) {
     final docId = voucher['docId']?.toString() ?? '';
     final collection = voucher['collection']?.toString() ?? 'bills';
     final voucherType = voucher['voucherType']?.toString() ?? 'Sales';
     final voucherNo = voucher['billNo']?.toString() ??
-        voucher['voucherNo']?.toString() ??
+        voucher['recieptNo']?.toString() ??
         'N/A';
     final clientName = voucher['clientName']?.toString() ?? 'Unknown';
     final catagory = voucher['parentFolder']?.toString() ?? 'Unknown';
@@ -445,7 +528,10 @@ class _BillingState extends State<Billing> {
     final amount = voucher['grandTotal']?.toString() ??
         voucher['amount']?.toString() ??
         '0';
+        final paymentStatus =
+    voucher['paymentStatus']?.toString() ?? 'Unpaid';
 
+    final isMobile = MediaQuery.of(context).size.width <= 800;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
@@ -458,13 +544,22 @@ class _BillingState extends State<Billing> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
+              
+              Row(
+                children: [
+                  Container(
                 padding: EdgeInsets.all(6),
                 child: Text(
                   "$voucherType on $date",
                   style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 11),
                 ),
               ),
+              // _buildStatusChip(paymentStatus),
+                ],
+              ),
+              isMobile?
+                   Row(
+                children: [
               Container(
                 padding: EdgeInsets.all(6),
                 child: Row(
@@ -477,7 +572,58 @@ class _BillingState extends State<Billing> {
                       child: Row(
                         children: [
                           Icon(Icons.share,
-                              color: const Color.fromARGB(255, 51, 51, 51),
+                              color: AppWidget.lightTextDark,
+                              size: 16),
+                          const SizedBox(
+                            width: 4,
+                          ),
+                         
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+                Container(
+                padding: EdgeInsets.all(6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                       _editVoucher(docId, voucher);
+                      },
+                      child: Row(
+                        children: [
+                          Icon(Icons.edit,
+                              color: AppWidget.lightTextDark,
+                              size: 16),
+                          const SizedBox(
+                            width: 4,
+                          ),
+                        
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+             ],
+              ):    Row(
+                children: [
+              Container(
+                padding: EdgeInsets.all(6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        _shareVoucher(voucher);
+                      },
+                      child: Row(
+                        children: [
+                          Icon(Icons.share,
+                              color: AppWidget.lightTextDark,
                               size: 16),
                           const SizedBox(
                             width: 4,
@@ -494,6 +640,8 @@ class _BillingState extends State<Billing> {
                 ),
               ),
             ],
+              )
+            ],
           ),
           Material(
             elevation: 3,
@@ -501,7 +649,7 @@ class _BillingState extends State<Billing> {
             shadowColor: const Color.fromARGB(255, 29, 29, 29),
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: const Color.fromARGB(255, 255, 255, 255),
                 borderRadius: BorderRadius.circular(12),
 
                 border: Border(
@@ -511,7 +659,14 @@ class _BillingState extends State<Billing> {
                 )),
                 // border: Border.Only(),
               ),
-              child: ListTile(
+              child: GestureDetector(
+                          onSecondaryTap: () => _confirmDeleteVoucher(
+    context,
+    docId,
+    'Voucher #$voucherNo',
+    collection,
+  ),
+                child: ListTile(
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
                 title: Column(
@@ -599,7 +754,7 @@ class _BillingState extends State<Billing> {
                   if (pdfUrl.isNotEmpty) {
                     // ✅ Pass ALL 4 parameters
                     widget.onOpenPdf?.call(
-                        pdfUrl, 'Voucher #$voucherNo', docId, voucherType);
+                        pdfUrl, 'Voucher $voucherNo', docId, voucherType);
                   } else {
                     CustomSnackBar.show(
                       context,
@@ -608,10 +763,12 @@ class _BillingState extends State<Billing> {
                     );
                   }
                 },
+                
                 onLongPress: () => _confirmDeleteVoucher(
                     context, docId, 'Voucher #$voucherNo', collection),
               ),
             ),
+          ),
           ),
         ],
       ),

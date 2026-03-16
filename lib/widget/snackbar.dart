@@ -157,7 +157,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
           opacity: _fadeAnimation,
           child: Material(
             color: const Color.fromARGB(255, 0, 0, 0),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: isMobile? BorderRadius.circular(50): BorderRadius.circular(16),
             child: GestureDetector(
               onTap: () {
                 widget.onTap?.call();
@@ -176,7 +176,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
               child: Container(
                 padding: EdgeInsets.symmetric(
                   horizontal: isMobile ? 12 : 15,
-                  vertical: isMobile ? 10 : 12,
+                  vertical: isMobile ? 20 : 12,
                 ),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -185,7 +185,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                       _getBackgroundColor().withOpacity(1),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(16),
+             borderRadius: isMobile? BorderRadius.circular(50): BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
                       color: const Color.fromARGB(106, 0, 0, 0),
@@ -219,7 +219,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                             child: Icon(
                               _getIcon(),
                               color: const Color.fromARGB(255, 16, 18, 37),
-                              size: isMobile ? 18 : 22,
+                              size: isMobile ? 25 : 22,
                             ),
                           ),
                         );
@@ -232,7 +232,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                         widget.message,
                         style: TextStyle(
                           color: const Color.fromARGB(255, 16, 18, 37),
-                          fontSize: isMobile ? 13 : 15,
+                          fontSize: isMobile ? 15 : 15,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.3,
                         ),
@@ -265,7 +265,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                         child: Icon(
                           Icons.close,
                           color: const Color.fromARGB(255, 16, 18, 37),
-                          size: isMobile ? 14 : 16,
+                          size: isMobile ? 20 : 16,
                         ),
                       ),
                     ),

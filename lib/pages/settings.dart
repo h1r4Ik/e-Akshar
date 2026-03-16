@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/theme_provider.dart';
 
 class Settings extends StatefulWidget {
   const Settings({super.key});
@@ -37,18 +39,17 @@ class _Settingstate extends State<Settings> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("Settings", style: AppWidget.boldTextFieldStyle()),
+        title: Text("Settings", style: AppWidget.boldTextFieldStyle(context: context)),
       ),
       body: SingleChildScrollView(
         child: Container(
-          
-          decoration: const BoxDecoration(
-            color: Color(0xFFf9fdff),
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
             image: DecorationImage(
-              image: AssetImage('assets/security.jpeg'),
+              image: const AssetImage('assets/security.jpeg'),
               alignment: Alignment.bottomLeft,
               fit: BoxFit.none,
-              scale: 2, // change size
+              scale: 2,
               opacity: 0.6,
             ),
           ),
@@ -61,7 +62,7 @@ class _Settingstate extends State<Settings> {
                 ),
                 padding: const EdgeInsets.all(16.0),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(12.0),
                   boxShadow: [
                     BoxShadow(
@@ -77,10 +78,33 @@ class _Settingstate extends State<Settings> {
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
                         const SizedBox(width: 10.0, height: 20.0),
-
-                        Text(
-                          'Theme Prefrence',
-                          style: AppWidget.settingTextFieldStyle(),
+                        Expanded(
+                          child: Text(
+                            'Dark Theme',
+                            style: AppWidget.settingTextFieldStyle(context: context),
+                          ),
+                        ),
+                        Container(
+                          margin: const EdgeInsets.only(left: 140.0),
+                          child: Transform.scale(
+                            scale: 0.7,
+                            child: Consumer<ThemeProvider>(
+                              builder: (context, themeProvider, _) {
+                                return Switch(
+                                  value: themeProvider.isDarkMode,
+                                  activeThumbColor: const Color.fromARGB(
+                                    255,
+                                    141,
+                                    198,
+                                    251,
+                                  ),
+                                  onChanged: (value) {
+                                    themeProvider.setDarkMode(value);
+                                  },
+                                );
+                              },
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -94,7 +118,7 @@ class _Settingstate extends State<Settings> {
                 ),
                 padding: const EdgeInsets.all(16.0),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(12.0),
                   boxShadow: [
                     BoxShadow(
@@ -113,7 +137,7 @@ class _Settingstate extends State<Settings> {
                         Container(
                           child: Text(
                             'Notifications',
-                            style: AppWidget.settingTextFieldStyle(),
+                            style: AppWidget.settingTextFieldStyle(context: context),
                           ),
                         ),
                         Container(
@@ -147,7 +171,7 @@ class _Settingstate extends State<Settings> {
                 ),
                 padding: const EdgeInsets.all(16.0),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(12.0),
                   boxShadow: [
                     BoxShadow(
@@ -166,7 +190,7 @@ class _Settingstate extends State<Settings> {
 
                         Text(
                           'Font Size',
-                          style: AppWidget.settingTextFieldStyle(),
+                          style: AppWidget.settingTextFieldStyle(context: context),
                         ),
                       ],
                     ),
@@ -182,7 +206,7 @@ class _Settingstate extends State<Settings> {
                   children: [
                     Text(
                       'Security & Privacy',
-                      style: AppWidget.boldTextFieldStyle(),
+                      style: AppWidget.boldTextFieldStyle(context: context),
                       textAlign: TextAlign.left,
                     ),
                   ],
@@ -195,7 +219,7 @@ class _Settingstate extends State<Settings> {
                 ),
                 padding: const EdgeInsets.all(16.0),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(12.0),
                   boxShadow: [
                     BoxShadow(
@@ -214,7 +238,7 @@ class _Settingstate extends State<Settings> {
                         Container(
                           child: Text(
                             'Biometric Authentication',
-                            style: AppWidget.settingTextFieldStyle(),
+                            style: AppWidget.settingTextFieldStyle(context: context),
                           ),
                         ),
 
@@ -246,7 +270,7 @@ class _Settingstate extends State<Settings> {
                         Container(
                           child: Text(
                             'Fingerprint | Face',
-                            style: AppWidget.settingsubTextFieldStyle(),
+                            style: AppWidget.settingsubTextFieldStyle(context: context),
                           ),
                         ),
                       ],
@@ -262,7 +286,7 @@ class _Settingstate extends State<Settings> {
                 ),
                 padding: const EdgeInsets.all(16.0),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(12.0),
                   boxShadow: [
                     BoxShadow(
@@ -281,7 +305,7 @@ class _Settingstate extends State<Settings> {
                         Container(
                           child: Text(
                             'Keep Amount Masked',
-                            style: AppWidget.settingTextFieldStyle(),
+                            style: AppWidget.settingTextFieldStyle(context: context),
                           ),
                         ),
 
@@ -312,7 +336,7 @@ class _Settingstate extends State<Settings> {
                         Container(
                           child: Text(
                             'Recommendrd to hide money ammount',
-                            style: AppWidget.settingsubTextFieldStyle(),
+                            style: AppWidget.settingsubTextFieldStyle(context: context),
                           ),
                         ),
                       ],

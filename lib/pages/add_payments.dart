@@ -3,9 +3,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:flutter/services.dart';
-import 'package:e_akshar/widget/snakebar.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 import '../services/payment_pdf_service.dart'; // Adjust path
 import 'package:jumping_dot/jumping_dot.dart';
+import 'dart:ui';
 
 class AddPayment extends StatefulWidget {
   final String? paymentId;
@@ -30,6 +31,10 @@ class _AddPaymentState extends State<AddPayment> {
   final _remarksController = TextEditingController();
   final _clientGstinController = TextEditingController();
   final _clientAddressController = TextEditingController();
+  final _clientPinController = TextEditingController();
+  final _clientCityController = TextEditingController();
+  final _clientStateController = TextEditingController();
+  final _clientCPSController = TextEditingController();
 
   bool _isGeneratingPdf = false;
 
@@ -84,6 +89,18 @@ class _AddPaymentState extends State<AddPayment> {
     });
   }
 
+static String formatCityPinState({
+  String city = '',
+  String pin = '',
+  String state = '',
+}) {
+  final cityPin = city.isNotEmpty && pin.isNotEmpty ? '$city-$pin' : '';
+  final formatted = cityPin.isNotEmpty && state.isNotEmpty 
+      ? '$cityPin, $state' 
+      : cityPin.isNotEmpty ? cityPin : state;
+  return formatted.trim();
+}
+
   // ✅ LOAD LEDGERS (Debtors)
   Future<void> _loadLedgers() async {
     try {
@@ -98,6 +115,9 @@ class _AddPaymentState extends State<AddPayment> {
             'name': data['name']?.toString() ?? 'Unknown',
             'gstin': data['salesTaxNo']?.toString() ?? '',
             'address': data['address']?.toString() ?? '',
+            'city': data['city']?.toString() ?? '',
+            'pin': data['pin']?.toString() ?? '',
+            'state': data['state']?.toString() ?? '',
             'parentFolder': data['parentFolder']?.toString() ?? 'Uncategorized',
             'openingBalance': (data['openingBalance'] ?? 0).toDouble(),
           };
@@ -116,7 +136,7 @@ class _AddPaymentState extends State<AddPayment> {
       final snapshot = await FirebaseFirestore.instance
           .collection('payments')
           .where('voucherType', isEqualTo: 'Payment')
-          .orderBy('voucherNo', descending: true)
+          .orderBy('recieptNo', descending: true)
           .limit(1)
           .get();
 
@@ -124,7 +144,7 @@ class _AddPaymentState extends State<AddPayment> {
 
       if (snapshot.docs.isNotEmpty) {
         final lastVoucherNo =
-            snapshot.docs.first.data()['voucherNo']?.toString() ?? '0';
+            snapshot.docs.first.data()['recieptNo']?.toString() ?? '0';
         // Extract number from formats like "INV001", "001", or "1"
         final match = RegExp(r'\d+').firstMatch(lastVoucherNo);
         if (match != null) {
@@ -151,11 +171,11 @@ class _AddPaymentState extends State<AddPayment> {
   }
 
   // ✅ CHECK FOR DUPLICATE VOUCHER NUMBERS
-  Future<bool> _isDuplicateVoucherNumber(String voucherNo) async {
+  Future<bool> _isDuplicateVoucherNumber(String recieptNo) async {
     try {
       final snapshot = await FirebaseFirestore.instance
           .collection('payments')
-          .where('voucherNo', isEqualTo: voucherNo)
+          .where('recieptNo', isEqualTo: recieptNo)
           .get();
 
       // If in edit mode, exclude the current payment from duplicate check
@@ -179,6 +199,15 @@ class _AddPaymentState extends State<AddPayment> {
       _selectedLedgerId = ledger['id']?.toString() ?? '';
       _clientGstinController.text = ledger['gstin']?.toString() ?? '';
       _clientAddressController.text = ledger['address']?.toString() ?? '';
+      _clientCityController.text = ledger['city']?.toString() ?? '';
+      _clientCPSController.text=
+      formatCityPinState(
+  city: (ledger['city'] ?? '').toString(),
+  pin: (ledger['pin'] ?? '').toString(),
+  state: (ledger['state'] ?? '').toString(),
+);
+      _clientPinController.text = ledger['pPin']?.toString() ?? '';
+      _clientStateController.text = ledger['state']?.toString() ?? '';
       _selectedParentFolder =
           ledger['parentFolder']?.toString() ?? 'Uncategorized';
       _isLoadingBills = true;
@@ -247,11 +276,19 @@ class _AddPaymentState extends State<AddPayment> {
   }
 
   void _loadPaymentData(Map<String, dynamic> data) {
-    _voucherNoController.text = data['voucherNo'] ?? '';
+    _voucherNoController.text = data['recieptNo'] ?? '';
     _dateController.text = data['date'] ?? '';
     _clientNameController.text = data['clientName'] ?? '';
     _clientGstinController.text = data['clientGstin'] ?? '';
     _clientAddressController.text = data['clientAddress'] ?? '';
+    _clientCityController.text = data['clientCity'] ?? '';
+    _clientPinController.text = data['clientPin'] ?? '';
+    _clientStateController.text = data['clientState'] ?? '';
+    _clientCPSController.text =formatCityPinState(
+  city: (data['clientCity'] ?? '').toString(),
+  pin: (data['clientPin'] ?? '').toString(),
+  state: (data['clientState'] ?? '').toString(),
+);
     _amountController.text = data['amount']?.toString() ?? '';
     _remarksController.text = data['remarks'] ?? '';
     _selectedPaymentMode = data['paymentMode'] ?? 'Cash';
@@ -296,26 +333,30 @@ class _AddPaymentState extends State<AddPayment> {
 
     try {
       final amount = double.parse(_amountController.text);
-      String billNo = 'General Payment';
+      String billRefNo = 'General Payment';
 
       if (_selectedBillId.isNotEmpty) {
         final matchingBill =
             _pendingBills.where((b) => b['id'] == _selectedBillId).toList();
         if (matchingBill.isNotEmpty) {
-          billNo = matchingBill.first['billNo']?.toString() ?? 'N/A';
+          billRefNo = matchingBill.first['billNo']?.toString() ?? 'N/A';
           billAmount = matchingBill.first['billAmount']?.toString() ?? '0';
         }
       }
 
       final paymentData = {
-        'voucherNo': _voucherNoController.text,
+        'recieptNo': _voucherNoController.text,
         'date': _dateController.text,
         'ledgerId': _selectedLedgerId,
         'clientName': _clientNameController.text,
         'clientGstin': _clientGstinController.text,
         'clientAddress': _clientAddressController.text,
+        'clientCity': _clientCityController.text,
+        'clientPin': _clientPinController.text,
+        'clientState': _clientStateController.text,
+        'clientCPS': _clientCPSController.text,
         'billId': _selectedBillId.isEmpty ? null : _selectedBillId,
-        'billNo': billNo,
+        'billRefNo': billRefNo,
         'amount': amount,
         'paymentMode': _selectedPaymentMode,
         'remarks': _remarksController.text,
@@ -341,22 +382,23 @@ class _AddPaymentState extends State<AddPayment> {
 
       // Generate + Upload PDF
       final pdfBytes = await PaymentPdfService.generatePaymentReceipt(
-        voucherNo: _voucherNoController.text,
+        recieptNo: _voucherNoController.text,
         date: _dateController.text,
         updatedAt: updatedAt,
         clientName: _clientNameController.text,
         clientGstin: _clientGstinController.text,
         clientAddress: _clientAddressController.text,
+        clientCPS: _clientCPSController.text,
         amount: _amountController.text,
         paymentMode: _selectedPaymentMode,
         remarks: _remarksController.text,
-        billNo: billNo,
+        billRefNo: billRefNo,
         billAmount: billAmount,
       );
 
       final pdfUrl = await PaymentPdfService.uploadPaymentPdfToFirebase(
         pdfBytes: pdfBytes,
-        voucherNo: _voucherNoController.text,
+        recieptNo: _voucherNoController.text,
         clientName: _clientNameController.text,
       );
 
@@ -467,9 +509,11 @@ class _AddPaymentState extends State<AddPayment> {
             //   backgroundColor: Colors.white,
             //   elevation: 0,
             // ),
-            body: SingleChildScrollView(
+            body: Stack(
+              children: [
+                     SingleChildScrollView(
               child: Container(
-                margin: const EdgeInsets.all(20),
+                margin: const EdgeInsets.only(top: 50, left: 20, right: 20, bottom: 16),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -702,7 +746,7 @@ class _AddPaymentState extends State<AddPayment> {
                               child: Text('General Payment (No specific bill)'),
                             ),
                             ..._pendingBills.map((bill) {
-                              final billNo =
+                              final billRefNo =
                                   bill['billNo']?.toString() ?? 'N/A';
                               final date = bill['date']?.toString() ?? '';
                               final outstanding =
@@ -712,7 +756,7 @@ class _AddPaymentState extends State<AddPayment> {
                               return DropdownMenuItem<String>(
                                 value: bill['id']?.toString() ?? '',
                                 child: Text(
-                                  '$billNo - $date | Outstanding: ₹${outstanding.toStringAsFixed(2)}',
+                                  '$billRefNo - $date | Outstanding: ₹${outstanding.toStringAsFixed(2)}',
                                   style: const TextStyle(fontSize: 13),
                                 ),
                               );
@@ -831,40 +875,85 @@ class _AddPaymentState extends State<AddPayment> {
                           //   ),
                           //   child: const Text('Cancel'),
                           // ),
-                          // SizedBox(width: 20),
-                          ElevatedButton.icon(
-                            onPressed: _isGeneratingPdf ? null : _savePayment,
-                            icon: _isGeneratingPdf
-                                ? SizedBox(
-                                    width: 16,
-                                    height: 16,
-                                    child: JumpingDots(
-                                      color: Colors.grey,
-                                      numberOfDots: 4,
-                                      innerPadding: 2,
-                                    ),
-                                  )
-                                : null,
-                            label: Text(_isGeneratingPdf
-                                ? 'Generating PDF...'
-                                : (isEditMode
-                                    ? 'Update Payment'
-                                    : 'Save Payment')),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF1A2D90),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 24, vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(25)),
-                            ),
-                          ),
-                        ],
+                   ],
                       ),
                     ],
                   ),
                 ),
               ),
+            ),
+             
+                         Positioned(
+                 right: 10,
+                  child: 
+                    SizedBox(
+                                height: 40,
+                                width: 150,
+                                child: 
+                               Container(
+                   decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color.fromARGB(255, 152, 152, 152), width: 1),
+                   ),
+             
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.35),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white.withOpacity(0.2)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withOpacity(0.08),
+                                blurRadius: 16,
+                                offset: Offset(0, 4),
+                              ),
+                            ],
+                          ),child:
+                            
+                            
+                                       GestureDetector(
+                                      onTap: _savePayment,
+                                      child:
+                                     Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+ if(_isGeneratingPdf)
+                                 SizedBox(
+                                    width: 100,
+                                    height: 8,
+                                    child: JumpingDots(
+                                      color: const Color.fromARGB(255, 56, 56, 56),
+                                      numberOfDots: 4,
+                                      innerPadding: 0.7,
+                                    ),
+                                  )
+                                else
+                                          
+                                             
+                                          Text('Generate',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                color: const Color.fromARGB(
+                                                    255, 39, 39, 39),
+                                              )),
+                                        ],
+                                      ),
+                                    ),
+                                      ),
+                                  ),
+                              
+                            
+                ),
+                ),
+                ),
+                    ),
+                
+           
+            ], 
             ),
           ),
         ),

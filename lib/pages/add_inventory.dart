@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:random_string/random_string.dart';
 import 'package:e_akshar/services/database.dart';
-import 'package:e_akshar/widget/snakebar.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 
 class AddInventory extends StatefulWidget {
   const AddInventory({super.key});

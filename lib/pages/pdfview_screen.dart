@@ -4,12 +4,14 @@ import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
 import 'package:e_akshar/services/pdf_download_service.dart';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
-import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 // import 'package:whatsapp_share/whatsapp_share.dart';
-import 'package:e_akshar/widget/snakebar.dart';
-
+import 'package:e_akshar/widget/snackbar.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
+import 'package:http/http.dart' as http;
+import 'package:printing/printing.dart';
+import 'package:pdf/pdf.dart';
 class PdfViewScreen extends StatefulWidget {
   final String? pdfUrl;
   final String title;
@@ -32,7 +34,7 @@ class PdfViewScreen extends StatefulWidget {
 
 class _PdfViewScreenState extends State<PdfViewScreen> {
   final GlobalKey<SfPdfViewerState> _pdfViewerKey = GlobalKey();
-
+   Map<String, dynamic> get _voucherData => widget.voucherData ?? {};
   void _editVoucher(String docId, Map<String, dynamic> voucherData) async {
     final voucherType = voucherData['voucherType']?.toString() ?? 'Sales';
 
@@ -47,53 +49,9 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
       ),
     );
     if (mounted) setState(() {}); // Refresh if needed
-    debugPrint('✅ Edit navigated: $voucherType / $docId');
+    debugPrint('Edit navigated: $voucherType / $docId');
   }
 
-  Future<void> _downloadPdf() async {
-    try {
-      CustomSnackBar.show(
-        context,
-        message: 'Downloading PDF...',
-        type: SnackBarType.warning,
-      );
-
-      final fileName = '${widget.title.replaceAll(' ', '_')}.pdf';
-      final filePath = await PdfDownloadService.downloadAndSavePdf(
-        pdfUrl: widget.pdfUrl!,
-        fileName: fileName,
-        saveToDownloads: true,
-      );
-
-      if (!mounted) return;
-
-      if (filePath != null) {
-        CustomSnackBar.show(
-          context,
-          message: '✅ PDF saved to Downloads: $fileName',
-          type: SnackBarType.success,
-          onTap: () {
-            _openFileLocation(filePath);
-          },
-        );
-      } else {
-        CustomSnackBar.show(
-          context,
-          message: '❌ Failed to save PDF. Check permissions.',
-          type: SnackBarType.error,
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      CustomSnackBar.show(
-        context,
-        message: '❌ Download Failed: $e',
-        type: SnackBarType.error,
-      );
-    }
-  }
-
-// Method to open file location in file explorer
   Future<void> _openFileLocation(String filePath) async {
     // debugPrint('📂 Opening file location...');
     // debugPrint('📄 File path: $filePath');
@@ -106,7 +64,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
       ProcessResult result;
 
       if (Platform.isWindows) {
-        debugPrint('🪟 Using Windows command...');
+        debugPrint('Using Windows command...');
         result = await Process.run('cmd', ['/c', 'start', '', directory]);
         debugPrint('Exit code: ${result.exitCode}');
         debugPrint('Output: ${result.stdout}');
@@ -117,33 +75,187 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         result = await Process.run('xdg-open', [directory]);
       }
     } catch (e, stackTrace) {
-      debugPrint('❌ Error: $e');
+      debugPrint('Error: $e');
       debugPrint('Stack: $stackTrace');
     }
   }
+    Future<void> _sharePdf() async {
+    if (widget.pdfUrl == null) return;
+    
+    CustomSnackBar.show(
+      context,
+      message: 'Sharing PDF...',
+      type: SnackBarType.warning,
+    );
 
-  Future<void> _sharePdf() async {
     try {
+      final localPath = await _downloadPdf(widget.pdfUrl!);
+      if (localPath != null) {
+        await Share.shareXFiles(
+          [XFile(localPath, mimeType: 'application/pdf')],
+          text: '${widget.title}\nShared from Akshar Depo',
+          subject: widget.title,
+        );
+      } else {
+        CustomSnackBar.show(
+          context,
+          message: 'Failed to prepare PDF for sharing',
+          type: SnackBarType.error,
+        );
+      }
+    } catch (e) {
+      debugPrint('Share failed: $e');
       CustomSnackBar.show(
         context,
-        message: 'Preparing to share...',
-        type: SnackBarType.info,
+        message: 'Share failed: $e',
+        type: SnackBarType.error,
+      );
+    }
+  }
+
+Future<void> _downloadPdfToDownloads() async {
+  if (widget.pdfUrl == null) return;
+  
+  CustomSnackBar.show(
+    context,
+    message: 'Downloading to Downloads folder...',
+    type: SnackBarType.warning,
+  );
+
+  try {
+    final downloadsPath = await _getDownloadsDirectory();
+    if (downloadsPath == null) {
+      throw Exception('Downloads folder not accessible');
+    }
+
+    final fileName = '${widget.title.replaceAll(RegExp(r'[^\w\s-]'), '')}.pdf';
+    final filePath = p.join(downloadsPath, fileName);
+    final file = File(filePath);
+    
+    final response = await http.get(Uri.parse(widget.pdfUrl!));
+    
+    if (response.statusCode == 200) {
+      await file.writeAsBytes(response.bodyBytes);
+      
+      // Open folder on desktop
+      if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+        _openFileLocation(filePath);
+      }
+      
+      CustomSnackBar.show(
+        context,
+        message: '✅ Saved to Downloads:\n$fileName',
+        type: SnackBarType.success,
+      );
+    } else {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+  } catch (e) {
+    CustomSnackBar.show(
+      context,
+      message: 'Download failed: $e',
+      type: SnackBarType.error,
+    );
+  }
+}
+
+// ✅ NEW: Get proper Downloads folder
+Future<String?> _getDownloadsDirectory() async {
+  try {
+    if (Platform.isAndroid) {
+      // Android Downloads folder
+      final directory = await getExternalStorageDirectory();
+      return p.join(directory!.path.split('/Android')[0], 'Download');
+    } else if (Platform.isIOS) {
+      // iOS Downloads (Documents)
+      return (await getApplicationDocumentsDirectory()).path;
+    } else if (Platform.isWindows) {
+      // Windows Downloads
+      return Platform.environment['USERPROFILE']! + 
+             '\\Downloads';
+    } else if (Platform.isMacOS) {
+      // macOS Downloads
+      return p.join(
+        Platform.environment['HOME']!, 
+        'Downloads'
+      );
+    } else if (Platform.isLinux) {
+      // Linux Downloads
+      return p.join(
+        Platform.environment['HOME']!, 
+        'Downloads'
+      );
+    }
+  } catch (e) {
+    debugPrint('Downloads path error: $e');
+  }
+  return null;
+}
+Future<String?> _downloadPdf(String url) async {
+  try {
+    final directory = await getTemporaryDirectory();
+    final fileName = p.basename(url).toLowerCase();
+    final voucherNo= _voucherData['billNo']?.toString() ??
+        _voucherData['reciptNo']?.toString() ?? DateTime.now().millisecondsSinceEpoch;
+    final cleanFileName = fileName.endsWith('.pdf') 
+        ? fileName 
+        : 'Voucher_${_voucherData['clientName']}_$voucherNo.pdf';
+    
+    final file = File(p.join(directory.path, cleanFileName));
+    final response = await http.get(Uri.parse(url));
+    
+    if (response.statusCode == 200) {
+      await file.writeAsBytes(response.bodyBytes);
+      debugPrint('✅ PDF downloaded: ${file.absolute.path}');
+      return file.absolute.path; // ✅ Absolute path for desktop
+    }
+  } catch (e) {
+    debugPrint('❌ Download failed: $e');
+  }
+  return null;
+}
+  Future<void> _printPdf() async {
+    try {
+      if (widget.pdfUrl == null) {
+        CustomSnackBar.show(
+          context,
+          message: 'No PDF available to print',
+          type: SnackBarType.error,
+        );
+        return;
+      }
+
+      CustomSnackBar.show(
+        context,
+        message: 'Loading PDF for printing...',
+        type: SnackBarType.warning,
       );
 
-      final fileName = 'shared_${widget.title}.pdf';
-      final filePath = await PdfDownloadService.downloadPdfToTemp(
+      final fileName = '${widget.title.replaceAll(' ', '_')}.pdf';
+      final pdfBytes = await PdfDownloadService.downloadAndSavePdf(
         pdfUrl: widget.pdfUrl!,
         fileName: fileName,
+        saveToDownloads: false,
       );
 
       if (!mounted) return;
 
-      if (filePath != null) {
-        _shareViaOtherApps(filePath);
+      if (pdfBytes != null) {
+        await Printing.layoutPdf(
+          onLayout: (PdfPageFormat format) async {
+            final file = File(pdfBytes);
+            return file.readAsBytes();
+          },
+          name: widget.title,
+        );
+
+        if (!mounted) return;
+        
       } else {
+        if (!mounted) return;
         CustomSnackBar.show(
           context,
-          message: '❌ Failed to prepare file for sharing',
+          message: 'Failed to load PDF for printing',
           type: SnackBarType.error,
         );
       }
@@ -151,7 +263,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
       if (!mounted) return;
       CustomSnackBar.show(
         context,
-        message: 'Share failed: $e',
+        message: 'Print failed: $e',
         type: SnackBarType.error,
       );
     }
@@ -229,15 +341,16 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
             tooltip: 'Edit Voucher',
             onPressed: widget.docId != null && widget.voucherData != null
                 ? () => _editVoucher(widget.docId!, widget.voucherData!)
-                : null, // ✅ Disabled when no data
+                : null, 
           ),
 
-          // Download Button
-          IconButton(
-            icon: const Icon(Icons.download, color: Colors.grey, size: 20),
-            tooltip: 'Download PDF',
-            onPressed: _downloadPdf,
-          ),
+            // Download Button
+            IconButton(
+              icon: const Icon(Icons.download, color: Colors.grey, size: 20),
+              tooltip: 'Download PDF',
+             onPressed: _downloadPdfToDownloads,  // Calls when button is actually pressed
+  
+            ),
 
           // Share Button
           IconButton(
@@ -246,20 +359,21 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
             onPressed: _sharePdf,
           ),
 
-          // // Refresh Button (CORRECTED - no refresh method exists)
-          //   IconButton(
-          //     icon: const Icon(Icons.refresh, color: Colors.grey, size: 20),
-          //     tooltip: 'Reload PDF',
-          //     onPressed: () {
-          //       // Force rebuild by changing key
-          //         setState(() {
-          //         = GlobalKey<SfPdfViewerState>();
-          //       });
-          //       ScaffoldMessenger.of(context).showSnackBar(
-          //         const SnackBar(content: Text('PDF reloaded')),
-          //       );
-          //     },
-          //   ),
+           // Print Button
+          IconButton(
+            icon: const Icon(Icons.print, color: Colors.grey, size: 20),
+            tooltip: 'Print PDF',
+            onPressed: _printPdf,
+          ),
+
+          // Refresh Button (CORRECTED - no refresh method exists)
+            IconButton(
+              icon: const Icon(Icons.refresh, color: Colors.grey, size: 20),
+              tooltip: 'Reload PDF',
+              onPressed:  () => setState(() {}),
+              
+              
+            ),
         ],
       ),
       body: SfPdfViewer.network(
@@ -270,7 +384,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         onDocumentLoadFailed: (PdfDocumentLoadFailedDetails details) {
           CustomSnackBar.show(
             context,
-            message: 'PDF load failed',
+            message: 'PDF load failed, Check your Internet Connection!',
             type: SnackBarType.error,
           );
           return;

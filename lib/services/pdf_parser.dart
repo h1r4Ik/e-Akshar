@@ -164,7 +164,9 @@ class PdfParser {
         if (l.length < 2) continue;
         // Skip obvious GSTIN/date-only lines
         if (gstinReg.hasMatch(l.replaceAll(' ', '')) &&
-            l.replaceAll(' ', '').length == 15) continue;
+            l.replaceAll(' ', '').length == 15) {
+          continue;
+        }
         if (dateReg.hasMatch(l) && l.trim().length <= 10) continue;
 
         // build multi-line candidates
@@ -212,8 +214,9 @@ class PdfParser {
             String rate = '';
             if (numsBefore.isNotEmpty) {
               qty = numsBefore.last;
-              if (numsBefore.length >= 2)
+              if (numsBefore.length >= 2) {
                 rate = numsBefore[numsBefore.length - 2];
+              }
             }
 
             products.add({
@@ -232,9 +235,9 @@ class PdfParser {
         }
 
         if (matched) {
-          if (matchedCandidateIndex == 0)
+          if (matchedCandidateIndex == 0) {
             idx += 2;
-          else if (matchedCandidateIndex == 1) idx += 1;
+          } else if (matchedCandidateIndex == 1) idx += 1;
         }
       }
 
