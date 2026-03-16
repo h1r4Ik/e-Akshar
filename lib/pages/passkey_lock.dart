@@ -191,7 +191,14 @@ class _PasskeyLockState extends State<PasskeyLock> {
           child: Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-            color: const Color.fromARGB(55, 0, 0, 0),
+            color: const Color.fromARGB(255, 255, 255, 255),
+            boxShadow: [
+              BoxShadow(
+                color: const Color.fromARGB(106, 0, 0, 0),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
             borderRadius: BorderRadius.circular(30),),
             width: 500,
             child: Column(
