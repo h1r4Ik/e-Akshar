@@ -103,3 +103,89 @@ class AppWidget {
     );
   }
 } 
+
+class FontWidget{
+   static double getNameSize(String text, double maxFont, double minFont) {
+  if (text.length <= 40) return maxFont;
+  if (text.length <= 45) return maxFont - 1;
+  if (text.length <= 50) return maxFont - 2;
+  if (text.length <= 55) return maxFont - 3;
+  return minFont;
+}
+
+  static double getAddressSize(String text, double maxFont, double minFont) {
+  if (text.length <= 40) return maxFont;
+  if (text.length <= 50) return maxFont - 1;
+  if (text.length <= 60) return maxFont - 2;
+  if (text.length <= 70) return maxFont - 3;
+  if (text.length <= 80) return maxFont - 4;
+  return minFont;
+}
+
+  static double getCitySize(String text, double maxFont, double minFont) {
+  if (text.length <= 40) return maxFont;
+  if (text.length <= 50) return maxFont - 1;
+  if (text.length <= 60) return maxFont - 2;
+  return minFont;
+}
+
+  static double getLRSize(String text, double maxFont, double minFont) {
+  if (text.length <= 15) return maxFont;
+  if (text.length <= 20) return maxFont - 1;
+  if (text.length <= 25) return maxFont - 2;
+  return minFont;
+}
+
+  static double getProductDescriptSize(String text, double maxFont, double minFont) {
+  if (text.length <= 30) return maxFont;
+  if (text.length <= 35) return maxFont - 1;
+  if (text.length <= 40) return maxFont - 2;
+  if (text.length <= 45) return maxFont - 2;
+  if (text.length <= 50) return maxFont - 2;
+  return minFont;
+}
+
+  static double getHSNSize(String text, double maxFont, double minFont) {
+  if (text.length <= 6) return maxFont;
+  if (text.length <= 8) return maxFont - 1;
+  if (text.length <= 10) return maxFont - 2;
+  if (text.length <= 12) return maxFont - 3;
+  if (text.length <= 14) return maxFont - 4;
+  if (text.length > 14) return maxFont - 5;
+  return minFont;
+}
+
+  static double getQtySize(String text, double maxFont, double minFont) {
+  if (text.length <= 2) return maxFont;
+  if (text.length <= 3) return maxFont - 1;
+  if (text.length <= 4) return maxFont - 2;
+  if (text.length <= 5) return maxFont - 3;
+  return minFont;
+}
+  static double getRateSize(String text, double maxFont, double minFont) {
+  if (text.length <= 6) return maxFont;
+  if (text.length <= 7) return maxFont - 1;
+  if (text.length <= 8) return maxFont - 2;
+  if (text.length <= 9) return maxFont - 3;
+  if (text.length <= 10) return maxFont - 4;
+  return minFont;
+}
+
+  static double getAmountSize(String text, double maxFont, double minFont) {
+  if (text.length <= 8) return maxFont;
+  if (text.length <= 9) return maxFont - 1;
+  if (text.length <= 10) return maxFont - 2;
+  if (text.length <= 11) return maxFont - 3;
+  if (text.length <= 12) return maxFont - 4;
+  return minFont;
+}
+
+  static double getFooterSize(String text, double maxFont, double minFont) {
+  if (text.length <= 9) return maxFont;
+  if (text.length <= 10) return maxFont - 1;
+  if (text.length <= 11) return maxFont - 2;
+  if (text.length <= 12) return maxFont - 3;
+  if (text.length <= 13) return maxFont - 4;
+  return minFont;
+}
+}

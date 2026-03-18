@@ -8,8 +8,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:e_akshar/widget/widget_support.dart';
 
 // For loading assets
+
 
 class PdfGenerator {
   static String _numberToWords(int number) {
@@ -156,8 +158,11 @@ class PdfGenerator {
 // Only real product pages
 final paginatedProducts = _paginateProducts(products, itemsPerPage);
 
+const int pageSize = 15;
 
-final bool forceExtraSummaryPage =products.length>=8 && products.length<=15; 
+final int remainder = products.length % pageSize;
+
+final bool forceExtraSummaryPage = remainder >= 10;
 
 
 final int totalPages =
@@ -174,6 +179,7 @@ final int totalPages =
       isForcedLastPage
           ? <Map<String, String>>[] // blank grid on extra page
           : paginatedProducts[pageNum];
+          
 
   pdf.addPage(
     pw.MultiPage(
@@ -324,6 +330,7 @@ final int totalPages =
     }
     return pages;
   }
+ 
 
   // ---------- HEADER (TOP STRIP) ----------
   static pw.Widget _buildHeader(pw.MemoryImage logoImage) {
@@ -412,6 +419,7 @@ final int totalPages =
     );
   }
 
+
   // ---------- PARTY & BILL BLOCK ----------
   static pw.Widget _buildPartyAndBillBlock(
       String clientName,
@@ -421,6 +429,7 @@ final int totalPages =
       String billNo,
       String lrNo,
       String date) {
+        
     return pw.Container(
       height: 100,
       padding: const pw.EdgeInsets.only(top: 6, bottom: 6),
@@ -453,7 +462,7 @@ final int totalPages =
                         child: pw.Text(
                           clientName,
                           maxLines: 1,
-                          style: const pw.TextStyle(fontSize: 10),
+                          style:pw.TextStyle(fontSize: FontWidget.getNameSize(clientName, 10, 8)),
                         ),
                       ),
                     ],
@@ -467,7 +476,7 @@ final int totalPages =
                     child: pw.Text(
                       clientAddress,
                       maxLines: 1,
-                      style: const pw.TextStyle(fontSize: 8),
+                      style: pw.TextStyle(fontSize: FontWidget.getAddressSize(clientAddress, 10, 6)),
                     ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
@@ -480,7 +489,7 @@ final int totalPages =
                     child: pw.Text(
                       clientCPS, 
                       maxLines: 1,
-                      style: const pw.TextStyle(fontSize: 9),
+                      style: pw.TextStyle(fontSize: FontWidget.getCitySize(clientCPS, 10, 8)),
                     ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
@@ -497,7 +506,7 @@ final int totalPages =
                         child: pw.Text(
                           clientGstin,
                           maxLines: 1,
-                          style: const pw.TextStyle(fontSize:9),
+                          style: const pw.TextStyle(fontSize:10),
                         ),
                       ),
                     ],
@@ -567,7 +576,7 @@ final int totalPages =
                       ),
                       pw.Text(
                         lrNo,
-                        style: const pw.TextStyle(fontSize: 11),
+                        style: pw.TextStyle(fontSize: FontWidget.getLRSize(lrNo, 11, 8)),
                       ),
                     ],
                   ),
@@ -585,18 +594,24 @@ static pw.Widget _buildItemsGrid({
   required List<Map<String, String>> products,
   int startingIndex = 0,
   double minHeight = 275,
-  double maxHeight = 275,
 }) {
   // 1️⃣ Decide how many rows this page can show
-  const rowsPerPage = 15;
+
+final int pageSize = 15;
+
+// how many items are in current page
+final remainder = products.length % pageSize;
+
+// how many empty rows needed to fill the page
+final int emptyCount = remainder == 0 ? 0 : pageSize - remainder;
 
 final displayProducts = [
   ...products,
   ...List.generate(
-    products.length>9 && products.length <15  ? 15 - products.length : 0,
+    emptyCount,
     (_) => <String, String>{},
   ),
-].take(15).toList();
+];
 
 
 
@@ -649,7 +664,7 @@ final displayProducts = [
                     alignment: pw.Alignment.centerLeft,
                     child: pw.Text(
                       product['description'] ?? '',
-                      style: const pw.TextStyle(fontSize: 11),
+                      style: pw.TextStyle(fontSize:FontWidget.getProductDescriptSize(product['description'] ?? '', 11, 8)),
                     ),
                   );
                 }),
@@ -672,7 +687,7 @@ final displayProducts = [
                   alignment: pw.Alignment.center,
                   child: pw.Text(
                     product['hsn'] ?? '',
-                    style: const pw.TextStyle(fontSize: 10),
+                    style: pw.TextStyle(fontSize: FontWidget.getHSNSize(product['hsn'] ?? '', 10, 8)),
                   ),
                 );
               }),
@@ -694,7 +709,7 @@ final displayProducts = [
                   alignment: pw.Alignment.center,
                   child: pw.Text(
                     product['qty'] ?? '',
-                    style: const pw.TextStyle(fontSize: 11),
+                    style: pw.TextStyle(fontSize: FontWidget.getQtySize(product['qty'] ?? '', 11, 8)),
                   ),
                 );
               }),
@@ -717,7 +732,7 @@ final displayProducts = [
                   alignment: pw.Alignment.center,
                   child: pw.Text(
                     product['rate'] ?? '',
-                    style: const pw.TextStyle(fontSize: 11),
+                    style: pw.TextStyle(fontSize: FontWidget.getRateSize(product['rate'] ?? '', 11, 7)),
                   ),
                 );
               }),
@@ -739,7 +754,7 @@ final displayProducts = [
                   alignment: pw.Alignment.center,
                   child: pw.Text(
                     product['amount'] ?? '',
-                    style: const pw.TextStyle(fontSize: 11),
+                    style: pw.TextStyle(fontSize: FontWidget.getAmountSize(product['amount'] ?? '', 11, 8)),
                   ),
                 );
               }),
@@ -805,28 +820,30 @@ final displayProducts = [
                     style: const pw.TextStyle(fontSize: 11),
                   ),
                   pw.Spacer(),
-                  pw.Container(
-                    height: 25,
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(width: 1, color: PdfColors.black),
-                    ),
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 8),
-                    child: pw.Row(
-                      children: [
-                        pw.Text(
-                          'Rupees',
-                          style: const pw.TextStyle(fontSize: 11),
-                        ),
-                        pw.SizedBox(width: 12),
-                        pw.Text(
-                          convertToWords(grandTotal),
-                          softWrap: true,
-                          style: const pw.TextStyle(fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+       pw.Container(
+  height: 35,
+  decoration: pw.BoxDecoration(
+    border: pw.Border.all(width: 1, color: PdfColors.black),
+  ),
+  padding: const pw.EdgeInsets.symmetric(horizontal: 8,vertical: 4),
+  child: pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Text(
+        'Rupees',
+        style:  pw.TextStyle(fontSize: 11,fontWeight: pw.FontWeight.bold),
+      ),
+      pw.SizedBox(width: 10),
+
+      pw.Expanded(
+        child: pw.Text(
+          convertToWords(grandTotal),
+          style: const pw.TextStyle(fontSize: 10,lineSpacing: 2),
+        ),
+      ),
+    ],
+  ),
+),     ],
               ),
             ),
           ),
@@ -868,7 +885,7 @@ final displayProducts = [
                         grandTotal,
                         textAlign: pw.TextAlign.right,
                         style: pw.TextStyle(
-                          fontSize: 11,
+                          fontSize: FontWidget.getFooterSize(grandTotal, 11, 7),
                           fontWeight: pw.FontWeight.bold,
                         ),
                       ),
@@ -1025,7 +1042,7 @@ final displayProducts = [
           child: pw.Text(
             value,
             textAlign: pw.TextAlign.right,
-            style: const pw.TextStyle(fontSize: 11),
+            style: pw.TextStyle(fontSize: FontWidget.getFooterSize(value, 11, 7),),
           ),
         ),
       ],
@@ -1049,7 +1066,7 @@ final displayProducts = [
           label,
           style: const pw.TextStyle(fontSize: 11),
         ),
-              pw.Text(percentController +'%', style: const pw.TextStyle(fontSize: 11)),
+              pw.Text('$percentController%', style: const pw.TextStyle(fontSize: 11)),
     ],
         ),
       ),
@@ -1060,7 +1077,7 @@ final displayProducts = [
       child: pw.Text(
             value,
             textAlign: pw.TextAlign.right,
-            style: const pw.TextStyle(fontSize: 11),
+            style:  pw.TextStyle(fontSize: FontWidget.getFooterSize(value, 11, 7)),
           ),),
     ],
   );

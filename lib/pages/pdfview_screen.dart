@@ -171,8 +171,7 @@ Future<String?> _getDownloadsDirectory() async {
       return (await getApplicationDocumentsDirectory()).path;
     } else if (Platform.isWindows) {
       // Windows Downloads
-      return Platform.environment['USERPROFILE']! + 
-             '\\Downloads';
+      return '${Platform.environment['USERPROFILE']!}\\Downloads';
     } else if (Platform.isMacOS) {
       // macOS Downloads
       return p.join(

@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'dart:math' as math;
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:e_akshar/widget/widget_support.dart';
 import 'dart:ui';
 
 class Product {
@@ -529,10 +530,10 @@ class _AddBillsState extends State<AddBills> {
     final sgst = double.tryParse(_sgstController.text) ?? 0;
     final cgst = double.tryParse(_cgstController.text) ?? 0;
     final igst = double.tryParse(_igstController.text) ?? 0;
-    final sgstAmount = (sgst / 100) * total;
-    final cgstAmount = (cgst / 100) * total;
-    final igstAmount = (igst / 100) * total;
     final discountedTotal = total - discountedAmount;
+    final sgstAmount = (sgst / 100) * discountedTotal;
+    final cgstAmount = (cgst / 100) * discountedTotal;
+    final igstAmount = (igst / 100) * discountedTotal;
     final grandTotal = discountedTotal +
         (sgst / 100) * discountedTotal +
         (cgst / 100) * discountedTotal +
@@ -816,7 +817,7 @@ class _AddBillsState extends State<AddBills> {
               textEditingController, // ✅ Always use the autocomplete controller
           focusNode: focusNode,
           readOnly: false, // ✅ MUST be false to allow typing
-          style: const TextStyle(fontSize: 13),
+          style: TextStyle(fontSize: FontWidget.getNameSize(_clientNameController.text, 13, 9)),
           decoration: const InputDecoration(
             border: InputBorder.none,
             isDense: true,
@@ -2003,7 +2004,7 @@ $pdfText'''
           padding: const EdgeInsets.all(4),
           child: TextField(
             controller: controller,
-            style: const TextStyle(fontSize: 15),
+            style: TextStyle(fontSize: FontWidget.getFooterSize(controller.text, 13, 8)),
             readOnly: false,
             decoration: const InputDecoration(
               border: InputBorder.none,
@@ -2069,7 +2070,7 @@ static TableRow _taxDiscRow(
               flex: 2,
               child: TextField(
                 controller: amountController,
-                style: const TextStyle(fontSize: 15),
+                style: TextStyle(fontSize:  FontWidget.getFooterSize(amountController.text, 13, 8)),
                 decoration: const InputDecoration(
                   border: InputBorder.none,
                   isDense: true,
@@ -2314,8 +2315,8 @@ static TableRow _taxDiscRow(
                                                       minLines:
                                                           1, // ✅ Starts as single line
                                                       expands: false,
-                                                      style: const TextStyle(
-                                                          fontSize: 13,
+                                                      style:  TextStyle(
+                                                          fontSize:FontWidget.getCitySize(_clientAdressController.text, 13,9),
                                                           overflow: TextOverflow
                                                               .ellipsis),
                                                       readOnly: false,
@@ -2347,8 +2348,8 @@ static TableRow _taxDiscRow(
                                                       minLines: 1,
                                                       expands: false,
                                                       readOnly: false,
-                                                      style: const TextStyle(
-                                                          fontSize: 13),
+                                                      style:  TextStyle(
+                                                          fontSize: FontWidget.getCitySize(_clientCPSController.text, 13,9),),
                                                       decoration:
                                                           const InputDecoration(
                                                         border:
@@ -2530,8 +2531,8 @@ static TableRow _taxDiscRow(
                                                     child: TextField(
                                                       controller:
                                                           _lrNoController,
-                                                      style: const TextStyle(
-                                                          fontSize: 15),
+                                                      style:  TextStyle(
+                                                          fontSize: FontWidget.getLRSize(_lrNoController.text, 15, 11)),
                                                       readOnly: false,
                                                       decoration:
                                                           const InputDecoration(
@@ -2613,8 +2614,8 @@ static TableRow _taxDiscRow(
                                                   child: TextField(
                                                     controller: product
                                                         .descriptionController,
-                                                    style: const TextStyle(
-                                                        fontSize: 15),
+                                                    style:  TextStyle(
+                                                        fontSize: FontWidget.getProductDescriptSize(product.descriptionController.text, 14, 10)),
                                                     readOnly: false,
                                                     decoration:
                                                         const InputDecoration(
@@ -2647,8 +2648,8 @@ static TableRow _taxDiscRow(
                                                 child: TextField(
                                                   controller:
                                                       product.hsnController,
-                                                  style: const TextStyle(
-                                                      fontSize: 13),
+                                                  style:  TextStyle(
+                                                      fontSize: FontWidget.getHSNSize(product.hsnController.text, 14, 9)),
                                                   readOnly: false,
                                                   decoration:
                                                       const InputDecoration(
@@ -2680,8 +2681,8 @@ static TableRow _taxDiscRow(
                                                 child: TextField(
                                                   controller:
                                                       product.qtyController,
-                                                  style: const TextStyle(
-                                                      fontSize: 15),
+                                                  style:  TextStyle(
+                                                      fontSize: FontWidget.getQtySize(product.qtyController.text, 14, 10)),
                                                   readOnly: false,
                                                   decoration:
                                                       const InputDecoration(
@@ -2713,8 +2714,8 @@ static TableRow _taxDiscRow(
                                                 child: TextField(
                                                   controller:
                                                       product.rateController,
-                                                  style: const TextStyle(
-                                                      fontSize: 15),
+                                                  style:  TextStyle(
+                                                      fontSize: FontWidget.getRateSize(product.rateController.text, 14, 10)),
                                                   readOnly: false,
                                                   decoration:
                                                       const InputDecoration(
@@ -2746,8 +2747,8 @@ static TableRow _taxDiscRow(
                                                 child: TextField(
                                                   controller:
                                                       product.amountController,
-                                                  style: const TextStyle(
-                                                      fontSize: 15),
+                                                  style:  TextStyle(
+                                                      fontSize: FontWidget.getAmountSize(product.amountController.text, 14, 10)),
                                                   readOnly: true,
                                                   
                                                   decoration:
@@ -2809,15 +2810,18 @@ static TableRow _taxDiscRow(
                                               ),
                                               Spacer(),
                                               Container(
-                                                height: 30,
+                                                height: 50,
                                                 decoration: BoxDecoration(
                                                   border: Border.all(
                                                       width: 1,
                                                       color: Colors.black),
                                                 ),
                                                 padding:
-                                                    const EdgeInsets.all(2),
+                                                    const EdgeInsets.symmetric(
+                                                        horizontal: 12,
+                                                        vertical: 3),
                                                 child: Row(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
                                                   children: [
                                                     Text(
                                                       'Rupees: ',
@@ -2826,7 +2830,7 @@ static TableRow _taxDiscRow(
                                                           fontWeight:
                                                               FontWeight.bold),
                                                     ),
-                                                    SizedBox(width: 15),
+                                                    SizedBox(width: 10),
                                                     Expanded(
                                                       child: Text(
                                                         convertToWords(
@@ -2838,8 +2842,7 @@ static TableRow _taxDiscRow(
                                                                     .text),
                                                         style: const TextStyle(
                                                             fontSize: 13),
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
+                                                        overflow: TextOverflow.visible,
                                                       ),
                                                     ),
                                                   ],
@@ -2907,8 +2910,7 @@ static TableRow _taxDiscRow(
                                                           controller:
                                                               _grandTotalController,
                                                           style:
-                                                              const TextStyle(
-                                                                  fontSize: 15),
+                                                            TextStyle(fontSize: FontWidget.getFooterSize(_grandTotalController.text, 13, 8)),
                                                           readOnly: false,
                                                           decoration:
                                                               const InputDecoration(
