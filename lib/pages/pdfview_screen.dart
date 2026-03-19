@@ -53,10 +53,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
   }
 
   Future<void> _openFileLocation(String filePath) async {
-    // debugPrint('📂 Opening file location...');
-    // debugPrint('📄 File path: $filePath');
-    // debugPrint('📁 Directory: ${File(filePath).parent.path}');
-    // debugPrint('🖥️ Platform: ${Platform.operatingSystem}');
+
 
     try {
       final directory = File(filePath).parent.path;

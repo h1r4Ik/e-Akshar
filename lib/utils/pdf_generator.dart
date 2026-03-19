@@ -9,6 +9,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:e_akshar/widget/widget_support.dart';
+import 'package:file_picker/file_picker.dart';
 
 // For loading assets
 
@@ -249,11 +250,18 @@ final int totalPages =
 
 
       // ✅ FIXED: Print first, save second
+// In generateAndOpenPdf(), replace the save section:
+final bytes = await pdf.save();
 
-      final bytes = await pdf.save();
-      final dir = await getApplicationDocumentsDirectory();
-      final file = File('${dir.path}/bill_$billNo.pdf');
-      await file.writeAsBytes(bytes);
+// ✅ CUSTOM WINDOWS PATH WITH FOLDER CREATION
+final billsFolder = Directory(r'D:\AksharDepo\Bills\''$clientName'); 
+await billsFolder.create(recursive: true);  // Creates D:\AksharDepo\Bills\ClientName
+final file = File('${billsFolder.path}/Voucher_${clientName}_$billNo.pdf');
+await file.writeAsBytes(bytes);
+
+
+
+
 
       // 2) 🔥 UPLOAD PDF TO FIREBASE STORAGE
       try {
@@ -603,7 +611,7 @@ final int pageSize = 15;
 final remainder = products.length % pageSize;
 
 // how many empty rows needed to fill the page
-final int emptyCount = remainder == 0 ? 0 : pageSize - remainder;
+final int emptyCount = remainder <=7 ? 0 : pageSize - remainder;
 
 final displayProducts = [
   ...products,

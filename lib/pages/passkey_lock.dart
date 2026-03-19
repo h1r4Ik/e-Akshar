@@ -61,50 +61,49 @@ class _PasskeyLockState extends State<PasskeyLock> {
     }
   }
 
-  Future<void> _attemptBiometricUnlock() async {
-    if (!_isBiometricAvailable) {
-      setState(() {
-        _errorMessage = 'Biometric not available on this device';
-      });
-      return;
-    }
-
+ Future<void> _attemptBiometricUnlock() async {
+  if (!_isBiometricAvailable) {
     setState(() {
-      _isLoading = true;
-      _errorMessage = '';
+      _errorMessage = 'Biometric not available on this device';
     });
+    return;
+  }
 
-    try {
-      final bool didAuthenticate = await _localAuth.authenticate(
-        localizedReason: 'Authenticate to unlock e-Akshar',
-        options: const AuthenticationOptions(
-          stickyAuth: true,
-          biometricOnly: true,
-        ),
-      );
+  setState(() {
+    _isLoading = true;
+    _errorMessage = '';
+  });
 
-      if (didAuthenticate) {
-        // Save biometric preference
-        SharedPreferences prefs = await SharedPreferences.getInstance();
-        await prefs.setBool('biometricEnabled', true);
-        
-        if (mounted) {
-          widget.onUnlock();
-        }
-      } else {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'Biometric authentication cancelled';
-        });
+  try {
+    final bool didAuthenticate = await _localAuth.authenticate(
+      localizedReason: 'Authenticate to unlock e-Akshar (PIN fallback available)',
+      options: const AuthenticationOptions(
+        stickyAuth: true,
+        biometricOnly: false, 
+      ),
+    );
+
+    if (didAuthenticate) {
+      SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('biometricEnabled', true);
+      
+      if (mounted) {
+        widget.onUnlock();  
       }
-    } catch (e) {
-      // Biometric failed, user can enter passkey instead
+    } else {
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Biometric Authentication failed';
+        _errorMessage = 'Authentication cancelled';
       });
     }
+  } catch (e) {
+    setState(() {
+      _isLoading = false;
+      _errorMessage = 'Authentication unavailable - use passkey';
+    });
   }
+}
+
 
   Future<void> _verifyPasskey() async {
     setState(() {

@@ -14,7 +14,6 @@ import 'package:http/http.dart' as http;
 import 'dart:math' as math;
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:e_akshar/widget/widget_support.dart';
 import 'dart:ui';
 
 class Product {

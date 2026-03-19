@@ -8,7 +8,7 @@ import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
-
+import 'package:e_akshar/pages/accountledger.dart';
 import 'package:e_akshar/pages/single_ledger.dart';
 
 import 'package:e_akshar/pages/profile.dart';
@@ -122,7 +122,29 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
           );
         },
       );
-    } else {
+    } else if(navProvider.currentIndex == 12) {
+      content = AccountBook(
+        onLedgerTap: (ledgerId, ledgerName, openingBalance) {
+          // Navigate to AccountLedger with data
+         setState(() {
+            _selectedDocId = ledgerId;
+            _selectedPdfTitle = ledgerName;
+          });
+            navProvider.setIndex(101);
+        }
+      );
+
+    }
+
+    else if(navProvider.currentIndex ==101) {
+      content = AccountLedger(
+        ledgerId: _selectedDocId!,
+        ledgerName: _selectedPdfTitle!,
+        openingBalance: 0.0, 
+                    onBack: () => navProvider.setIndex(12),// You can pass actual opening balance if needed
+      );}
+    else 
+    {
       // Other screens based on sidebar selection
       content = Consumer<NavProvider>(
         // Listen to changes

@@ -14,6 +14,7 @@ import 'package:e_akshar/pages/txns.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:e_akshar/pages/scan_and_upload_pdf.dart';
 import 'package:e_akshar/widget/mobile_billing_page.dart';
+import 'package:e_akshar/widget/mobile_account_page.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -81,10 +82,11 @@ class _HomeState extends State<Home> {
           MaterialPageRoute(builder: (context) => const MobileBillingPage()),
         );
         break;
+      
       case 'Account Book':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const AccountBook()),
+          MaterialPageRoute(builder: (context) => const MobileAccountPage()),
         );
         break;
     }
