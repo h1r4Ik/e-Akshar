@@ -162,7 +162,7 @@ const int pageSize = 15;
 
 final int remainder = products.length % pageSize;
 
-final bool forceExtraSummaryPage = remainder >= 10;
+final bool forceExtraSummaryPage = remainder >= 8;
 
 
 final int totalPages =

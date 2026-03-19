@@ -1263,7 +1263,7 @@ class _AddBillsState extends State<AddBills> {
 
       // ✅ TRY AI FIRST (if you have API key)
       const apiKey =
-          'AIzaSyCrPYI7rAP325t057tSPNUoC2NbpecChI0'; // Replace with real key
+          'AIzaSyC67wfwPKJ0UT51unqwqEUPM7KG9nMlIQo'; // Replace with real key
 
       debugPrint('🤖 Trying Gemini AI...');
 
