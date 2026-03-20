@@ -57,7 +57,7 @@ class _ProfileState extends State<Profile> {
                                 style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
-                                  color: const Color(0xFF1A2D90),
+                                  color: Color(0xFF1A2D90),
                                 ),
                               ),
                               const SizedBox(width: 10,),

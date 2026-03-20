@@ -102,7 +102,7 @@ class _AccountBookState extends State<AccountBook> {
     );
   }
 
-  Widget _buildSearchBar(bool isMobile()) {
+  Widget _buildSearchBar(bool Function() isMobile) {
     return Container(
       margin: const EdgeInsets.only(bottom: 20, top: 5),
       decoration: BoxDecoration(
@@ -135,7 +135,7 @@ class _AccountBookState extends State<AccountBook> {
     );
   }
 
-  Widget _buildLedgersStreamWidget(bool isMobile()) {
+  Widget _buildLedgersStreamWidget(bool Function() isMobile) {
     return StreamBuilder<QuerySnapshot>(
       stream: _getLedgersStream(),
       builder: (context, snapshot) {

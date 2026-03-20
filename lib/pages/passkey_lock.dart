@@ -17,7 +17,7 @@ class PasskeyLock extends StatefulWidget {
 class _PasskeyLockState extends State<PasskeyLock> {
   final TextEditingController _passkeyController = TextEditingController();
   final FocusNode _passkeyFocusNode = FocusNode();
-    bool _hasUserInteracted = false; 
+    final bool _hasUserInteracted = false; 
   String _errorMessage = '';
   bool _isLoading = false;
   final bool _showPasskey = false;

@@ -4,6 +4,7 @@
     pkgs.jdk17
     pkgs.unzip
     pkgs.jdk17
+    pkgs.remote-exec
     
   ];
   idx.extensions = [

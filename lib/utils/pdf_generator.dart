@@ -4,12 +4,10 @@ import 'dart:math' as math;
 // import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:path_provider/path_provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:e_akshar/widget/widget_support.dart';
-import 'package:file_picker/file_picker.dart';
 
 // For loading assets
 

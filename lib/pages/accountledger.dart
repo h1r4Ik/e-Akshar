@@ -45,12 +45,12 @@ class _AccountLedgerState extends State<AccountLedger> {
   bool _isLoading = true;
   double _openingBalance = 0;
   double _closingBalance = 0;
-  String _ledgerSearchQuery = ''; // ✅ NEW
+  final String _ledgerSearchQuery = ''; // ✅ NEW
   late TextEditingController _ledgerSearchController; // ✅ NEW
   DateTime? _filterStartDate;
   DateTime? _filterEndDate;
   List<Map<String, dynamic>> _filteredTransactions = [];
-  bool _searching = false;
+  final bool _searching = false;
 
   @override
   void initState() {
