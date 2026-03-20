@@ -173,7 +173,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               child: Container(
                 color: const Color(0xFFF8FAFF),
                 padding: isMobileView
-                    ? const EdgeInsets.symmetric(horizontal: 20, vertical: 30)
+                    ? const EdgeInsets.only(left: 20,right: 20,top: 25,bottom: 30)
                     : const EdgeInsets.all(40),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -476,8 +476,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                               });
                             },
                             decoration: InputDecoration(
-                              hintText: 'Search groups...',
-                              prefixIcon: const Icon(Icons.search),
+                              hintText: 'Search groups',
                               border: OutlineInputBorder(
                                 borderRadius: isMobile
                                     ? BorderRadius.circular(25)
@@ -543,8 +542,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                     data['subGroups']?.length ?? 0;
 
                                 return Container(
-                                  margin: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 4),
+                                  margin: isMobile
+                                  ? const EdgeInsets.only(bottom: 10,left: 16,right: 16)
+                                  :const EdgeInsets.symmetric( horizontal: 16, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: isSelected
                                         ? const Color.fromARGB(
@@ -916,11 +916,11 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                 controller: ledgerSearchController,
                 onChanged: (value) =>
                     setState(() => ledgerSearchQuery = value.toLowerCase()),
-                decoration: InputDecoration(
-                  hintText: 'Search ledgers...',
-                  prefixIcon: const Icon(Icons.search),
+                decoration: InputDecoration(  
+                  hintText: 'Search ledgers',
                   border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8)),
+                      borderRadius: isMobile()? BorderRadius.circular(25):  BorderRadius.circular(8),),
+                              
                 ),
               ),
             ),
@@ -1239,6 +1239,7 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
                     widget.parentState.selectedParentFolder =
                         widget.selectedGroupName;
                     widget.parentState._clearForm(preserveParent: true);
+            
                   });
                 },
                 icon: const Icon(
@@ -1259,7 +1260,7 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
             (widget.parentState.selectedLedgerId != null ||
                 widget.parentState.rightPaneMode == RightPaneMode.add))
           Positioned(
-            top: 70,
+            top: 100,
             right: 10,
             child: SizedBox(
               height: 40,

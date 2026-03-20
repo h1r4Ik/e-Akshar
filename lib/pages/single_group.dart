@@ -207,16 +207,8 @@ numberOfDots : 4,
 
   Widget _buildGroupForm({required bool isEdit}) {
     // Clear form fields when adding new group
-    if (!isEdit) {
-      if (nameController.text.isNotEmpty) {
-        nameController.clear();
-        descriptionController.clear();
-        typeController.clear();
-        parentController.clear();
-        subGroups.clear();
-        _loadedGroupId = null;
-      }
-    } else if (isEdit &&
+ 
+    if (isEdit &&
         selectedGroupId != null &&
         _loadedGroupId != selectedGroupId &&
         !_isLoadingGroupData) {
@@ -336,6 +328,14 @@ numberOfDots : 4,
       ),
     );
   }
+void clearFormFields() {
+  nameController.clear();
+  descriptionController.clear();
+  typeController.clear();
+  parentController.clear();
+  subGroups.clear();
+  selectedGroupId = null;
+}
 
   // Widget _buildSubGroupDialog() {
   //   final subGroupController = TextEditingController();
@@ -404,7 +404,7 @@ numberOfDots : 4,
         
         ),
            Positioned(
-              top: 10,
+              top: 30,
                  right: 10,
                   child: 
                     SizedBox(
@@ -567,11 +567,7 @@ numberOfDots : 4,
                             ),
                             IconButton(
                               onPressed: () {
-                                nameController.clear();
-                                descriptionController.clear();
-                                typeController.clear();
-                                parentController.clear();
-                                subGroups.clear();
+                             clearFormFields();
                                 setState(() {
                                   rightPaneMode = RightPaneMode.add;
                                   selectedGroupId = null;
@@ -603,10 +599,10 @@ numberOfDots : 4,
                         decoration: InputDecoration(
                           hintText: 'Search groups',
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(20),
+            borderRadius: isMobile? BorderRadius.circular(25):  BorderRadius.circular(8),
+                              ),
                           ),
                         ),
-                      ),
                     ),
                   if (!_showGroupSearch) const SizedBox(height: 20),
                   // Groups List
@@ -662,8 +658,9 @@ numberOfDots : 4,
                                 data['subGroups']?.length ?? 0;
 
                             return Container(
-                              margin: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 4),
+                              margin: isMobile
+                              ? const EdgeInsets.only(bottom: 10,left: 16,right: 16)
+                              : const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                               decoration: BoxDecoration(
                                 color: isSelected
                                     ? const Color
@@ -691,8 +688,9 @@ numberOfDots : 4,
                                       shadowColor: Colors.black,
                                       child: Container(
                                         margin: EdgeInsets.all(0),
-                                        padding: EdgeInsets.symmetric(
-                                            vertical: 25, horizontal: 20),
+                                        padding: isMobile
+                                        ?EdgeInsets.symmetric(vertical: 25, horizontal: 10)
+                                        :EdgeInsets.symmetric(vertical: 25, horizontal: 20),
                                         decoration: BoxDecoration(
                                             color: const Color.fromARGB(
                                                 255, 216, 216, 216),

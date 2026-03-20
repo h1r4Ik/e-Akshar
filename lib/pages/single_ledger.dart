@@ -238,25 +238,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   }
 
   Widget _buildLedgerForm({required bool isEdit}) {
-    // Clear form fields when adding new ledger
-    if (!isEdit) {
-      if (nameController.text.isNotEmpty) {
-        nameController.clear();
-        addressController.clear();
-        cityController.clear();
-        stateController.clear();
-        pinController.clear();
-        panItNoController.clear();
-        salesTaxNoController.clear();
-        bankAcNoController.clear();
-        openingBalanceController.clear();
-        parentFolderController.clear();
-        msmeController.clear();
-        contactController.clear();
-        emailController.clear();
-        _loadedLedgerId = null;
-      }
-    } else if (isEdit &&
+ if (isEdit &&
         selectedLedgerId != null &&
         _loadedLedgerId != selectedLedgerId &&
         !_isLoadingLedgerData) {
@@ -416,6 +398,22 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
     });
   }
 
+void clearFormFields(){
+   nameController.clear();
+        addressController.clear();
+        cityController.clear();
+        stateController.clear();
+        pinController.clear();
+        panItNoController.clear();
+        salesTaxNoController.clear();
+        bankAcNoController.clear();
+        openingBalanceController.clear();
+        parentFolderController.clear();
+        msmeController.clear();
+        contactController.clear();
+        emailController.clear();
+        _loadedLedgerId = null;
+}
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width <= 800;
@@ -447,7 +445,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             ),
           ),
           Positioned(
-            top: 10,
+            top: 30,
             right: 10,
             child: SizedBox(
               height: 40,
@@ -614,19 +612,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                 ),
                                 IconButton(
                                   onPressed: () {
-                                    // final isMobile =
-                                    //     MediaQuery.of(context).size.width <=
-                                    //         800;
-                                    // if (isMobile) {
-                                    //   Navigator.push(
-                                    //     context,
-                                    //     MaterialPageRoute(
-                                    //       builder: (context) =>
-
-                                    //       ),
-                                    //     ),
-                                    //   );
-                                    // } else {
+                                  clearFormFields();
                                     setState(() {
                                       rightPaneMode = RightPaneMode.add;
                                       selectedLedgerId = null;
@@ -708,8 +694,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                 final data = doc.data() as Map<String, dynamic>;
                                 final isSelected = selectedLedgerId == doc.id;
                                 return Container(
-                                  margin: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 4),
+                                  margin: isMobile
+                                  ? const EdgeInsets.only(bottom: 10,left: 16,right: 16)
+                                  :const EdgeInsets.symmetric( horizontal: 16, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: isSelected
                                         ? const Color.fromARGB(

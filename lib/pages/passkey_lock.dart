@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:jumping_dot/jumping_dot.dart';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 class PasskeyLock extends StatefulWidget {
   final VoidCallback onUnlock;
-
   const PasskeyLock({super.key, required this.onUnlock});
 
   @override
@@ -15,57 +17,81 @@ class PasskeyLock extends StatefulWidget {
 class _PasskeyLockState extends State<PasskeyLock> {
   final TextEditingController _passkeyController = TextEditingController();
   final FocusNode _passkeyFocusNode = FocusNode();
+    bool _hasUserInteracted = false; 
   String _errorMessage = '';
   bool _isLoading = false;
   final bool _showPasskey = false;
   final LocalAuthentication _localAuth = LocalAuthentication();
   bool _isBiometricAvailable = false;
+  List<BiometricType> _availableBiometrics = [];
 
   @override
   void initState() {
     super.initState();
-    // Only check availability here. Do NOT auto-open the biometric dialog.
-    // The lock screen/dialog should be presented by the caller after login.
     _checkBiometricAvailability();
-    // Auto-submit when the user has typed enough characters.
-    _passkeyController.addListener(() {
-      _onPasskeyChanged();
-    });
-    // Auto-attempt biometric if enabled
-    _autoAttemptBiometric();
+    
+    _passkeyController.addListener(() => _onPasskeyChanged());
+     _checkBiometricAvailability().then((_) => _autoAttemptBiometric());
+   WidgetsBinding.instance.addPostFrameCallback((_) => _focusPasskeyField());
   }
+
+// ✅ New method: Focus + show keyboard
+void _focusPasskeyField() {
+  if (mounted) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _passkeyFocusNode.requestFocus();
+      _passkeyController.selection = TextSelection.fromPosition(
+        TextPosition(offset: _passkeyController.text.length),
+      );
+    });
+  }
+}
+
+// ✅ Platform guard
+bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   Future<void> _autoAttemptBiometric() async {
     try {
-      SharedPreferences prefs = await SharedPreferences.getInstance();
-      bool biometricEnabled = prefs.getBool('biometricEnabled') ?? false;
+      final prefs = await SharedPreferences.getInstance();
+      final biometricEnabled = prefs.getBool('biometricEnabled') ?? false;
       
-      if (biometricEnabled && _isBiometricAvailable) {
-        // Add a small delay to ensure UI is fully rendered
-        await Future.delayed(const Duration(milliseconds: 500));
-        if (mounted) {
-          await _attemptBiometricUnlock();
-        }
+      if (biometricEnabled && _availableBiometrics.isNotEmpty) {
+        if (mounted) await _attemptBiometricUnlock();
       }
     } catch (e) {
-      // Silently fail - user can manually tap the button
+      debugPrint('Auto biometric failed: $e');
     }
   }
 
+  // ✅ FIXED: Proper availability check
   Future<void> _checkBiometricAvailability() async {
+      if (!_isMobile) {
+    debugPrint('🖥️ Windows/Desktop - skipping biometrics');
+    return;
+  }
     try {
-      _isBiometricAvailable = await _localAuth.canCheckBiometrics;
+      final canCheck = await _localAuth.canCheckBiometrics;
+      if (!canCheck) {
+        _isBiometricAvailable = false;
+        return;
+      }
+
+      // ✅ Get available types
+      _availableBiometrics = await _localAuth.getAvailableBiometrics();
+      _isBiometricAvailable = _availableBiometrics.isNotEmpty;
+      
       setState(() {});
+      debugPrint('Available biometrics: $_availableBiometrics');
     } catch (e) {
+      debugPrint('Biometric check failed: $e');
       _isBiometricAvailable = false;
     }
   }
 
- Future<void> _attemptBiometricUnlock() async {
-  if (!_isBiometricAvailable) {
-    setState(() {
-      _errorMessage = 'Biometric not available on this device';
-    });
+Future<void> _attemptBiometricUnlock() async {
+ if (!_isMobile || _availableBiometrics.isEmpty) {
+    debugPrint('🖥️ Not mobile or no biometrics - skipping auto');
+    _focusPasskeyField();  // ✅ Focus passkey on desktop
     return;
   }
 
@@ -76,34 +102,61 @@ class _PasskeyLockState extends State<PasskeyLock> {
 
   try {
     final bool didAuthenticate = await _localAuth.authenticate(
-      localizedReason: 'Authenticate to unlock e-Akshar (PIN fallback available)',
+      localizedReason: 'Unlock e-Akshar (or use passkey)',
       options: const AuthenticationOptions(
         stickyAuth: true,
-        biometricOnly: false, 
+        biometricOnly: false,
+        useErrorDialogs: true,
       ),
     );
 
-    if (didAuthenticate) {
-      SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (didAuthenticate && mounted) {
+      final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('biometricEnabled', true);
-      
-      if (mounted) {
-        widget.onUnlock();  
-      }
-    } else {
+      widget.onUnlock();
+      return;
+    }
+  } on PlatformException catch (e) {
+    String errorMsg = '';
+    switch (e.code) {
+      case 'userCanceled':
+      case 'authInterrupted':
+        // ✅ CANCEL: No error, just focus passkey
+        errorMsg = '';
+        break;
+      case 'notEnrolled':
+        errorMsg = 'No biometrics enrolled';
+        break;
+      case 'lockedOut':
+        errorMsg = 'Too many attempts. Try passkey';
+        break;
+      case 'passcodeNotSet':
+        errorMsg = 'Set device passcode first';
+        break;
+      default:
+        errorMsg = 'Biometrics unavailable';
+    }
+    
+    if (mounted) {
       setState(() {
+        _errorMessage = errorMsg;
         _isLoading = false;
-        _errorMessage = 'Authentication cancelled';
       });
+      if (errorMsg.isEmpty) {
+        _focusPasskeyField();  // ✅ Auto-focus on cancel
+      }
     }
   } catch (e) {
-    setState(() {
-      _isLoading = false;
-      _errorMessage = 'Authentication unavailable - use passkey';
-    });
+    debugPrint('Biometric error: $e');
+    if (mounted) {
+      setState(() {
+        _errorMessage = '';
+        _isLoading = false;
+      });
+      _focusPasskeyField();  // ✅ Focus passkey
+    }
   }
 }
-
 
   Future<void> _verifyPasskey() async {
     setState(() {
@@ -112,10 +165,9 @@ class _PasskeyLockState extends State<PasskeyLock> {
     });
 
     try {
-      SharedPreferences prefs = await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance();
       String? savedPasskey = prefs.getString('appPasskey');
 
-      // If no passkey is set, set it on first unlock
       if (savedPasskey == null || savedPasskey.isEmpty) {
         if (_passkeyController.text.length < 4) {
           setState(() {
@@ -125,12 +177,10 @@ class _PasskeyLockState extends State<PasskeyLock> {
           return;
         }
         await prefs.setString('appPasskey', _passkeyController.text);
-        widget.onUnlock();
+        if (mounted) widget.onUnlock();
       } else if (_passkeyController.text == savedPasskey) {
-        // Correct passkey
-        widget.onUnlock();
+        if (mounted) widget.onUnlock();
       } else {
-        // Wrong passkey
         setState(() {
           _errorMessage = 'Incorrect passkey. Try again';
           _passkeyController.clear();
@@ -139,42 +189,34 @@ class _PasskeyLockState extends State<PasskeyLock> {
       }
     } catch (e) {
       setState(() {
-        _errorMessage = 'An error occurred. Try again';
+        _errorMessage = 'Error occurred. Try again';
         _isLoading = false;
       });
     }
   }
 
-  // Called on every passkey text change. If the typed length meets the
-  // required minimum (existing saved passkey length or 4), attempt verify.
   Future<void> _onPasskeyChanged() async {
     if (_isLoading) return;
 
-    final String text = _passkeyController.text;
+    final text = _passkeyController.text;
     if (text.isEmpty) return;
 
     try {
-      SharedPreferences prefs = await SharedPreferences.getInstance();
-      String? savedPasskey = prefs.getString('appPasskey');
-
-      final int requiredLen = (savedPasskey != null && savedPasskey.isNotEmpty)
-          ? savedPasskey.length
-          : 4;
+      final prefs = await SharedPreferences.getInstance();
+      final savedPasskey = prefs.getString('appPasskey') ?? '';
+      final requiredLen = savedPasskey.isEmpty ? 4 : savedPasskey.length;
 
       if (text.length >= requiredLen) {
-        // Attempt verification. _verifyPasskey handles loading state.
         await _verifyPasskey();
       }
     } catch (e) {
-      // Ignore transient errors here; user can still press Log In.
+      // Ignore - user can press button
     }
   }
 
   @override
   void dispose() {
-    _passkeyController.removeListener(() {
-      _onPasskeyChanged();
-    });
+    _passkeyController.removeListener(_onPasskeyChanged);
     _passkeyController.dispose();
     _passkeyFocusNode.dispose();
     super.dispose();
@@ -190,21 +232,21 @@ class _PasskeyLockState extends State<PasskeyLock> {
           child: Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-            color: const Color.fromARGB(255, 255, 255, 255),
-            boxShadow: [
-              BoxShadow(
-                color: const Color.fromARGB(106, 0, 0, 0),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            borderRadius: BorderRadius.circular(30),),
+              color: const Color.fromARGB(255, 255, 255, 255),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color.fromARGB(106, 0, 0, 0),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+              borderRadius: BorderRadius.circular(30),
+            ),
             width: 500,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.center,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // App Logo/Title
                 Image.asset('assets/logo_tr.png', width: 300),
                 const SizedBox(height: 14),
                 const Text(
@@ -216,9 +258,9 @@ class _PasskeyLockState extends State<PasskeyLock> {
                 ),
                 const SizedBox(height: 20),
 
-                // Passkey Input Field
                 TextField(
                   controller: _passkeyController,
+                  focusNode: _passkeyFocusNode, 
                   obscureText: !_showPasskey,
                   enabled: !_isLoading,
                   textAlign: TextAlign.center,
@@ -230,42 +272,27 @@ class _PasskeyLockState extends State<PasskeyLock> {
                   decoration: InputDecoration(
                     filled: true,
                     fillColor: const Color.fromARGB(38, 0, 0, 0),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      
-                    ),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                        color: Color.fromARGB(0, 0, 0, 0),
-                        width: 1,
-                      ),
+                      borderSide: const BorderSide(color: Color.fromARGB(0, 0, 0, 0)),
                     ),
-                   
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(
-                        color: Color.fromARGB(218, 58, 58, 58),
-                        width: 1,
-                      ),
+                      borderSide: const BorderSide(color: Color.fromARGB(218, 58, 58, 58)),
                     ),
                   ),
-                  onSubmitted: (_) {
-                    if (!_isLoading) {
-                      _verifyPasskey();
-                    }
-                  },
+                  onSubmitted: (_) => _isLoading ? null : _verifyPasskey(),
                 ),
 
-                // Error Message
                 if (_errorMessage.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 16),
                     child: Text(
-                      '$_errorMessage!',
+                      _errorMessage,
                       style: const TextStyle(
-                        color: Color.fromARGB(255, 46, 46, 46),
-                        fontSize: 16,
+                        color: Colors.red,
+                        fontSize: 14,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -273,29 +300,26 @@ class _PasskeyLockState extends State<PasskeyLock> {
 
                 const SizedBox(height: 20),
 
-                // Unlock Button
                 SizedBox(
                   width: double.infinity,
                   height: 56,
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _verifyPasskey,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor:   Color.fromARGB(255, 30, 45, 95),
+                      backgroundColor: const Color.fromARGB(255, 30, 45, 95),
                       disabledBackgroundColor: const Color.fromARGB(20, 0, 0, 0),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     child: _isLoading
                         ?  SizedBox(
-                            height: 24,
-                            width: 24,
-                            child:  JumpingDots(
+                            height: 14,
+                            width: 14,
+                            child: JumpingDots(
                               color: Colors.grey,
                               numberOfDots: 4,
                               innerPadding: 4,
-                            ))
-                        
+                            ),
+                          )
                         : const Text(
                             'Unlock',
                             style: TextStyle(
@@ -307,8 +331,8 @@ class _PasskeyLockState extends State<PasskeyLock> {
                   ),
                 ),
 
-                // Biometric Unlock Button
-                if (_isBiometricAvailable)
+                // ✅ Only show if actually available + enrolled
+                if (_availableBiometrics.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 16),
                     child: SizedBox(
@@ -317,17 +341,12 @@ class _PasskeyLockState extends State<PasskeyLock> {
                       child: OutlinedButton.icon(
                         onPressed: _isLoading ? null : _attemptBiometricUnlock,
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(
-                            color: Color.fromARGB(255, 30, 45, 95),
-                            width: 2,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          side: const BorderSide(color: Color.fromARGB(255, 30, 45, 95), width: 2),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.fingerprint,
-                          color: Color.fromARGB(255, 30, 45, 95),
+                          color: const Color.fromARGB(255, 30, 45, 95),
                           size: 24,
                         ),
                         label: const Text(

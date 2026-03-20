@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/settings.dart';
+import 'package:e_akshar/widget/widget_support.dart';
 
 class Profile extends StatefulWidget {
   const Profile({super.key});
@@ -38,37 +39,32 @@ class _ProfileState extends State<Profile> {
                 ),
               ),
             Expanded(
-              child: SingleChildScrollView(
+           
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0,vertical: 25),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      const SizedBox(height: 20),
-                      Row(
-                        children: [
-                          const CircleAvatar(
-                            radius: 30,
-                            backgroundColor: Color(0xFF1A2D90),
-                            child: Icon(Icons.account_circle_rounded,
-                                size: 50, color: Colors.white),
-                          ),
-                          const SizedBox(width: 20),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                  
+                   
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
+                              const SizedBox(width: 15,),
                               const Text(
                                 'Akshar',
                                 style: TextStyle(
-                                  fontSize: 24,
+                                  fontSize: 22,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF1A2D90),
+                                  color: const Color(0xFF1A2D90),
                                 ),
                               ),
-                              const SizedBox(height: 5),
+                              const SizedBox(width: 10,),
                               Container(
+                                margin: EdgeInsets.only(top: 5),
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 3),
+                                    horizontal: 6, vertical: 5),
                                 decoration: BoxDecoration(
                                   color:
                                       const Color.fromARGB(255, 242, 249, 255),
@@ -78,30 +74,31 @@ class _ProfileState extends State<Profile> {
                                     width: 1,
                                   ),
                                 ),
-                                child: const Text(
+                               
+                                child:  Text(
                                   'Admin',
-                                  style: TextStyle(color: Color(0xFF1A2D90)),
+                                  style: AppWidget.headerTextFieldStyle().copyWith(fontSize: 9),
                                 ),
                               ),
+                            //     IconButton(
+                            // icon: const Icon(Icons.edit_outlined,size: 18,
+                            //     color: Color.fromARGB(255, 80, 80, 80)),
+                            // onPressed: () {},
+                          // ),
+                        
                             ],
                           ),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(Icons.edit_outlined,
-                                color: Color(0xFF1A2D90)),
-                            onPressed: () {},
-                          ),
-                        ],
-                      ),
+                         
+                        
                       const SizedBox(height: 30),
                       ..._buildProfileOptions(context),
-                      const SizedBox(height: 30),
+                      const Spacer(),
                       _buildFooter(),
                     ],
                   ),
                 ),
               ),
-            ),
+            
           ],
         ),
       );
@@ -140,24 +137,25 @@ class _ProfileState extends State<Profile> {
 
   List<Widget> _buildProfileOptions(BuildContext context) {
     final options = {
-      'Linked bank accounts': Icons.account_balance_wallet_outlined,
+      
       'Security & Privacy': Icons.security_outlined,
       'Settings': Icons.settings_outlined,
-      'Switch Accounts': Icons.switch_account_outlined,
+     
       'Log Out': Icons.logout,
-      'Delete Account': Icons.delete_outline,
+  
     };
 
     return options.entries.map((entry) {
       final isDestructive = entry.key == 'Delete Account';
       final isLogout = entry.key == 'Log Out';
+      final bool isMobile = MediaQuery.of(context).size.width <= 600;
       return ListTile(
         leading: Icon(entry.value,
-            color: isDestructive ? Colors.red : const Color(0xFF1A2D90)),
+            color: isDestructive ? Colors.red : const Color.fromARGB(255, 65, 65, 65)),
         title: Text(
           entry.key,
           style: TextStyle(
-              color: isDestructive ? Colors.red : const Color(0xFF1A2D90)),
+              color: isDestructive ? Colors.red : const Color.fromARGB(255, 29, 29, 29)),
         ),
         trailing: !isDestructive
             ? const Icon(Icons.arrow_forward_ios,
@@ -167,12 +165,14 @@ class _ProfileState extends State<Profile> {
           if (isLogout) {
             await _confirmDeleteClient(context, '', '');
           } else if (entry.key == 'Settings') {
+            if(isMobile){
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => const Settings(), // 👈 your settings page
               ),
             );
+            }
           }
         },
       );
@@ -215,6 +215,7 @@ class _ProfileState extends State<Profile> {
 Widget _buildFooter() {
   return Column(
     children: [
+      const Divider(color: Color.fromARGB(255, 76, 76, 76), thickness: 0.5),
       const Text(
         'Akshar Depo',
         style: TextStyle(
@@ -224,15 +225,20 @@ Widget _buildFooter() {
         ),
       ),
       const SizedBox(height: 5),
-      const Text('Made with eager ὠ'),
+      const Text('Made With Eager ὠ',
+          style: TextStyle(
+            fontSize: 12,
+          )),
       const SizedBox(height: 5),
-      const Text('Updated latest version: v.1.0.0 Beta'),
+      const Text('App Version: v2.5.0 Beta',style: TextStyle(
+            fontSize: 12,
+          )),
       const SizedBox(height: 10),
       TextButton(
         onPressed: () {},
         child: const Text(
           'Copyright 2025 | Terms & Conditions',
-          style: TextStyle(color: Colors.blue),
+          style: TextStyle(color: Colors.blue,fontSize: 12),
         ),
       ),
     ],

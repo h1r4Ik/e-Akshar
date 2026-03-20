@@ -202,11 +202,10 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                     data['subGroups']?.length ?? 0;
 
                                 return Container(
-                                  margin: isMobile
-                                      ? const EdgeInsets.symmetric(
-                                          horizontal: 20, vertical: 6)
-                                      : const EdgeInsets.symmetric(
-                                          horizontal: 100, vertical: 6),
+                                  margin:
+                                       const EdgeInsets.symmetric(
+                                          horizontal: 20, vertical: 6),
+                                   
                                   decoration: BoxDecoration(
                                     color: isSelected
                                         ? const Color.fromARGB(
@@ -381,17 +380,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
   }
 
   Widget _buildGroupForm({required bool isEdit}) {
-    // Clear form fields when adding new group
-    if (!isEdit) {
-      if (nameController.text.isNotEmpty) {
-        nameController.clear();
-        descriptionController.clear();
-        typeController.clear();
-        parentController.clear();
-        subGroups.clear();
-        _loadedGroupId = null;
-      }
-    } else if (isEdit &&
+  if (isEdit &&
         selectedGroupId != null &&
         _loadedGroupId != selectedGroupId &&
         !_isLoadingGroupData) {
@@ -460,6 +449,14 @@ class _MultipleGroupState extends State<MultipleGroup> {
     );
   }
 
+  void clearFormFields() {
+  nameController.clear();
+  descriptionController.clear();
+  typeController.clear();
+  parentController.clear();
+  subGroups.clear();
+  selectedGroupId = null;
+}
   Widget _emptyState() {
     return Container(
       color: const Color(0xFFF8FAFF),
@@ -506,7 +503,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
           ),
           Positioned(
             right: 10,
-            top: 10,
+            top: 30,
             child: SizedBox(
               height: 40,
               width: isEdit || isAdd ? 45 : 90,
@@ -679,10 +676,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                     //             ),
                                     //           );
                                     //         } else {
-                                    nameController.clear();
-                                    descriptionController.clear();
-                                    typeController.clear();
-                                    parentController.clear();
+                                    clearFormFields();
                                     setState(() {
                                       rightPaneMode = RightPaneMode.add;
                                       selectedGroupId = null;
@@ -711,10 +705,9 @@ class _MultipleGroupState extends State<MultipleGroup> {
                               });
                             },
                             decoration: InputDecoration(
-                              hintText: 'Search groups...',
-                              prefixIcon: const Icon(Icons.search),
+                              hintText: 'Search groups',
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: isMobile? BorderRadius.circular(25):  BorderRadius.circular(8),
                               ),
                             ),
                           ),
@@ -776,8 +769,9 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                     data['subGroups']?.length ?? 0;
 
                                 return Container(
-                                  margin: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 4),
+                                  margin: isMobile
+                                  ? const EdgeInsets.only(bottom: 10,left: 16,right: 16)
+                                  :const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: isSelected
                                         ? const Color.fromARGB(

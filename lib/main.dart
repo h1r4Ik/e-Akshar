@@ -137,9 +137,9 @@ class _MyAppState extends State<MyApp> {
                 child: child ?? const SizedBox.shrink(),
               );
             },
-            home: !_isUnlocked
-                ? PasskeyLock(onUnlock: _handleUnlock)
-                : (widget.isLoggedIn ? const ResponsiveHome() : const LogIn()),
+            home: widget.isLoggedIn
+                ? (!_isUnlocked? PasskeyLock(onUnlock: _handleUnlock) : const ResponsiveHome())
+                : const LogIn()
           );
         },
       ),

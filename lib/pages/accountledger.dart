@@ -2414,7 +2414,7 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                       opacity: AlwaysStoppedAnimation(0.6),
                                      ),
                                      Text(
-                                      'Search for a ledger to view transactions!',
+                                      'Wait a Moment! We are getting up to you...',
                                       style: AppWidget.lightTextFieldStyle()
                                           .copyWith(fontSize: 16,
                                         color: const Color.fromARGB(255, 188, 188, 188),
