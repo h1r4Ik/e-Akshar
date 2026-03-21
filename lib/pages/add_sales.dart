@@ -7,7 +7,6 @@ import 'package:e_akshar/widget/widget_support.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -101,8 +100,7 @@ class _AddBillsState extends State<AddBills> {
   bool _isProcessingPdf = false;
   bool _isGeneratingPdf = false;
 
-  final TextRecognizer _textRecognizer =
-      TextRecognizer(script: TextRecognitionScript.latin);
+
 
   final List<String> voucherTypes = [
     'Sales',
@@ -863,7 +861,6 @@ class _AddBillsState extends State<AddBills> {
   void dispose() {
     _billNoController.dispose();
     _partyController.dispose();
-    _textRecognizer.close();
     _lrNoController.dispose();
     _dateController.dispose();
     _clientNameController.dispose();
