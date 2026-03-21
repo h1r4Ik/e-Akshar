@@ -366,6 +366,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_doc_scanner:
+    dependency: "direct main"
+    description:
+      name: flutter_doc_scanner
+      sha256: "4df50bbdd7b8a5d648d0ac4d629b1fb50d6aea00c4df444423434207dd31b2d5"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.0.18"
   flutter_launcher_icons:
     dependency: "direct dev"
     description:
