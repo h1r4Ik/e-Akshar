@@ -7,7 +7,6 @@ import 'package:e_akshar/widget/widget_support.dart';
 import 'package:flutter/services.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/accountledger.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 
 class AccountBook extends StatefulWidget {
   final void Function(String, String, double)? onLedgerTap;

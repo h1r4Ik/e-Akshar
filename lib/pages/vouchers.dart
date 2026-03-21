@@ -53,8 +53,14 @@ class _BillingState extends State<Billing> {
   void dispose() {
     searchController.dispose();
     // ✅ Dispose focus node
-    _keyboardFocusNode.dispose();
     super.dispose();
+  }
+
+    void _clearSearch() {
+    setState(() {
+      searchQuery = '';
+      searchController.clear();
+    });
   }
 
   // ✅ SIMPLIFIED KEYBOARD SHORTCUTS - // ✅ KEYBOARD SHORTCUTS + UNIVERSAL ESC REFOCUS
@@ -220,6 +226,12 @@ class _BillingState extends State<Billing> {
                   controller: searchController,
                   decoration: InputDecoration(
                     hintText: 'Search vouchers',
+                      suffixIcon: searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear, color: Colors.grey),
+                  onPressed: _clearSearch,
+                )
+              : null,
                     border: OutlineInputBorder(
                       borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.circular(12),
                       borderSide: const BorderSide(color: Color(0xFF8DC6FB)),
@@ -230,16 +242,12 @@ class _BillingState extends State<Billing> {
                         horizontal: 16, vertical: 12),
                   ),
                   onChanged: (value) {
-                    setState(() {
-                      searchQuery = value.toLowerCase();
-                    });
+
+                     if (mounted) {
+              setState(() => searchQuery = value.toLowerCase());
+            }
                   },
-                  onTap: () {
-                    // ✅ Refocus keyboard listener after typing
-                    Future.delayed(const Duration(milliseconds: 100), () {
-                      if (mounted) _keyboardFocusNode.requestFocus();
-                    });
-                  },
+                  
                 ),
               ),
             ),
@@ -393,12 +401,12 @@ Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
 
           if (allVouchers.isEmpty) return _buildEmptyState();
 
-          allVouchers.sort((a, b) {
-            final dateA = a['createdAt'] as Timestamp?;
-            final dateB = b['createdAt'] as Timestamp?;
-            if (dateA == null || dateB == null) return 0;
-            return dateB.compareTo(dateA);
-          });
+          // allVouchers.sort((a, b) {
+          //   final dateA = a['createdAt'] as Timestamp?;
+          //   final dateB = b['createdAt'] as Timestamp?;
+          //   if (dateA == null || dateB == null) return 0;
+          //   return dateB.compareTo(dateA);
+          // });
 
           // Apply both voucher type and search filters
           var filtered = allVouchers;
@@ -450,11 +458,11 @@ Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
       final results = await Future.wait([
         _firestore
             .collection('bills')
-            .orderBy('createdAt', descending: true)
+            .orderBy('billNo' ,descending: true)
             .get(),
         _firestore
             .collection('payments')
-            .orderBy('createdAt', descending: true)
+            .orderBy('recieptNo', descending: true)
             .get(),
       ]);
       return results;
@@ -519,6 +527,7 @@ Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
     final docId = voucher['docId']?.toString() ?? '';
     final collection = voucher['collection']?.toString() ?? 'bills';
     final voucherType = voucher['voucherType']?.toString() ?? 'Sales';
+    final party = voucher['party']?.toString() ?? 'Unknown';
     final voucherNo = voucher['billNo']?.toString() ??
         voucher['recieptNo']?.toString() ??
         'N/A';
@@ -546,11 +555,23 @@ Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
             children: [
               
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   Container(
                 padding: EdgeInsets.all(6),
                 child: Text(
                   "$voucherType on $date",
+                  style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 11),
+                ),
+              ),
+              Container(
+                padding: EdgeInsets.all(6),
+                child: Text("|",style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 11),),
+              ),
+               Container(
+                padding: EdgeInsets.all(6),
+                child: Text(
+                  party,
                   style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 11),
                 ),
               ),

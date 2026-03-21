@@ -103,6 +103,7 @@ class PdfGenerator {
     required String billNo,
     required String lrNo,
     required String date,
+    required String party,
     required String clientName,
     required String clientAddress,
     required String clientCity,
@@ -194,6 +195,7 @@ final int totalPages =
             clientGstin,
             billNo,
             lrNo,
+            party,
             date,
           ),
         ],
@@ -202,7 +204,7 @@ final int totalPages =
         _buildItemsGrid(
           products: pageProducts,
           startingIndex: isForcedLastPage ? products.length : startingIndex,
-          minHeight: 275,
+          minHeight: 260,
         ),
 
         if (!isLastPage)
@@ -252,7 +254,7 @@ final int totalPages =
 final bytes = await pdf.save();
 
 // ✅ CUSTOM WINDOWS PATH WITH FOLDER CREATION
-final billsFolder = Directory(r'D:\AksharDepo\Bills\''$clientName'); 
+final billsFolder = Directory(r'D:\OneDrive\Desktop\AksharDepo\Bills\''$clientName'); 
 await billsFolder.create(recursive: true);  // Creates D:\AksharDepo\Bills\ClientName
 final file = File('${billsFolder.path}/Voucher_${clientName}_$billNo.pdf');
 await file.writeAsBytes(bytes);
@@ -274,6 +276,7 @@ await file.writeAsBytes(bytes);
           'billNo': billNo,
           'lrNo': lrNo,
           'date': date,
+          'party': party,
           'clientName': clientName,
           'clientGstin': clientGstin,
           'clientAddress': clientAddress,
@@ -434,10 +437,11 @@ await file.writeAsBytes(bytes);
       String clientGstin,
       String billNo,
       String lrNo,
+      String party,
       String date) {
         
     return pw.Container(
-      height: 100,
+      height: 104,
       padding: const pw.EdgeInsets.only(top: 6, bottom: 6),
       child: pw.Row(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -452,10 +456,11 @@ await file.writeAsBytes(bytes);
               margin: const pw.EdgeInsets.only(right: 6),
               padding: const pw.EdgeInsets.symmetric(
                 horizontal: 8,
-                vertical: 7,
+                vertical: 6,
               ),
               child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      
                 children: [
                   // 1. M/s. Name (Line 1)
                   pw.Row(
@@ -474,7 +479,7 @@ await file.writeAsBytes(bytes);
                     ],
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
-                  pw.SizedBox(height: 6),
+                  pw.SizedBox(height: 8),
 
                   // 2. Street Address (Line 2) - ONLY ONCE!
                   pw.Padding(
@@ -486,11 +491,10 @@ await file.writeAsBytes(bytes);
                     ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
-                  pw.SizedBox(height: 6),
+                  pw.SizedBox(height: 8),
 
                   // 3. City (Line 3)
-                  pw.Container(
-                    height: 12,
+                  pw.Padding(
                     padding: const pw.EdgeInsets.only(left: 25,bottom: 2),
                     child: pw.Text(
                       clientCPS, 
@@ -499,7 +503,7 @@ await file.writeAsBytes(bytes);
                     ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
-                  pw.SizedBox(height: 6),
+                  pw.SizedBox(height: 8),
 
                   // 4. GSTIN (Line 4)
                   pw.Row(
@@ -518,6 +522,7 @@ await file.writeAsBytes(bytes);
                     ],
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
+                   pw.SizedBox(height: 0),
       
                 ],
               ),
@@ -532,7 +537,7 @@ await file.writeAsBytes(bytes);
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 8,
+                    vertical: 5,
                   ),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -551,7 +556,7 @@ await file.writeAsBytes(bytes);
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 8,
+                    vertical: 5,
                   ),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -568,7 +573,7 @@ await file.writeAsBytes(bytes);
                 pw.Container(
                   padding: const pw.EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 8,
+                    vertical: 5,
                   ),
                   decoration: pw.BoxDecoration(
                     border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -587,6 +592,26 @@ await file.writeAsBytes(bytes);
                     ],
                   ),
                 ),
+                   pw.Container(
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: pw.BoxDecoration(
+                    border: pw.Border.all(width: 1, color: PdfColors.black),
+                  ),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Text(
+                        'Party : ',
+                        style: const pw.TextStyle(fontSize: 11),
+                      ),
+                      pw.Text(party, style: const pw.TextStyle(fontSize: 11)),
+                    ],
+                  ),
+                ),
+             
               ],
             ),
           ),
@@ -599,7 +624,7 @@ await file.writeAsBytes(bytes);
 static pw.Widget _buildItemsGrid({
   required List<Map<String, String>> products,
   int startingIndex = 0,
-  double minHeight = 275,
+  double minHeight = 260,
 }) {
   // 1️⃣ Decide how many rows this page can show
 

@@ -4,7 +4,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/settings.dart';
-import 'package:e_akshar/widget/widget_support.dart';
 
 class Profile extends StatefulWidget {
   const Profile({super.key});

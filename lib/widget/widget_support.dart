@@ -106,26 +106,26 @@ class AppWidget {
 
 class FontWidget{
    static double getNameSize(String text, double maxFont, double minFont) {
-  if (text.length <= 40) return maxFont;
-  if (text.length <= 45) return maxFont - 1;
-  if (text.length <= 50) return maxFont - 2;
-  if (text.length <= 55) return maxFont - 3;
+  if (text.length <= 60) return maxFont;
+  if (text.length <= 65) return maxFont - 1;
+  if (text.length <= 70) return maxFont - 2;
+  if (text.length <= 75) return maxFont - 3;
   return minFont;
 }
 
   static double getAddressSize(String text, double maxFont, double minFont) {
-  if (text.length <= 40) return maxFont;
-  if (text.length <= 50) return maxFont - 1;
-  if (text.length <= 60) return maxFont - 2;
-  if (text.length <= 70) return maxFont - 3;
-  if (text.length <= 80) return maxFont - 4;
+  if (text.length <= 55) return maxFont;
+  if (text.length <= 65) return maxFont - 1;
+  if (text.length <= 75) return maxFont - 2;
+  if (text.length <= 85) return maxFont - 3;
+  if (text.length <= 90) return maxFont - 4;
   return minFont;
 }
 
   static double getCitySize(String text, double maxFont, double minFont) {
-  if (text.length <= 40) return maxFont;
-  if (text.length <= 50) return maxFont - 1;
-  if (text.length <= 60) return maxFont - 2;
+  if (text.length <= 60) return maxFont;
+  if (text.length <= 70) return maxFont - 1;
+  if (text.length <= 80) return maxFont - 2;
   return minFont;
 }
 
@@ -137,11 +137,11 @@ class FontWidget{
 }
 
   static double getProductDescriptSize(String text, double maxFont, double minFont) {
-  if (text.length <= 30) return maxFont;
-  if (text.length <= 35) return maxFont - 1;
-  if (text.length <= 40) return maxFont - 2;
-  if (text.length <= 45) return maxFont - 2;
+  if (text.length <= 40) return maxFont;
+  if (text.length <= 45) return maxFont - 1;
   if (text.length <= 50) return maxFont - 2;
+  if (text.length <= 55) return maxFont - 2;
+  if (text.length <= 60) return maxFont - 2;
   return minFont;
 }
 

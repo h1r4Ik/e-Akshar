@@ -19,7 +19,7 @@ class PdfViewScreen extends StatefulWidget {
   final Map<String, dynamic>? voucherData;
   final VoidCallback? onBack;
 
-  const PdfViewScreen({
+  PdfViewScreen({
     super.key,
     required this.pdfUrl,
     required this.title,
@@ -34,10 +34,18 @@ class PdfViewScreen extends StatefulWidget {
 
 class _PdfViewScreenState extends State<PdfViewScreen> {
   final GlobalKey<SfPdfViewerState> _pdfViewerKey = GlobalKey();
+late String _currentPdfUrl;
    Map<String, dynamic> get _voucherData => widget.voucherData ?? {};
+ @override
+  void initState() {
+    super.initState();
+    _currentPdfUrl = widget.pdfUrl ?? '';
+  }
+   
   void _editVoucher(String docId, Map<String, dynamic> voucherData) async {
     final voucherType = voucherData['voucherType']?.toString() ?? 'Sales';
 
+ 
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -363,17 +371,21 @@ Future<String?> _downloadPdf(String url) async {
           ),
 
           // Refresh Button (CORRECTED - no refresh method exists)
-            IconButton(
-              icon: const Icon(Icons.refresh, color: Colors.grey, size: 20),
-              tooltip: 'Reload PDF',
-              onPressed:  () => setState(() {}),
-              
-              
-            ),
+         IconButton(
+  icon: const Icon(Icons.refresh, color: Colors.grey, size: 20),
+  tooltip: 'Reload PDF',
+ onPressed: () {
+  setState(() {
+    _currentPdfUrl = '${widget.pdfUrl}?t=${DateTime.now().millisecondsSinceEpoch}';
+  });
+},
+
+),
+
         ],
       ),
       body: SfPdfViewer.network(
-        widget.pdfUrl!,
+        _currentPdfUrl,
         key: _pdfViewerKey,
         canShowScrollHead: false,
         canShowScrollStatus: false,

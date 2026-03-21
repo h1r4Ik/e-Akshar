@@ -72,6 +72,7 @@ class _AddBillsState extends State<AddBills> {
   final _billNoController = TextEditingController();
   final _lrNoController = TextEditingController();
   final _dateController = TextEditingController();
+  final _partyController = TextEditingController();
 
   final _clientNameController = TextEditingController();
   final _clientGstinController = TextEditingController();
@@ -569,6 +570,7 @@ class _AddBillsState extends State<AddBills> {
     _billNoController.text = (data['billNo'] ?? '').toString();
     _lrNoController.text = (data['lrNo'] ?? '').toString();
     _dateController.text = (data['date'] ?? '').toString();
+    _partyController.text = (data['party'] ?? '').toString();
 
     _clientNameController.text = (data['clientName'] ??
             data['partyName'] ??
@@ -716,6 +718,7 @@ class _AddBillsState extends State<AddBills> {
         billNo: _billNoController.text,
         lrNo: _lrNoController.text,
         date: _dateController.text,
+        party: _partyController.text,
         clientName: _clientNameController.text,
         clientGstin: _clientGstinController.text,
         clientAddress: _clientAdressController.text,
@@ -859,6 +862,7 @@ class _AddBillsState extends State<AddBills> {
   @override
   void dispose() {
     _billNoController.dispose();
+    _partyController.dispose();
     _textRecognizer.close();
     _lrNoController.dispose();
     _dateController.dispose();
@@ -2087,6 +2091,7 @@ static TableRow _taxDiscRow(
   void _clearForm() {
     _billNoController.clear();
     _lrNoController.clear();
+    _partyController.clear();
     _clientNameController.clear();
     _clientGstinController.clear();
     _clientAdressController.clear();
@@ -2273,7 +2278,7 @@ static TableRow _taxDiscRow(
                                           margin:
                                               const EdgeInsets.only(right: 6),
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 12),
+                                              horizontal: 8, vertical: 14),
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
@@ -2416,7 +2421,7 @@ static TableRow _taxDiscRow(
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
-                                                      vertical: 9),
+                                                      vertical: 5),
                                               decoration: BoxDecoration(
                                                 border: Border.all(
                                                     width: 1,
@@ -2430,14 +2435,14 @@ static TableRow _taxDiscRow(
                                                   const Text(
                                                     'Bill No. ',
                                                     style:
-                                                        TextStyle(fontSize: 15),
+                                                        TextStyle(fontSize: 13),
                                                   ),
                                                   Expanded(
                                                     child: TextField(
                                                       controller:
                                                           _billNoController,
                                                       style: const TextStyle(
-                                                          fontSize: 15),
+                                                          fontSize: 13),
                                                       readOnly: false,
                                                       decoration:
                                                           const InputDecoration(
@@ -2456,7 +2461,7 @@ static TableRow _taxDiscRow(
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
-                                                      vertical: 9),
+                                                      vertical: 5),
                                               decoration: BoxDecoration(
                                                 border: Border.all(
                                                     width: 1,
@@ -2469,13 +2474,13 @@ static TableRow _taxDiscRow(
                                                 children: [
                                                   const Text('Date : ',
                                                       style: TextStyle(
-                                                          fontSize: 15)),
+                                                          fontSize: 13)),
                                                   Expanded(
                                                     child: TextField(
                                                       controller:
                                                           _dateController,
                                                       style: const TextStyle(
-                                                          fontSize: 15),
+                                                          fontSize: 13),
                                                       readOnly:
                                                           false, // ✅ Allow manual typing
                                                       decoration:
@@ -2510,7 +2515,7 @@ static TableRow _taxDiscRow(
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
-                                                      vertical: 9),
+                                                      vertical: 5),
                                               decoration: BoxDecoration(
                                                 border: Border.all(
                                                     width: 1,
@@ -2524,7 +2529,7 @@ static TableRow _taxDiscRow(
                                                   const Text(
                                                     'L.R. No. ',
                                                     style:
-                                                        TextStyle(fontSize: 15),
+                                                        TextStyle(fontSize: 13),
                                                   ),
                                                   Expanded(
                                                     child: TextField(
@@ -2546,6 +2551,47 @@ static TableRow _taxDiscRow(
                                                 ],
                                               ),
                                             ),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 5),
+                                              decoration: BoxDecoration(
+                                                border: Border.all(
+                                                    width: 1,
+                                                    color: Colors.black),
+                                              ),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  const Text(
+                                                    'Party : ',
+                                                    style:
+                                                        TextStyle(fontSize: 13),
+                                                  ),
+                                                  Expanded(
+                                                    child: TextField(
+                                                      controller:
+                                                          _partyController,
+                                                      style:  TextStyle(
+                                                          fontSize: FontWidget.getLRSize(_partyController.text, 15, 11)),
+                                                      readOnly: false,
+                                                      decoration:
+                                                          const InputDecoration(
+                                                        border:
+                                                            InputBorder.none,
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.zero,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          
                                           ],
                                         ),
                                       ),
