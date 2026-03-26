@@ -647,6 +647,7 @@ numberOfDots : 4,
                         }).toList();
 
                         return ListView.builder(
+                          padding: EdgeInsets.only(top: 0, bottom: 20),
                           itemCount: filteredDocs.length,
                           itemBuilder: (context, index) {
                             final doc = filteredDocs[index];

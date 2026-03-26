@@ -1,4 +1,3 @@
-// ignore_for_file: unused_element, unused_local_variable
 import 'dart:async';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:flutter/material.dart';
@@ -87,14 +86,12 @@ class _AccountBookState extends State<AccountBook> {
 
   Widget _buildLedgersList() {
     bool isMobile() => MediaQuery.of(context).size.width <= 600;
-    
+
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         children: [
-          // ✅ Search bar - completely independent (like SingleGroup)
           _buildSearchBar(isMobile),
-          // ✅ Stream - only rebuilds on Firestore changes (exact SingleGroup logic)
           Expanded(child: _buildLedgersStreamWidget(isMobile)),
         ],
       ),
@@ -105,8 +102,10 @@ class _AccountBookState extends State<AccountBook> {
     return Container(
       margin: const EdgeInsets.only(bottom: 20, top: 5),
       decoration: BoxDecoration(
-        border: Border.all(color: const Color.fromARGB(255, 96, 96, 96), width: 0.5),
-        borderRadius: isMobile() ? BorderRadius.circular(25) : BorderRadius.circular(8),
+        border: Border.all(
+            color: const Color.fromARGB(255, 96, 96, 96), width: 0.5),
+        borderRadius:
+            isMobile() ? BorderRadius.circular(25) : BorderRadius.circular(8),
       ),
       child: TextField(
         controller: ledgerSearchController,
@@ -119,9 +118,9 @@ class _AccountBookState extends State<AccountBook> {
                 )
               : null,
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
         ),
-        // ✅ Debounced + keeps focus perfectly (like SingleGroup)
         onChanged: (value) {
           if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
           _debounceTimer = Timer(const Duration(milliseconds: 300), () {
@@ -138,9 +137,8 @@ class _AccountBookState extends State<AccountBook> {
     return StreamBuilder<QuerySnapshot>(
       stream: _getLedgersStream(),
       builder: (context, snapshot) {
-        // ✅ Exact SingleGroup logic - loading state
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return  Center(
+          return Center(
             child: JumpingDots(
               color: Colors.grey,
               numberOfDots: 4,
@@ -149,12 +147,10 @@ class _AccountBookState extends State<AccountBook> {
           );
         }
 
-        // ✅ Exact SingleGroup logic - empty state
         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
           return _buildEmptyState();
         }
 
-        // ✅ Convert snapshot to list (SingleGroup pattern)
         final allLedgers = snapshot.data!.docs.map((doc) {
           final data = doc.data() as Map<String, dynamic>;
           return {
@@ -164,19 +160,18 @@ class _AccountBookState extends State<AccountBook> {
           };
         }).toList();
 
-        // ✅ Sort once (like SingleGroup)
         allLedgers.sort((a, b) {
           final dateA = a['createdAt'] as Timestamp?;
           final dateB = b['createdAt'] as Timestamp?;
           return dateB?.compareTo(dateA ?? Timestamp.now()) ?? 0;
         });
 
-        // ✅ EXACT SingleGroup filtering logic - local filter on snapshot data
         final filteredLedgers = snapshot.data!.docs.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
           final name = (data['name'] ?? '').toString().toLowerCase();
           final city = (data['city'] ?? '').toString().toLowerCase();
-          return name.contains(_ledgerSearchQuery) || city.contains(_ledgerSearchQuery);
+          return name.contains(_ledgerSearchQuery) ||
+              city.contains(_ledgerSearchQuery);
         }).map((doc) {
           final data = doc.data() as Map<String, dynamic>;
           return {
@@ -186,7 +181,6 @@ class _AccountBookState extends State<AccountBook> {
           };
         }).toList();
 
-        // ✅ SingleGroup empty filtered state
         if (_ledgerSearchQuery.isNotEmpty && filteredLedgers.isEmpty) {
           return Center(
             child: Text(
@@ -196,11 +190,14 @@ class _AccountBookState extends State<AccountBook> {
           );
         }
 
-        // ✅ SingleGroup ListView.builder with filtered data
         return ListView.builder(
-          itemCount: _ledgerSearchQuery.isEmpty ? allLedgers.length : filteredLedgers.length,
+          itemCount: _ledgerSearchQuery.isEmpty
+              ? allLedgers.length
+              : filteredLedgers.length,
           itemBuilder: (context, index) {
-            final ledger = _ledgerSearchQuery.isEmpty ? allLedgers[index] : filteredLedgers[index];
+            final ledger = _ledgerSearchQuery.isEmpty
+                ? allLedgers[index]
+                : filteredLedgers[index];
             return _buildLedgerDetailsCard(ledger);
           },
         );
@@ -214,29 +211,30 @@ class _AccountBookState extends State<AccountBook> {
     final gstin = ledger['gstin'] ?? '';
     final contact = ledger['contact'] ?? '';
     final openingBalance = (ledger['openingBalance'] ?? 0.0).toDouble();
-  final bool isMobile =MediaQuery.of(context).size.width <= 600;
+    final bool isMobile = MediaQuery.of(context).size.width <= 600;
     return GestureDetector(
       onTap: () {
         final safeId = ledger['docId']?.toString() ?? '';
         final safeName = name ?? 'Unknown';
-        final safeBalance = double.tryParse(ledger['openingBalance']?.toString() ?? '0') ?? 0.0;
-        
+        final safeBalance =
+            double.tryParse(ledger['openingBalance']?.toString() ?? '0') ?? 0.0;
+
         setState(() {
           _selectedLedgerId = safeId;
           _selectedLedgerName = safeName;
         });
-        
+
         widget.onLedgerTap?.call(safeId, safeName, safeBalance);
-        if(isMobile){
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => AccountLedger(
-              ledgerId: safeId,
-              ledgerName: safeName,
-              openingBalance: safeBalance,
+        if (isMobile) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AccountLedger(
+                ledgerId: safeId,
+                ledgerName: safeName,
+                openingBalance: safeBalance,
+              ),
             ),
-          ),
-        );
+          );
         }
       },
       child: Container(
@@ -294,6 +292,7 @@ class _AccountBookState extends State<AccountBook> {
                 if (contact.isNotEmpty) ...[
                   Expanded(
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
@@ -307,12 +306,12 @@ class _AccountBookState extends State<AccountBook> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.copy, size: 13, color: Colors.grey),
+                              icon: const Icon(Icons.copy,
+                                  size: 13, color: Colors.grey),
                               padding: EdgeInsets.zero,
                               color: const Color.fromARGB(255, 113, 113, 113),
                               onPressed: () {

@@ -37,6 +37,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
   final TextEditingController addressController = TextEditingController();
   final TextEditingController cityController = TextEditingController();
   final TextEditingController stateController = TextEditingController();
+    final TextEditingController billFormatController = TextEditingController();
   final TextEditingController pinController = TextEditingController();
   final TextEditingController panItController = TextEditingController();
   final TextEditingController salesTaxController = TextEditingController();
@@ -59,7 +60,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
     addressController.dispose();
     cityController.dispose();
     stateController.dispose();
+    billFormatController.dispose();
     pinController.dispose();
+    
     panItController.dispose();
     salesTaxController.dispose();
     bankAcController.dispose();
@@ -83,6 +86,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
     addressController.clear();
     cityController.clear();
     stateController.clear();
+    billFormatController.clear();
     pinController.clear();
     panItController.clear();
     salesTaxController.clear();
@@ -107,6 +111,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
     addressController.text = data['address'] ?? '';
     cityController.text = data['city'] ?? '';
     stateController.text = data['state'] ?? '';
+     billFormatController.text =  data['billFormat']?.toString() ?? '1';
     pinController.text = data['pin'] ?? '';
     panItController.text = data['panItNo'] ?? '';
     salesTaxController.text = data['salesTaxNo'] ?? '';
@@ -190,6 +195,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                     _buildDetailRow('City', ledger['city'] ?? ''),
                     _buildDetailRow('PIN', ledger['pin'] ?? ''),
                     _buildDetailRow('State', ledger['state'] ?? ''),
+                     if(ledger['parentFolder'] == 'Sundry Creditors')_buildDetailRow('Format',  (ledger['billFormat']?.toString()?? '1')),
                     _buildDetailRow('PAN / IT No.', ledger['panItNo'] ?? ''),
                     _buildDetailRow(
                         'GSTN.', ledger['salesTaxNo'] ?? ''),
@@ -288,7 +294,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           TextField(
             controller: nameController,
             decoration: const InputDecoration(
-              labelText: 'Name *',
+              labelText: 'Name*',
               border: OutlineInputBorder(),
             ),
           ),
@@ -309,7 +315,18 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               border: OutlineInputBorder(),
             ),
           ),
-          const SizedBox(height: 15),
+         
+               if(selectedParentFolder== 'Sundry Creditors')
+              const SizedBox(height: 15),
+            if(selectedParentFolder == 'Sundry Creditors')
+            TextField(
+              controller: billFormatController,
+              decoration: const InputDecoration(
+                labelText: 'Format (For Sundry Creditors Only)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 15),
           TextField(
             controller: pinController,
             decoration: const InputDecoration(
@@ -530,6 +547,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                             }).toList();
 
                             return ListView.builder(
+                              padding: EdgeInsets.only(top: 0, bottom: 20),
                               itemCount: filteredDocs.length,
                               itemBuilder: (context, index) {
                                 final doc = filteredDocs[index];
@@ -846,8 +864,10 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
         'groupPath': groupPath,
         'address': addressController.text.trim(),
         'state': stateController.text.trim(),
+        'billFormat':  int.tryParse(billFormatController.text.trim()) ?? 1,
         'pin': pinController.text.trim(),
         'panItNo': panItController.text.trim(),
+        
         'salesTaxNo': salesTaxController.text.trim(),
         'bankAcNo': bankAcController.text.trim(),
         'openingBalance':
@@ -925,11 +945,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               ),
             ),
           // Ledger List or Details/Form
-          if (!_showLedgerSearch)
-            SizedBox(
-              height: 20,
-            ),
-
+         
+          if (!_showLedgerSearch) SizedBox(height: 20),
           Expanded(
             child: rightPaneMode != RightPaneMode.empty
                 ? _buildRightPaneContent()
@@ -988,6 +1005,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                           }
 
                           return ListView.builder(
+                            padding: EdgeInsets.only(top: 0, bottom: 20),
                             itemCount: filteredDocs.length,
                             itemBuilder: (context, index) {
                               final doc = filteredDocs[index];
@@ -1000,7 +1018,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
 
                               return Container(
                                 margin: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 4),
+                                    horizontal: 16, vertical: 10),
+                                    
                                 decoration: BoxDecoration(
                                   color: isSelected
                                       ? const Color.fromARGB(130, 227, 242, 253)

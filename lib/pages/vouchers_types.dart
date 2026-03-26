@@ -1,31 +1,165 @@
-import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:e_akshar/widget/widget_support.dart';
-import 'package:iconsax/iconsax.dart';
-import 'package:e_akshar/widget/snackbar.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:e_akshar/widget/snackbar.dart';
+import 'package:e_akshar/widget/widget_support.dart';
+import 'package:flutter/material.dart';
+import 'package:iconsax/iconsax.dart';
+import 'package:jumping_dot/jumping_dot.dart';
+
+enum RightPaneMode { empty, details, add, edit }
 
 class VoucherType extends StatefulWidget {
-  const VoucherType({super.key});
+  final bool startWithAdd;
+  const VoucherType({super.key, this.startWithAdd = false});
 
   @override
   State<VoucherType> createState() => _VoucherTypeState();
 }
 
-enum RightPaneMode {
-  empty,
-  details,
-  add,
-  edit,
-}
-
 class _VoucherTypeState extends State<VoucherType> {
   String? selectedVoucherId;
+  String? _loadedVoucherId;
+  bool _isLoadingVoucherData = false;
+
   RightPaneMode rightPaneMode = RightPaneMode.empty;
-  TextEditingController searchController = TextEditingController();
-  TextEditingController nameController = TextEditingController();
+
+  final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
+  bool _showVoucherSearch = false;
+
+  // form controller
+  final TextEditingController nameController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.startWithAdd) {
+      setState(() {
+        rightPaneMode = RightPaneMode.add;
+      });
+    }
+  }
+
+  bool get _isMobile => MediaQuery.of(context).size.width <= 800;
+
+  void _loadVoucherData(String id) async {
+    if (_loadedVoucherId == id) return;
+    if (_isLoadingVoucherData) return;
+
+    _isLoadingVoucherData = true;
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('voucherTypes')
+          .doc(id)
+          .get();
+
+      if (doc.exists && mounted) {
+        final data = doc.data()!;
+        nameController.text = data['name'] ?? '';
+
+        setState(() {
+          _loadedVoucherId = id;
+          _isLoadingVoucherData = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading voucher: $e');
+      _isLoadingVoucherData = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    nameController.dispose();
+    super.dispose();
+  }
+
+  void _clearFormFields() {
+    nameController.clear();
+    selectedVoucherId = null;
+    _loadedVoucherId = null;
+  }
+
+  Widget _emptyState() {
+    return Container(
+      color: const Color(0xFFF8FAFF),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Iconsax.folder_2, size: 64, color: Colors.grey.shade300),
+            const SizedBox(height: 16),
+            Text(
+              'Select a voucher to view details',
+              style: TextStyle(
+                color: Colors.grey.shade600,
+                fontSize: 16,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: const BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: Color.fromARGB(255, 180, 180, 180),
+            width: 0.5,
+          ),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 160,
+            child: Text(
+              '$label:',
+              style: AppWidget
+                  .settingTextFieldStyle()
+                  .copyWith(color: const Color.fromARGB(255, 22, 22, 22)),
+            ),
+          ),
+          Expanded(
+            child: Text(value, style: AppWidget.lightTextFieldStyle()),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVoucherForm({required bool isEdit}) {
+    if (isEdit &&
+        selectedVoucherId != null &&
+        _loadedVoucherId != selectedVoucherId &&
+        !_isLoadingVoucherData) {
+      _loadVoucherData(selectedVoucherId!);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          isEdit ? 'Edit Voucher Type' : 'Add New Voucher Type',
+          style: AppWidget.headerTextFieldStyle(),
+        ),
+        const SizedBox(height: 20),
+        TextField(
+          controller: nameController,
+          decoration: const InputDecoration(
+            labelText: 'Voucher Type',
+            border: OutlineInputBorder(),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildRightPaneContent() {
     switch (rightPaneMode) {
@@ -53,29 +187,42 @@ class _VoucherTypeState extends State<VoucherType> {
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return  Center(
-                  child: JumpingDots(
-                color: Colors.grey,
-                numberOfDots: 4,
-                innerPadding: 4,
-              ));
+              return Center(
+                child: JumpingDots(
+                  color: Colors.grey,
+                  numberOfDots: 4,
+                  innerPadding: 4,
+                ),
+              );
             }
+
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
             }
 
-            final Voucher = snapshot.data!.data() as Map<String, dynamic>;
+            final isMobile = MediaQuery.of(context).size.width <= 800;
+            final voucher = snapshot.data!.data() as Map<String, dynamic>;
+
             return Container(
               color: const Color(0xFFF8FAFF),
-              padding: const EdgeInsets.all(50),
+              padding: isMobile
+                  ? const EdgeInsets.symmetric(horizontal: 5, vertical: 5)
+                  : const EdgeInsets.all(30),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Voucher Details',
-                      style: AppWidget.headerTextFieldStyle()),
+                  if (!isMobile)
+                    Text(
+                      'Voucher Details',
+                      style: AppWidget.headerTextFieldStyle(),
+                    ),
                   const SizedBox(height: 20),
-                  _buildDetailRow('Name', Voucher['name'] ?? 'N/A'),
-              ],
+                  _buildDetailRow('Name', voucher['name'] ?? 'N/A'),
+                  _buildDetailRow(
+                    'Created',
+                    voucher['createdAt']?.toDate().toString() ?? 'N/A',
+                  ),
+                ],
               ),
             );
           },
@@ -83,369 +230,90 @@ class _VoucherTypeState extends State<VoucherType> {
     }
   }
 
-  Widget _emptyState() {
-    return Container(
-      color: const Color(0xFFF8FAFF),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Iconsax.folder_2, size: 64, color: Colors.grey.shade300),
-            const SizedBox(height: 16),
-            Text(
-              'Select a Voucher to view details',
-              style: TextStyle(
-                color: Colors.grey.shade600,
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildVoucherList() {
+    final isMobile = _isMobile;
 
-  Widget _buildDetailRow(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-              color: const Color.fromARGB(255, 101, 101, 101), width: 0.5),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 160,
-            child: Text('$label:',
-                style: AppWidget.settingTextFieldStyle()
-                    .copyWith(color: Colors.black)),
-          ),
-          Expanded(
-            child: Text(value, style: AppWidget.lightTextFieldStyle()),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildVoucherForm({required bool isEdit}) {
-    if (isEdit && selectedVoucherId != null) {
-      // Load existing data for edit
-      FirebaseFirestore.instance
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
           .collection('voucherTypes')
-          .doc(selectedVoucherId)
-          .get()
-          .then((doc) {
-        if (doc.exists) {
-          final data = doc.data()!;
-          nameController.text = data['name'] ?? '';
+          .orderBy('name', descending: false)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Center(
+            child: JumpingDots(
+              color: Colors.grey,
+              numberOfDots: 4,
+              innerPadding: 4,
+            ),
+          );
         }
-      });
-    }
 
-    return StatefulBuilder(
-      builder: (context, setFormState) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(isEdit ? 'Edit Voucher Type' : 'Add New Voucher Type',
-              style: AppWidget.headerTextFieldStyle()),
-          const SizedBox(height: 20),
-          TextField(
-            controller: nameController,
-            decoration: const InputDecoration(
-              labelText: 'Voucher Type',
-              border: OutlineInputBorder(),
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Iconsax.box_1, size: 48, color: Colors.grey),
+                SizedBox(height: 16),
+                Text(
+                  'No voucher types found',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ],
             ),
-          ),
-       ],
-      ),
-    );
-  }
+          );
+        }
 
-  @override
-  Widget build(BuildContext context) {
-      final isMobile = MediaQuery.of(context).size.width <= 800;
-      bool isEdit = rightPaneMode == RightPaneMode.edit;
-      bool isAdd = rightPaneMode == RightPaneMode.add;
-    return Stack(
-      children: [
-        Scaffold(
-          body: Row(
-            children: [
-              // Left Pane - Vouchers List
-              Expanded(
-            flex: 2,
-            child: Container(
-              color: Colors.white,
-              child: Column(
-                children: [
-                  // Header with Add Button
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                          bottom: BorderSide(color: Colors.grey, width: 0.5)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('Voucher Types',
-                            style: AppWidget.boldTextFieldStyle()),
-                        IconButton(
-                          onPressed: () {
-                            setState(() {
-                              rightPaneMode = RightPaneMode.add;
-                              selectedVoucherId = null;
-                            });
-                          },
-                          icon: const Icon(
-                            Iconsax.add,
-                            size: 35,
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            foregroundColor:
-                                const Color.fromARGB(255, 45, 45, 45),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: 10),
-                  // Vouchers List
-                  Expanded(
-                    
-                    child: StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('voucherTypes')
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return Center(
-                              child: JumpingDots(
-                            color: Colors.grey,
-                            numberOfDots: 4,
-                            innerPadding: 4,
-                          ));
-                        }
+        final filteredDocs = snapshot.data!.docs.where((doc) {
+          final data = doc.data() as Map<String, dynamic>;
+          final name = data['name']?.toString().toLowerCase() ?? '';
+          return name.contains(searchQuery);
+        }).toList();
 
-                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return const Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Iconsax.box_1,
-                                    size: 48, color: Colors.grey),
-                                SizedBox(height: 16),
-                                Text('No voucher types found',
-                                    style: TextStyle(color: Colors.grey)),
-                              ],
-                            ),
-                          );
-                        }
+        return ListView.builder(
+          padding: const EdgeInsets.only(top: 0, bottom: 20),
+          itemCount: filteredDocs.length,
+          itemBuilder: (context, index) {
+            final doc = filteredDocs[index];
+            final data = doc.data() as Map<String, dynamic>;
+            final isSelected = selectedVoucherId == doc.id;
 
-                        final filteredDocs = snapshot.data!.docs.where((doc) {
-                          final data = doc.data() as Map<String, dynamic>;
-                          final name =
-                              data['name']?.toString().toLowerCase() ?? '';
-                          return name.contains(searchQuery);
-                        }).toList();
-
-                        return ListView.builder(
-                          itemCount: filteredDocs.length,
-                          itemBuilder: (context, index) {
-                            final doc = filteredDocs[index];
-                            final data = doc.data() as Map<String, dynamic>;
-                            final isSelected = selectedVoucherId == doc.id;
-
-                            return Container(
-                              margin: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ?const Color.fromARGB(130, 227, 242, 253)
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? const Color.fromARGB(255, 25, 25, 25)
-                                      : Colors.grey.shade300,
-                                  width: isSelected ? 1 : 1,
-                                ),
-                              ),
-                              child: ListTile(
-                                title: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        data['name'] ?? 'Unnamed Voucher',
-                                        style: TextStyle(
-                                    
-                                          color: isSelected
-                                              ? const Color.fromARGB(255, 34, 34, 34)
-                                              : Colors.black,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                onTap: () {
-                                  setState(() {
-                                    selectedVoucherId = doc.id;
-                                    rightPaneMode = RightPaneMode.details;
-                                  });
-                                },
-                              ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
+            return Container(
+              margin: isMobile
+                  ? const EdgeInsets.only(bottom: 10, left: 16, right: 16)
+                  : const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? const Color.fromARGB(130, 227, 242, 253)
+                    : Colors.white,
+                borderRadius:
+                    isMobile ? BorderRadius.circular(25) : BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.grey.shade300,
+                  width: 1,
+                ),
               ),
-            ),
-          ),
-
-          // Right Pane - Details/Form
-          Expanded(
-            flex: 3,
-            child: _buildRightPaneContent(),
-          ),
-        ],
-      ),
-    ),
-      if(selectedVoucherId != null || rightPaneMode == RightPaneMode.add)
-           Positioned(
-            top: 10,
-                 right: 20,
-                  child: 
-                    SizedBox(
-                                height: 40,
-                                width: isEdit || isAdd ? 80 : 165,
-
-                                child: 
-                               Container(
-                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color.fromARGB(255, 152, 152, 152), width: 1),
-                   ),
-             
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.35),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.white.withOpacity(0.2)),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.08),
-                                blurRadius: 16,
-                                offset: Offset(0, 4),
-                              ),
-                            ],
-                          ),child:
-
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.start,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                    
-                                  children: [
-                                    if(!isEdit && !isAdd)
-                                    GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          rightPaneMode = RightPaneMode.edit;
-                                        });
-                                      },
-                                      child:
-                                    Container(
-                                     padding: EdgeInsets.symmetric(horizontal: 20),
-                                     decoration: BoxDecoration(
-                                      border: Border(right: BorderSide(
-                                        width: 1,
-                                        color: const Color.fromARGB(255, 152, 152, 152),
-                                        
-                                      ),),),
-                                      child:  Row(
-                                        children: [
-                                
-                                          
-                                          Text('Edit',
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                color: const Color.fromARGB(
-                                                    255, 39, 39, 39),
-                                              )),
-                                        ],
-                                      ),
-                                    ),
-                                      ),
-                    if(isEdit || isAdd) 
-                      GestureDetector(
-                          onTap: () => _saveVoucher(
-                              nameController.text,
-                               isEdit: isEdit,
-                              ),
-                          child:
-                        Container(
-                           padding: EdgeInsets.symmetric(horizontal: 20),
-                         
-                          child:  Row(
-                            children: [
-                 
-                                 
-                              Text('Save',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    color: const Color.fromARGB(
-                                        255, 39, 39, 39),
-                                  )),
-                            ],
-                          ),
-                        ),
-                          ),
-                          
-                  if(!isEdit && !isAdd)
-                     GestureDetector(
-                          onTap: () =>_deleteVoucher(selectedVoucherId!),
-                          child:
-                        Container(
-                           padding: EdgeInsets.symmetric(horizontal: 20),
-                         
-                          child:  Row(
-                            children: [
-                 
-                                 
-                              Text('Delete',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    color: const Color.fromARGB(
-                                        255, 39, 39, 39),
-                                  )),
-                            ],
-                          ),
-                        ),
-                          ),
-                                
-               ], ),
-                              )
-                            
+              child: ListTile(
+                title: Text(
+                  data['name'] ?? 'Unnamed Voucher',
+                  style: const TextStyle(
+                    color: Colors.black,
+                  ),
                 ),
-                ),
-                ),
-                    ),
-                ),
-        
-   
-],);
+                onTap: () {
+                  setState(() {
+                    selectedVoucherId = doc.id;
+                    rightPaneMode = RightPaneMode.details;
+                    _loadedVoucherId = null;
+                  });
+                },
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _saveVoucher(String name, {required bool isEdit}) async {
@@ -459,28 +327,28 @@ class _VoucherTypeState extends State<VoucherType> {
     }
 
     try {
-      final VoucherTypeData = {
+      final voucherTypeData = {
         'name': name.trim(),
-        'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
       if (isEdit && selectedVoucherId != null) {
         await FirebaseFirestore.instance
-            .collection('Vouchers')
+            .collection('voucherTypes')
             .doc(selectedVoucherId)
-            .update(VoucherTypeData);
+            .update(voucherTypeData);
+
         CustomSnackBar.show(
           context,
-          message: 'Voucher Updated Suceessfully',
-          type: SnackBarType.warning,
+          message: 'Voucher updated successfully',
+          type: SnackBarType.success,
         );
       } else {
-        final docRef = await FirebaseFirestore.instance
-            .collection('voucherTypes')
-            .add(VoucherTypeData);
+        await FirebaseFirestore.instance.collection('voucherTypes').add({
+          ...voucherTypeData,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
 
-        // If has parent, update parent's subVouchers array
         CustomSnackBar.show(
           context,
           message: 'Voucher added successfully',
@@ -488,14 +356,17 @@ class _VoucherTypeState extends State<VoucherType> {
         );
       }
 
-      setState(() {
-        rightPaneMode = RightPaneMode.empty;
-        selectedVoucherId = null;
-      });
+      _clearFormFields();
+
+      if (mounted) {
+        setState(() {
+          rightPaneMode = RightPaneMode.empty;
+        });
+      }
     } catch (e) {
       CustomSnackBar.show(
         context,
-        message: 'Error saving Voucher!',
+        message: 'Error saving voucher!',
         type: SnackBarType.error,
       );
     }
@@ -514,7 +385,10 @@ class _VoucherTypeState extends State<VoucherType> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: Colors.red),
+            ),
           ),
         ],
       ),
@@ -522,16 +396,19 @@ class _VoucherTypeState extends State<VoucherType> {
 
     if (confirm == true) {
       try {
-        // Remove from parent's subVouchers array first
-
         await FirebaseFirestore.instance
             .collection('voucherTypes')
             .doc(voucherId)
             .delete();
-        setState(() {
-          rightPaneMode = RightPaneMode.empty;
-          selectedVoucherId = null;
-        });
+
+        if (mounted) {
+          setState(() {
+            rightPaneMode = RightPaneMode.empty;
+            selectedVoucherId = null;
+            _loadedVoucherId = null;
+          });
+        }
+
         CustomSnackBar.show(
           context,
           message: 'Voucher deleted successfully',
@@ -540,10 +417,396 @@ class _VoucherTypeState extends State<VoucherType> {
       } catch (e) {
         CustomSnackBar.show(
           context,
-          message: 'Error deleting Voucher : $e',
+          message: 'Error deleting voucher: $e',
           type: SnackBarType.error,
         );
       }
     }
+  }
+
+  Widget _buildDesktopTopActions(bool isEdit, bool isAdd) {
+    if (selectedVoucherId == null && rightPaneMode != RightPaneMode.add) {
+      return const SizedBox.shrink();
+    }
+
+    return Positioned(
+      top: 10,
+      right: 20,
+      child: SizedBox(
+        height: 40,
+        width: isEdit || isAdd ? 80 : 165,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: const Color.fromARGB(255, 152, 152, 152),
+              width: 1,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.35),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white.withOpacity(0.2)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!isEdit && !isAdd)
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            rightPaneMode = RightPaneMode.edit;
+                            _loadedVoucherId = null;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              right: BorderSide(
+                                width: 1,
+                                color: Color.fromARGB(255, 152, 152, 152),
+                              ),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Text(
+                            'Edit',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: Color.fromARGB(255, 39, 39, 39),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (isEdit || isAdd)
+                      GestureDetector(
+                        onTap: () =>
+                            _saveVoucher(nameController.text, isEdit: isEdit),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          alignment: Alignment.center,
+                          child: const Text(
+                            'Save',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: Color.fromARGB(255, 39, 39, 39),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (!isEdit && !isAdd)
+                      GestureDetector(
+                        onTap: () => _deleteVoucher(selectedVoucherId!),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          alignment: Alignment.center,
+                          child: const Text(
+                            'Delete',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: Color.fromARGB(255, 39, 39, 39),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileTopActions(bool isEdit, bool isAdd) {
+    if (selectedVoucherId == null && rightPaneMode != RightPaneMode.add) {
+      return const SizedBox.shrink();
+    }
+
+    return Positioned(
+      top: 30,
+      right: 10,
+      child: SizedBox(
+        height: 40,
+        width: isEdit || isAdd ? 45 : 90,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: const Color.fromARGB(255, 152, 152, 152),
+              width: 1,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.35),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withOpacity(0.2)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.08),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (isEdit || isAdd)
+                      GestureDetector(
+                        onTap: () =>
+                            _saveVoucher(nameController.text, isEdit: isEdit),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.save,
+                            size: 20,
+                            color: Color.fromARGB(255, 39, 39, 39),
+                          ),
+                        ),
+                      ),
+                    if (!isEdit && !isAdd)
+                      GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            rightPaneMode = RightPaneMode.edit;
+                            _loadedVoucherId = null;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              right: BorderSide(
+                                width: 1,
+                                color: Color.fromARGB(255, 152, 152, 152),
+                              ),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.edit,
+                            size: 20,
+                            color: Color.fromARGB(255, 39, 39, 39),
+                          ),
+                        ),
+                      ),
+                    if (!isEdit && !isAdd)
+                      GestureDetector(
+                        onTap: () => _deleteVoucher(selectedVoucherId!),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.delete,
+                            size: 20,
+                            color: Color.fromARGB(255, 39, 39, 39),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isMobile = _isMobile;
+    final isEdit = rightPaneMode == RightPaneMode.edit;
+    final isAdd = rightPaneMode == RightPaneMode.add;
+
+    // Mobile: full-screen detail/add/edit like SingleGroup
+    if (isMobile && rightPaneMode != RightPaneMode.empty) {
+      return Stack(
+        children: [
+          Scaffold(
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  setState(() {
+                    rightPaneMode = RightPaneMode.empty;
+                    selectedVoucherId = null;
+                    _loadedVoucherId = null;
+                  });
+                },
+              ),
+              title: const Text('Voucher Details'),
+              backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+            ),
+            body: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: _buildRightPaneContent(),
+              ),
+            ),
+          ),
+          _buildMobileTopActions(isEdit, isAdd),
+        ],
+      );
+    }
+
+    // Mobile main list view, or desktop main layout
+    if (isMobile) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Voucher Types'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () {
+                setState(() => _showVoucherSearch = !_showVoucherSearch);
+              },
+            ),
+            IconButton(
+              onPressed: () {
+                _clearFormFields();
+                setState(() {
+                  rightPaneMode = RightPaneMode.add;
+                });
+              },
+              icon: const Icon(Iconsax.add),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            if (_showVoucherSearch)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: TextField(
+                  controller: searchController,
+                  onChanged: (value) {
+                    setState(() {
+                      searchQuery = value.toLowerCase();
+                    });
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Search voucher type',
+                    border: OutlineInputBorder(
+                                      borderRadius: _isMobile? BorderRadius.circular(25) : BorderRadius.circular(8) ,
+                    ),
+                  ),
+                ),
+              ),
+            Expanded(child: _buildVoucherList()),
+          ],
+        ),
+      );
+    }
+
+    // Desktop layout with left list and right pane
+    return Stack(
+      children: [
+        Scaffold(
+          body: Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: Container(
+                  color: Colors.white,
+                  child: Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: Colors.grey, width: 0.5),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Voucher Types',
+                              style: AppWidget.boldTextFieldStyle(),
+                            ),
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.search),
+                                  onPressed: () {
+                                    setState(() =>
+                                        _showVoucherSearch = !_showVoucherSearch);
+                                  },
+                                ),
+                                IconButton(
+                                  onPressed: () {
+                                    _clearFormFields();
+                                    setState(() {
+                                      rightPaneMode = RightPaneMode.add;
+                                    });
+                                  },
+                                  icon: const Icon(
+                                    Iconsax.add,
+                                    size: 28,
+                                  ),
+                                  color:
+                                      const Color.fromARGB(255, 45, 45, 45),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_showVoucherSearch)
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: TextField(
+                            controller: searchController,
+                            onChanged: (value) {
+                              setState(() {
+                                searchQuery = value.toLowerCase();
+                              });
+                            },
+                            decoration: InputDecoration(
+                              hintText: 'Search voucher type',
+                              border: OutlineInputBorder(
+                                                borderRadius: _isMobile? BorderRadius.circular(25) : BorderRadius.circular(8) ,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (!_showVoucherSearch) const SizedBox(height: 20),
+                      Expanded(child: _buildVoucherList()),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 3,
+                child: _buildRightPaneContent(),
+              ),
+            ],
+          ),
+        ),
+        _buildDesktopTopActions(isEdit, isAdd),
+      ],
+    );
   }
 }

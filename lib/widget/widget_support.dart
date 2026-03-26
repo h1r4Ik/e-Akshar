@@ -129,6 +129,9 @@ class FontWidget{
   return minFont;
 }
 
+
+
+
   static double getLRSize(String text, double maxFont, double minFont) {
   if (text.length <= 15) return maxFont;
   if (text.length <= 20) return maxFont - 1;

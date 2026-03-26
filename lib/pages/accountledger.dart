@@ -12,24 +12,25 @@ import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/services.dart';
+
 
 class AccountLedger extends StatefulWidget {
   final void Function(
-          String pdfUrl, String title, String? docId, String? voucherType)?
-      onOpenPdf;
-   final String ledgerId;
+  String pdfUrl, String title, String? docId, String? voucherType)?
+  onOpenPdf;
+  final String ledgerId;
   final String ledgerName;
   final double openingBalance;
   final VoidCallback? onBack;
 
-  
   const AccountLedger({
-    super.key, 
+    super.key,
     required this.ledgerId,
     required this.ledgerName,
     required this.openingBalance,
     this.onOpenPdf,
-     this.onBack,
+    this.onBack,
   });
 
   @override
@@ -45,8 +46,8 @@ class _AccountLedgerState extends State<AccountLedger> {
   bool _isLoading = true;
   double _openingBalance = 0;
   double _closingBalance = 0;
-  final String _ledgerSearchQuery = ''; // ✅ NEW
-  late TextEditingController _ledgerSearchController; // ✅ NEW
+  final String _ledgerSearchQuery = ''; 
+  late TextEditingController _ledgerSearchController; 
   DateTime? _filterStartDate;
   DateTime? _filterEndDate;
   List<Map<String, dynamic>> _filteredTransactions = [];
@@ -60,7 +61,7 @@ class _AccountLedgerState extends State<AccountLedger> {
     _selectedLedgerId = widget.ledgerId;
     _selectedLedgerName = widget.ledgerName;
     _openingBalance = widget.openingBalance;
-    
+
     _loadTransactions();
     _loadLedgers();
   }
@@ -68,14 +69,11 @@ class _AccountLedgerState extends State<AccountLedger> {
   @override
   void dispose() {
     _ledgerSearchController.dispose();
-    _ledgerSearchFocusNode.dispose(); 
-    // ✅ Dispose
+    _ledgerSearchFocusNode.dispose();
     super.dispose();
   }
 
-// Add these methods to your _AccountLedgerState class:
 
-// Add this method to show the filter popup
   Future<void> _showFilterDialog() async {
     DateTime? tempStartDate = _filterStartDate;
     DateTime? tempEndDate = _filterEndDate;
@@ -110,7 +108,6 @@ class _AccountLedgerState extends State<AccountLedger> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Start Date Field
                     GestureDetector(
                       onTap: () async {
                         final DateTime? picked = await showDatePicker(
@@ -208,7 +205,6 @@ class _AccountLedgerState extends State<AccountLedger> {
 
                     const SizedBox(height: 16),
 
-                    // End Date Field
                     GestureDetector(
                       onTap: () async {
                         final DateTime? picked = await showDatePicker(
@@ -488,7 +484,6 @@ class _AccountLedgerState extends State<AccountLedger> {
       }
       _closingBalance = filteredBalance;
 
-      // Update transactions to show filtered ones
       _transactions = _filteredTransactions;
     });
 
@@ -535,19 +530,19 @@ class _AccountLedgerState extends State<AccountLedger> {
       },
     );
 
-      final name = selectedLedger['name']?.toString() ?? '';
-  final city = selectedLedger['city']?.toString() ?? '';
-  final gstin = selectedLedger['gstin']?.toString() ?? '';
-  final contact = selectedLedger['contact']?.toString() ?? '';
+    final name = selectedLedger['name']?.toString() ?? '';
+    final city = selectedLedger['city']?.toString() ?? '';
+    final gstin = selectedLedger['gstin']?.toString() ?? '';
+    final contact = selectedLedger['contact']?.toString() ?? '';
 
     return Container(
-      margin: const EdgeInsets.only(left: 20, right: 20,bottom: 20),
+      margin: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color:  const Color.fromARGB(255, 86, 86, 86),
+          color: const Color.fromARGB(255, 86, 86, 86),
           width: 0.5,
         ),
         boxShadow: [
@@ -592,40 +587,44 @@ class _AccountLedgerState extends State<AccountLedger> {
                 ),
               ),
               if (gstin.toString().isNotEmpty) ...[
-              ismobile? const SizedBox():
-                Expanded(
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'GSTIN',
-                            style: AppWidget.boldTextFieldStyle().copyWith(
-                              fontSize: 13,
-                              color: const Color.fromARGB(255, 52, 52, 52),
+                ismobile
+                    ? const SizedBox()
+                    : Expanded(
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'GSTIN',
+                                  style:
+                                      AppWidget.boldTextFieldStyle().copyWith(
+                                    fontSize: 13,
+                                    color:
+                                        const Color.fromARGB(255, 52, 52, 52),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            gstin,
-                            style: AppWidget.boldTextFieldStyle().copyWith(
-                              fontSize: 14,
-                              color: const Color(0xFF1A2D90),
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  gstin,
+                                  style:
+                                      AppWidget.boldTextFieldStyle().copyWith(
+                                    fontSize: 14,
+                                    color: const Color(0xFF1A2D90),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
               ],
-                if (contact.toString().isNotEmpty) ...[
+              if (contact.toString().isNotEmpty) ...[
                 Expanded(
                   child: Column(
                     children: [
@@ -645,6 +644,21 @@ class _AccountLedgerState extends State<AccountLedger> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
+                        
+                            IconButton(
+                              icon: const Icon(Icons.copy,
+                                  size: 13, color: Colors.grey),
+                              padding: EdgeInsets.zero,
+                              color: const Color.fromARGB(255, 113, 113, 113),
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: contact));
+                                CustomSnackBar.show(
+                                  context,
+                                  message: 'Contact Copied to Clipboard',
+                                  type: SnackBarType.success,
+                             ); }
+                                ),
+
                           Text(
                             contact,
                             style: AppWidget.boldTextFieldStyle().copyWith(
@@ -658,7 +672,6 @@ class _AccountLedgerState extends State<AccountLedger> {
                   ),
                 ),
               ],
-          
             ],
           ),
         ],
@@ -691,7 +704,7 @@ class _AccountLedgerState extends State<AccountLedger> {
         _isLoading = false;
       });
     } catch (e) {
-      debugPrint('❌ Error loading ledgers: $e');
+      debugPrint(' Error loading ledgers: $e');
       setState(() => _isLoading = false);
     }
   }
@@ -719,7 +732,6 @@ class _AccountLedgerState extends State<AccountLedger> {
 
       final allEntries = <Map<String, dynamic>>[];
 
-      // ✅ FIXED: Bills with null safety
       for (var doc in billsSnapshot.docs) {
         final data = doc.data();
         final voucherType = data['voucherType']?.toString() ?? 'Sales';
@@ -743,7 +755,6 @@ class _AccountLedgerState extends State<AccountLedger> {
         });
       }
 
-      // ✅ FIXED: Payments with null safety
       for (var doc in paymentsSnapshot.docs) {
         final data = doc.data();
         final voucherType = data['voucherType']?.toString() ?? 'Payment';
@@ -786,14 +797,11 @@ class _AccountLedgerState extends State<AccountLedger> {
         _isLoading = false;
       });
     } catch (e) {
-      debugPrint('❌ Error loading transactions: $e');
+      debugPrint(' Error loading transactions: $e');
       setState(() => _isLoading = false);
     }
   }
-
-
-
-  // ✅ FIXED: Helper methods with null safety
+  //  FIXED: Helper methods with null safety
   String _getVoucherDescription(String voucherType, String? voucherNo) {
     final no = voucherNo ?? 'N/A';
     switch (voucherType) {
@@ -852,7 +860,14 @@ class _AccountLedgerState extends State<AccountLedger> {
       // Get ledger details
       final selectedLedger = _ledgers.firstWhere(
         (ledger) => ledger['id'] == _selectedLedgerId,
-        orElse: () => {'name': _selectedLedgerName, 'address': '','city':'','pin':'','state':'' ,'gstin': ''},
+        orElse: () => {
+          'name': _selectedLedgerName,
+          'address': '',
+          'city': '',
+          'pin': '',
+          'state': '',
+          'gstin': ''
+        },
       );
 
       // Calculate totals
@@ -889,7 +904,7 @@ class _AccountLedgerState extends State<AccountLedger> {
         ),
       );
 
-      // Show print/save dialog
+      // Show debugPrint/save dialog
       await Printing.layoutPdf(
         onLayout: (format) async => pdf.save(),
         name:
@@ -899,7 +914,7 @@ class _AccountLedgerState extends State<AccountLedger> {
       if (mounted) {
         CustomSnackBar.show(
           context,
-          message: 'Ledger account ready to print/save',
+          message: 'Ledger account ready to debugPrint/save',
           type: SnackBarType.info,
         );
       }
@@ -915,127 +930,128 @@ class _AccountLedgerState extends State<AccountLedger> {
     }
   }
 
-Future<void> _shareLedgerAccount() async {
-  if (_transactions.isEmpty) {
+  Future<void> _shareLedgerAccount() async {
+    if (_transactions.isEmpty) {
+      CustomSnackBar.show(
+        context,
+        message: 'No Transactions to Share',
+        type: SnackBarType.warning,
+      );
+      return;
+    }
+
     CustomSnackBar.show(
       context,
-      message: 'No Transactions to Share',
-      type: SnackBarType.warning,
-    );
-    return;
-  }
-
-  CustomSnackBar.show(
-    context,
-    message: 'Preparing to Share...',
-    type: SnackBarType.info,
-  );
-
-  try {
-    final pdf = pw.Document();
-
-    // Get ledger details
-    final selectedLedger = _ledgers.firstWhere(
-      (ledger) => ledger['id'] == _selectedLedgerId,
-      orElse: () => {
-        'name': _selectedLedgerName,
-        'address': '',
-        'city': '',
-        'pin': '',
-        'state': '',
-        'gstin': ''
-      },
+      message: 'Preparing to Share...',
+      type: SnackBarType.info,
     );
 
-    // Calculate totals
-    final totalDebit = _transactions.fold<double>(
-        0, (sum, t) => sum + (t['debit'] as double));
-    final totalCredit = _transactions.fold<double>(
-        0, (sum, t) => sum + (t['credit'] as double));
+    try {
+      final pdf = pw.Document();
 
-    // Get date range
-    final firstDate = _transactions.isNotEmpty
-        ? _transactions.first['date']?.toString() ?? ''
-        : '';
-    final lastDate = _transactions.isNotEmpty
-        ? _transactions.last['date']?.toString() ?? ''
-        : '';
-
-    pdf.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(30),
-        header: (context) =>
-            _buildLedgerHeader(selectedLedger, firstDate, lastDate),
-        footer: (context) => pw.Container(
-          alignment: pw.Alignment.centerRight,
-          padding: const pw.EdgeInsets.only(top: 10),
-          child: pw.Text(
-            'Page ${context.pageNumber}',
-            style: const pw.TextStyle(fontSize: 10),
-          ),
-        ),
-        build: (context) => [
-          _buildLedgerTable(totalDebit, totalCredit),
-        ],
-      ),
-    );
-
-    // Save PDF locally using same pattern as _downloadPdf
-    final localPath = await _savePdfLocally(pdf);
-    
-    if (localPath != null) {
-      await Share.shareXFiles(
-        [XFile(localPath, mimeType: 'application/pdf')],
-        text: 'Ledger Account - $_selectedLedgerName\nShared from Akshar Depo',
-        subject: 'Ledger Account - $_selectedLedgerName',
+      // Get ledger details
+      final selectedLedger = _ledgers.firstWhere(
+        (ledger) => ledger['id'] == _selectedLedgerId,
+        orElse: () => {
+          'name': _selectedLedgerName,
+          'address': '',
+          'city': '',
+          'pin': '',
+          'state': '',
+          'gstin': ''
+        },
       );
 
-      if (mounted) {
-        CustomSnackBar.show(
-          context,
-          message: 'Sharing PDF...',
-          type: SnackBarType.success,
+      // Calculate totals
+      final totalDebit = _transactions.fold<double>(
+          0, (sum, t) => sum + (t['debit'] as double));
+      final totalCredit = _transactions.fold<double>(
+          0, (sum, t) => sum + (t['credit'] as double));
+
+      // Get date range
+      final firstDate = _transactions.isNotEmpty
+          ? _transactions.first['date']?.toString() ?? ''
+          : '';
+      final lastDate = _transactions.isNotEmpty
+          ? _transactions.last['date']?.toString() ?? ''
+          : '';
+
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(30),
+          header: (context) =>
+              _buildLedgerHeader(selectedLedger, firstDate, lastDate),
+          footer: (context) => pw.Container(
+            alignment: pw.Alignment.centerRight,
+            padding: const pw.EdgeInsets.only(top: 10),
+            child: pw.Text(
+              'Page ${context.pageNumber}',
+              style: const pw.TextStyle(fontSize: 10),
+            ),
+          ),
+          build: (context) => [
+            _buildLedgerTable(totalDebit, totalCredit),
+          ],
+        ),
+      );
+
+      // Save PDF locally using same pattern as _downloadPdf
+      final localPath = await _savePdfLocally(pdf);
+
+      if (localPath != null) {
+        await Share.shareXFiles(
+          [XFile(localPath, mimeType: 'application/pdf')],
+          text:
+              'Ledger Account - $_selectedLedgerName\nShared from Akshar Depo',
+          subject: 'Ledger Account - $_selectedLedgerName',
         );
+
+        if (mounted) {
+          CustomSnackBar.show(
+            context,
+            message: 'Sharing PDF...',
+            type: SnackBarType.success,
+          );
+        }
+      } else {
+        if (mounted) {
+          CustomSnackBar.show(
+            context,
+            message: 'Failed to prepare PDF for sharing',
+            type: SnackBarType.error,
+          );
+        }
       }
-    } else {
+    } catch (e) {
+      debugPrint('Share failed: $e');
       if (mounted) {
         CustomSnackBar.show(
           context,
-          message: 'Failed to prepare PDF for sharing',
+          message: 'Share failed: $e',
           type: SnackBarType.error,
         );
       }
     }
-  } catch (e) {
-    debugPrint('Share failed: $e');
-    if (mounted) {
-      CustomSnackBar.show(
-        context,
-        message: 'Share failed: $e',
-        type: SnackBarType.error,
-      );
+  }
+
+  Future<String?> _savePdfLocally(pw.Document pdf) async {
+    try {
+      final directory = await getTemporaryDirectory();
+      final cleanFileName =
+          'Ledger_${_selectedLedgerName}_${DateTime.now().millisecondsSinceEpoch}.pdf';
+
+      final file = File(p.join(directory.path, cleanFileName));
+      final bytes = await pdf.save();
+
+      await file.writeAsBytes(bytes);
+      debugPrint('PDF saved: ${file.absolute.path}');
+      return file.absolute.path; // Absolute path for desktop
+    } catch (e) {
+      debugPrint('PDF save failed: $e');
     }
+    return null;
   }
-}
-
-Future<String?> _savePdfLocally(pw.Document pdf) async {
-  try {
-    final directory = await getTemporaryDirectory();
-    final cleanFileName = 'Ledger_${_selectedLedgerName}_${DateTime.now().millisecondsSinceEpoch}.pdf';
-    
-    final file = File(p.join(directory.path, cleanFileName));
-    final bytes = await pdf.save();
-    
-    await file.writeAsBytes(bytes);
-    debugPrint('✅ PDF saved: ${file.absolute.path}');
-    return file.absolute.path; // ✅ Absolute path for desktop
-  } catch (e) {
-    debugPrint('❌ PDF save failed: $e');
-  }
-  return null;
-}
-
 
 // Header with company info and ledger details
   static pw.Widget _buildLedgerHeader(
@@ -1125,16 +1141,16 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
             ),
           ),
 
-
-
         pw.SizedBox(height: 4),
 
-        if ((ledger['city']?.toString() ?? ''  ).isNotEmpty && (ledger['pin']?.toString() ?? '').isNotEmpty&& (ledger['state']?.toString() ?? '').isNotEmpty)
+        if ((ledger['city']?.toString() ?? '').isNotEmpty &&
+            (ledger['pin']?.toString() ?? '').isNotEmpty &&
+            (ledger['state']?.toString() ?? '').isNotEmpty)
           pw.Container(
             width: 400,
             alignment: pw.Alignment.center,
             child: pw.Text(
-              ledger['city'] + '-' + ledger['pin'] + ',' + ledger['state'] ,
+              ledger['city'] + '-' + ledger['pin'] + ',' + ledger['state'],
               style: const pw.TextStyle(fontSize: 10),
             ),
           ),
@@ -1720,8 +1736,6 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
     );
   }
 
-
-
   @override
   Widget build(BuildContext context) {
     bool isMobile = MediaQuery.of(context).size.width < 800;
@@ -1739,15 +1753,11 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                 onPressed: widget.onBack,
               )
             : null,
-
-
-    
         backgroundColor: Colors.white,
         elevation: 0,
         iconTheme: const IconThemeData(color: Color.fromARGB(255, 51, 51, 51)),
         actions: [
-          
-        if (_selectedLedgerName.isNotEmpty)
+          if (_selectedLedgerName.isNotEmpty)
             IconButton(
               icon: Stack(
                 children: [
@@ -1781,14 +1791,13 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
               tooltip: 'Print Ledger Account',
               onPressed: _printLedgerAccount,
             ),
-              if (_selectedLedgerName.isNotEmpty)
+          if (_selectedLedgerName.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.share,
                   color: Color.fromARGB(255, 83, 83, 83)),
               tooltip: 'Share Ledger Account',
               onPressed: _shareLedgerAccount,
             ),
-       
         ],
       ),
       body: _isLoading
@@ -1801,7 +1810,6 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
           : SingleChildScrollView(
               child: Column(
                 children: [
-                  // ✅ BALANCE SUMMARY CARDS
                   const SizedBox(height: 20),
                   _buildLedgerDetailsCard(),
                   Padding(
@@ -1858,7 +1866,7 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color:  const Color.fromARGB(255, 86, 86, 86),
+                                color: const Color.fromARGB(255, 86, 86, 86),
                                 width: 0.5,
                               ),
                               boxShadow: [
@@ -1900,8 +1908,6 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
 
                   const SizedBox(height: 20),
 
-                  // ✅ TRANSACTIONS TABLE
-                  // ✅ MOBILE VERSION - Horizontal Scroll
                   if (isMobile)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -1924,7 +1930,7 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                         ),
                         child: Column(
                           children: [
-                            // ✅ TABLE HEADER
+                          
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -2011,7 +2017,6 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                               ),
                             ),
 
-                            // ✅ TABLE BODY
                             if (_transactions.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.all(40),
@@ -2120,7 +2125,7 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                               ),
                                               GestureDetector(
                                                 onTap: () {
-                                                  print(
+                                                  debugPrint(
                                                       '📱 Voucher tapped: $voucherNo');
 
                                                   final pdfUrl =
@@ -2140,9 +2145,9 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                                       '🔗 PDF URL: $pdfUrl');
                                                   debugPrint(
                                                       '📄 Doc ID: $docId');
-                                                  print(
+                                                  debugPrint(
                                                       '📋 Voucher Type: $voucherType');
-                                                  print(
+                                                  debugPrint(
                                                       '🔧 onOpenPdf is null? ${widget.onOpenPdf == null}');
 
                                                   if (pdfUrl.isNotEmpty) {
@@ -2241,8 +2246,6 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                     ),
                                 ],
                               ),
-
-                            // ✅ SUMMARY FOOTER
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: const BoxDecoration(
@@ -2307,7 +2310,6 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                       ),
                       child: Column(
                         children: [
-                          // ✅ TABLE HEADER
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16,
@@ -2319,12 +2321,14 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                 topLeft: Radius.circular(12),
                                 topRight: Radius.circular(12),
                               ),
-                              boxShadow: [BoxShadow(
-                                color: Color.fromARGB(198, 31, 31, 31),
-                                blurRadius: 7,
-                                spreadRadius: 2.5,
-                                offset: Offset(0, 3),
-                              ),],
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Color.fromARGB(198, 31, 31, 31),
+                                  blurRadius: 7,
+                                  spreadRadius: 2.5,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
                             ),
                             child: Row(
                               children: [
@@ -2399,30 +2403,31 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                               ],
                             ),
                           ),
-                  
-                          // ✅ TABLE BODY
+
                           _transactions.isEmpty
                               ? Padding(
                                   padding: const EdgeInsets.all(40),
                                   child: Column(
                                     children: [
-                                     Image(
-                                      image: const AssetImage(
-                                          'assets/acc_emp.png'),
-                                      width: 250,
-                                      height: 250,
-                                      opacity: AlwaysStoppedAnimation(0.6),
-                                     ),
-                                     Text(
-                                      'Wait a Moment! We are getting up to you...',
-                                      style: AppWidget.lightTextFieldStyle()
-                                          .copyWith(fontSize: 16,
-                                        color: const Color.fromARGB(255, 188, 188, 188),
+                                      Image(
+                                        image: const AssetImage(
+                                            'assets/acc_emp.png'),
+                                        width: 250,
+                                        height: 250,
+                                        opacity: AlwaysStoppedAnimation(0.6),
                                       ),
-                                     )
-                                   ],
-                                    ),
-                                  )
+                                      Text(
+                                        'Wait a Moment! We are getting up to you...',
+                                        style: AppWidget.lightTextFieldStyle()
+                                            .copyWith(
+                                          fontSize: 16,
+                                          color: const Color.fromARGB(
+                                              255, 188, 188, 188),
+                                        ),
+                                      )
+                                    ],
+                                  ),
+                                )
                               : ListView.builder(
                                   shrinkWrap: true,
                                   physics: const NeverScrollableScrollPhysics(),
@@ -2430,7 +2435,6 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                   itemBuilder: (context, index) {
                                     final transaction = _transactions[index];
 
-                                    // ✅ SAFE TYPE CASTING WITH NULL CHECKS
                                     final date =
                                         transaction['date']?.toString() ??
                                             'N/A';
@@ -2465,7 +2469,8 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                       ),
                                       decoration: BoxDecoration(
                                         color: index.isEven
-                                            ? const Color.fromARGB(0, 255, 255, 255)
+                                            ? const Color.fromARGB(
+                                                0, 255, 255, 255)
                                             : const Color(0xFFF9FDFF),
                                         border: Border(
                                           bottom: BorderSide(
@@ -2511,13 +2516,12 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                             ),
                                           ),
 
-                                          // Voucher No
-                                          // ✅ FIXED: Voucher No Column - No nested Expanded
+                                         
                                           Expanded(
                                             flex: 2,
                                             child: GestureDetector(
                                               onTap: () {
-                                                print(
+                                                debugPrint(
                                                     '📱 Voucher tapped: $voucherNo');
 
                                                 final pdfUrl =
@@ -2536,9 +2540,9 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                                 debugPrint(
                                                     '🔗 PDF URL: $pdfUrl');
                                                 debugPrint('📄 Doc ID: $docId');
-                                                print(
+                                                debugPrint(
                                                     '📋 Voucher Type: $voucherType');
-                                                print(
+                                                debugPrint(
                                                     '🔧 onOpenPdf is null? ${widget.onOpenPdf == null}');
 
                                                 if (pdfUrl.isNotEmpty) {
@@ -2558,13 +2562,12 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                                 }
                                               },
                                               child: Padding(
-                                                // ✅ Use Padding instead of Expanded
                                                 padding:
                                                     const EdgeInsets.symmetric(
                                                         vertical: 5),
                                                 child: Column(
                                                   mainAxisSize: MainAxisSize
-                                                      .min, // ✅ min size to prevent overflow
+                                                      .min, 
                                                   crossAxisAlignment:
                                                       CrossAxisAlignment.start,
                                                   children: [
@@ -2574,7 +2577,6 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                                           MainAxisSize.min,
                                                       children: [
                                                         Flexible(
-                                                          // ✅ Flexible instead of Expanded
                                                           child: Text(
                                                             voucherNo,
                                                             style: AppWidget
@@ -2656,7 +2658,6 @@ Future<String?> _savePdfLocally(pw.Document pdf) async {
                                   },
                                 ),
 
-                          // ✅ SUMMARY FOOTER
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: const BoxDecoration(

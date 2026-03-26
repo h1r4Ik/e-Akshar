@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_doc_scanner/flutter_doc_scanner.dart';
+import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:io';
-import 'dart:typed_data';
-import 'package:syncfusion_flutter_pdf/pdf.dart' as sf;
 import 'package:e_akshar/widget/snackbar.dart';
-import 'package:jumping_dot/jumping_dot.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 
 class ScanAndUploadPdf extends StatefulWidget {
   const ScanAndUploadPdf({super.key});
@@ -17,102 +17,222 @@ class ScanAndUploadPdf extends StatefulWidget {
 }
 
 class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
-  dynamic _scannedDocuments;
+  PermissionStatus? _cameraPermissionStatus;
+  PermissionStatus? _storageOrPhotosPermissionStatus;
+  bool _isCheckingPermissions = true;
+  Permission? _storageOrPhotosPermission;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _startScan());
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _checkAndRequestPermissions());
+  }
+
+  Future<Permission> _getStoragePermission() async {
+    if (Platform.isAndroid) {
+      final androidInfo = await DeviceInfoPlugin().androidInfo;
+      if (androidInfo.version.sdkInt >= 33) {
+        return Permission.photos;
+      }
+    }
+    return Permission.storage;
+  }
+
+  Future<void> _checkAndRequestPermissions({bool request = false}) async {
+    setState(() {
+      _isCheckingPermissions = true;
+    });
+
+    _storageOrPhotosPermission = await _getStoragePermission();
+    final permissionsToRequest = [
+      Permission.camera,
+      _storageOrPhotosPermission!
+    ];
+
+    Map<Permission, PermissionStatus> statuses;
+    if (request) {
+      statuses = await permissionsToRequest.request();
+    } else {
+      statuses = {
+        for (var perm in permissionsToRequest) perm: await perm.status
+      };
+    }
+
+    final allGranted = statuses.values.every((status) => status.isGranted);
+
+    if (allGranted) {
+      _startScan();
+    } else {
+      if (mounted) {
+        setState(() {
+          _cameraPermissionStatus = statuses[Permission.camera];
+          _storageOrPhotosPermissionStatus = statuses[_storageOrPhotosPermission];
+          _isCheckingPermissions = false;
+        });
+      }
+    }
   }
 
   Future<void> _startScan() async {
-    dynamic result;
+    // Show a loading dialog during the scan and upload process
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return const Center(
+          child: CircularProgressIndicator(color: Colors.white),
+        );
+      },
+    );
+
+    List<String> imagePaths = [];
     try {
-      result = await FlutterDocScanner().getScannedDocumentAsImages(page: 10);
-      if (result == null) return;
-    } on PlatformException catch (e) {
-      if (mounted) CustomSnackBar.show(context, message: '${e.message}', type: SnackBarType.error);
+      imagePaths = await CunningDocumentScanner.getPictures() ?? [];
+      if (imagePaths.isEmpty) {
+        if (mounted) Navigator.pop(context); // Close loading dialog
+        if (mounted) Navigator.pop(context); // Go back if user cancelled
+        return;
+      }
+    } catch (e) {
+      if (mounted) Navigator.pop(context); // Close loading dialog
+      if (mounted) {
+        CustomSnackBar.show(context,
+            message: e.toString(), type: SnackBarType.error);
+        Navigator.pop(context);
+      }
       return;
     }
 
-    if (mounted) {
-      setState(() => _scannedDocuments = result);
-      await _uploadImmediately(result);
-    }
-  }
-
-  Future<Uint8List> _createPdf(dynamic scanResult) async {
-    if (scanResult.paths == null) throw Exception('No scan paths');
-
-    final paths = scanResult.paths as List<String>;
-    final document = sf.PdfDocument(); 
-
-    for (String path in paths) {
-      final imageBytes = await File(path).readAsBytes();
-      final page = document.pages.add();  
-      final pdfImage = sf.PdfBitmap(imageBytes);
-      
-     page.graphics.drawImage(
-        pdfImage,
-        Rect.fromLTWH(40, 40, 515, 755),  
-      );
-    }
-
-    final pdfBytes = await document.save();
-    document.dispose();
-    return Uint8List.fromList(pdfBytes);
-  }
-
-  /// Auto-upload
-  Future<void> _uploadImmediately(dynamic scanResult) async {
     try {
-      final pdfBytes = await _createPdf(scanResult);
-      
+      final pdf = pw.Document();
+      for (var imagePath in imagePaths) {
+        final image = pw.MemoryImage(File(imagePath).readAsBytesSync());
+        pdf.addPage(pw.Page(
+            pageFormat: PdfPageFormat.a4,
+            build: (pw.Context context) => pw.Image(image)));
+      }
+
+      final pdfBytes = await pdf.save();
       final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final userId = 'JxUwZWP2H6RsA64wQvxQPEpvW423'; 
       final fileName = 'scanned_$timestamp.pdf';
-      
-      final ref = FirebaseStorage.instance.ref('scanned_pdfs/$fileName');
+
+      final ref =
+          FirebaseStorage.instance.ref('scanned_pdfs/$userId/$fileName');
       await ref.putData(pdfBytes);
-      
+
       await FirebaseFirestore.instance.collection('scanned_pdfs').add({
+        'userId': userId,
         'fileName': fileName,
-        'pageCount': (scanResult.paths as List).length,
+        'fileSize': pdfBytes.length,
+          'filePrefix': 'scanned_$timestamp',       // Add this  
+  'pageCount': imagePaths.length,           // Add this (pages = images)
+  'uploadDate': DateTime.now().toString().split(' ')[0],  // YYYY-MM-DD
         'timestamp': FieldValue.serverTimestamp(),
+        'storageFolder': 'scanned_pdfs/$userId',  // Add this
+
+
       });
 
+      if (mounted) Navigator.pop(context); // Close loading dialog
       if (mounted) {
         CustomSnackBar.show(
           context,
-          message: '${(scanResult.paths as List).length} pages uploaded!',
+          message: 'PDF uploaded successfully!',
           type: SnackBarType.success,
         );
         Navigator.pop(context);
       }
     } catch (e) {
+      if (mounted) Navigator.pop(context); // Close loading dialog
       if (mounted) {
-        CustomSnackBar.show(context, message: 'Error: $e', type: SnackBarType.error);
+        CustomSnackBar.show(context,
+            message: 'Upload failed: $e', type: SnackBarType.error);
+        Navigator.pop(context);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    if (_isCheckingPermissions) {
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
+      );
+    }
+
+    final isPermanentlyDenied =
+        _cameraPermissionStatus?.isPermanentlyDenied == true ||
+            _storageOrPhotosPermissionStatus?.isPermanentlyDenied == true;
+    final isDenied = !_cameraPermissionStatus!.isGranted ||
+        !_storageOrPhotosPermissionStatus!.isGranted;
+
+    if (isPermanentlyDenied) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Permission Required')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'To scan documents, please grant camera and storage access in your phone settings.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: openAppSettings,
+                  child: const Text('Open Settings'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                )
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (isDenied) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Permission Required')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'Camera and file access are required to scan and save documents.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => _checkAndRequestPermissions(request: true),
+                  child: const Text('Grant Permissions'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                )
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return const Scaffold(
       backgroundColor: Colors.black,
       body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-          JumpingDots(
-              color: Colors.grey,
-              numberOfDots: 4,
-              innerPadding: 4,
-            ),
-            SizedBox(height: 20),
-            Text('Launching scanner...', style: TextStyle(color: Colors.white)),
-          ],
-        ),
-      ),
+          child:
+              Text('Something went wrong.', style: TextStyle(color: Colors.white))),
     );
   }
 }
+  

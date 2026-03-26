@@ -1,9 +1,12 @@
+import 'dart:ffi';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/utils/pdf_generator.dart';
 import 'package:e_akshar/widget/widget_support.dart';
+
 import 'package:e_akshar/widget/snackbar.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -14,9 +17,46 @@ import 'dart:math' as math;
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:ui';
+// import 'package:pdf_ocr/pdf_ocr.dart';
+
+class ApiKeyManager {
+  static final ApiKeyManager _instance = ApiKeyManager._internal();
+  factory ApiKeyManager() => _instance;
+  ApiKeyManager._internal();
+
+  final List<String> _apiKeys = [
+    'AIzaSyB0Bax4QFnj6J9S5uDRAbp3e00jJ253zYk',
+    'AIzaSyC67wfwPKJ0UT51unqwqEUPM7KG9nMlIQo',
+  ];
+  int _currentIndex = 0;
+  final Set<int> _exhaustedIndices = <int>{};
+
+  String getNextKey() {
+    // Skip exhausted keys, cycle through available ones
+    int start = _currentIndex;
+    do {
+      if (!_exhaustedIndices.contains(_currentIndex)) {
+        String key = _apiKeys[_currentIndex];
+        _currentIndex = (_currentIndex + 1) % _apiKeys.length;
+        return key;
+      }
+      _currentIndex = (_currentIndex + 1) % _apiKeys.length;
+    } while (_currentIndex != start);
+
+    // All exhausted - throw or handle
+    throw Exception('All API keys exhausted');
+  }
+
+  void markExhausted(String failedKey) {
+    int index = _apiKeys.indexOf(failedKey);
+    if (index != -1) _exhaustedIndices.add(index);
+  }
+
+  // Reset daily (call via Timer at midnight PT or on app start if quota resets)
+  void resetExhausted() => _exhaustedIndices.clear();
+}
 
 class Product {
-  // ✅ ADD: Unique key for each product
   final String id = DateTime.now().microsecondsSinceEpoch.toString() +
       (math.Random().nextInt(10000)).toString();
 
@@ -26,6 +66,7 @@ class Product {
   final TextEditingController boxController = TextEditingController();
   final TextEditingController rateController = TextEditingController();
   final TextEditingController amountController = TextEditingController();
+  final TextEditingController discountIntController = TextEditingController();
 
   void dispose() {
     descriptionController.dispose();
@@ -34,6 +75,7 @@ class Product {
     boxController.dispose();
     rateController.dispose();
     amountController.dispose();
+    discountIntController.dispose();
   }
 
   Map<String, String> toMap() {
@@ -42,6 +84,7 @@ class Product {
       'hsn': hsnController.text,
       'qty': qtyController.text,
       'box': boxController.text,
+      'discountInt': discountIntController.text,
       'rate': rateController.text,
       'amount': amountController.text,
     };
@@ -58,7 +101,6 @@ class AddBills extends StatefulWidget {
     this.billId,
     this.billData,
     this.showAppBar = false,
-
   });
 
   @override
@@ -67,11 +109,12 @@ class AddBills extends StatefulWidget {
 
 class _AddBillsState extends State<AddBills> {
   final _formKey = GlobalKey<FormState>();
-
+  int _selectedFormat = 1;
   final _billNoController = TextEditingController();
   final _lrNoController = TextEditingController();
   final _dateController = TextEditingController();
   final _partyController = TextEditingController();
+  final _billFormatController = TextEditingController();
 
   final _clientNameController = TextEditingController();
   final _clientGstinController = TextEditingController();
@@ -81,7 +124,8 @@ class _AddBillsState extends State<AddBills> {
   final _clientStateController = TextEditingController();
   final _clientCPSController = TextEditingController();
 
-  final _discountController = TextEditingController(text: '0');
+
+  final _discountAllController = TextEditingController(text: '0');
   final _discountedAmountController = TextEditingController();
   final _totalController = TextEditingController(text: '0');
   final _sgstController = TextEditingController(text: '2.5');
@@ -99,8 +143,6 @@ class _AddBillsState extends State<AddBills> {
   File? _selectedPdf;
   bool _isProcessingPdf = false;
   bool _isGeneratingPdf = false;
-
-
 
   final List<String> voucherTypes = [
     'Sales',
@@ -126,7 +168,7 @@ class _AddBillsState extends State<AddBills> {
         logoImage = MemoryImage(bytes);
       });
     } catch (e) {
-      debugPrint('❌ Error loading logo: $e');
+      debugPrint(' Error loading logo: $e');
     }
   }
 
@@ -145,7 +187,7 @@ class _AddBillsState extends State<AddBills> {
     products = [Product()];
     _setupProductListeners(products[0]);
 
-    _discountController.addListener(_calculateTotal);
+    _discountAllController.addListener(_calculateTotal);
     _sgstController.addListener(_calculateGrandTotal);
     _cgstController.addListener(_calculateGrandTotal);
     _igstController.addListener(_calculateGrandTotal);
@@ -254,7 +296,7 @@ class _AddBillsState extends State<AddBills> {
         border: Border.all(width: 1, color: Colors.black),
       ),
       child: Column(
-        // ✅ Changed from Row to Column
+        //  Changed from Row to Column
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Terms section
@@ -454,6 +496,7 @@ class _AddBillsState extends State<AddBills> {
             'city': data['city']?.toString() ?? '',
             'pin': data['pin']?.toString() ?? '',
             'state': data['state']?.toString() ?? '',
+            'billFormat': data['billFormat'],
             'parentFolder': data['parentFolder']?.toString() ?? 'Uncategorized',
           };
         }).toList();
@@ -471,11 +514,64 @@ class _AddBillsState extends State<AddBills> {
     }
   }
 
+  Future<Map<String, dynamic>> callGeminiApi(
+    String prompt, {
+    int maxRetries = 5,
+  }) async {
+    String? lastError;
+    for (int attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        String apiKey = ApiKeyManager().getNextKey();
+        final url = Uri.parse(
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey');
+
+        final response = await http.post(
+          url,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'contents': [
+              {
+                'parts': [
+                  {'text': prompt}
+                ]
+              }
+            ],
+          }),
+        );
+
+        if (response.statusCode == 429) {
+          // Parse retry delay from response if available [page:0]
+          final body = jsonDecode(response.body);
+          if (body['error']?['details']?[2]?['retryDelay'] != null) {
+            String delayStr =
+                body['error']['details'][2]['retryDelay']; // e.g., "33s"
+            int delaySeconds =
+                int.parse(delayStr.replaceAll(RegExp(r'[^0-9]'), ''));
+            await Future.delayed(Duration(seconds: delaySeconds));
+          }
+          ApiKeyManager().markExhausted(apiKey);
+          lastError = '429 quota exceeded for key';
+          continue;
+        }
+
+        if (response.statusCode == 200) {
+          ApiKeyManager().resetExhausted(); // Success, reset if needed
+          return jsonDecode(response.body);
+        }
+        throw Exception('API error: ${response.statusCode}');
+      } catch (e) {
+        lastError = e.toString();
+      }
+    }
+    throw Exception('Max retries exceeded: $lastError');
+  }
+
   void _setupProductListeners(Product product) {
     product.rateController.addListener(() => _calculateAmount(product));
+    product.discountIntController.addListener(() => _calculateAmount(product));
     product.qtyController.addListener(() => _calculateAmount(product));
 
-    // ✅ Add listener to Amount field to detect Enter key
+    //  Add listener to Amount field to detect Enter key
     product.amountController.addListener(() {
       // Check if this is the last product row
       final isLastRow = products.indexOf(product) == products.length - 1;
@@ -487,7 +583,7 @@ class _AddBillsState extends State<AddBills> {
     });
   }
 
-// ✅ Add new product row dynamically
+//  Add new product row dynamically
   void _addNewProductRow() {
     setState(() {
       final newProduct = Product();
@@ -500,10 +596,14 @@ class _AddBillsState extends State<AddBills> {
 
   void _calculateAmount(Product product) {
     final rate = double.tryParse(product.rateController.text) ?? 0;
-    final qty = double.tryParse(product.qtyController.text) ?? 0;
-    final amount = rate * qty;
 
-    product.amountController.text = amount.toStringAsFixed(2);
+    final discountedPercent =
+        double.tryParse(product.discountIntController.text) ?? 0;
+    final qty = double.tryParse(product.qtyController.text) ?? 0;
+    final amount = (rate * qty);
+    final discountedPAmount = amount - ((amount * discountedPercent) / 100);
+
+    product.amountController.text = discountedPAmount.toStringAsFixed(2);
 
     _calculateTotal();
   }
@@ -521,14 +621,14 @@ class _AddBillsState extends State<AddBills> {
 
   void _calculateGrandTotal() {
     final total = double.tryParse(_totalController.text) ?? 0;
-        final discount = double.tryParse(_discountController.text) ?? 0;
+    final discount = double.tryParse(_discountAllController.text) ?? 0;
 
-    final discountedAmount = (discount / 100) * total;
-    _discountedAmountController.text = discountedAmount.toStringAsFixed(2);
+    final discountedAllAmount = (discount / 100) * total;
+    _discountedAmountController.text = discountedAllAmount.toStringAsFixed(2);
     final sgst = double.tryParse(_sgstController.text) ?? 0;
     final cgst = double.tryParse(_cgstController.text) ?? 0;
     final igst = double.tryParse(_igstController.text) ?? 0;
-    final discountedTotal = total - discountedAmount;
+    final discountedTotal = total - discountedAllAmount;
     final sgstAmount = (sgst / 100) * discountedTotal;
     final cgstAmount = (cgst / 100) * discountedTotal;
     final igstAmount = (igst / 100) * discountedTotal;
@@ -536,7 +636,7 @@ class _AddBillsState extends State<AddBills> {
         (sgst / 100) * discountedTotal +
         (cgst / 100) * discountedTotal +
         (igst / 100) * discountedTotal;
-    
+
     final rounded = grandTotal.roundToDouble();
     final roundOff = rounded - grandTotal;
     _sgstAmountController.text = sgstAmount.toStringAsFixed(2);
@@ -593,7 +693,7 @@ class _AddBillsState extends State<AddBills> {
     _selectedParentFolder =
         (data['parentFolder'] ?? 'Uncategorized').toString();
 
-    _discountController.text = (data['discount'] ?? '0').toString();
+    _discountAllController.text = (data['discount'] ?? '0').toString();
     _discountedAmountController.text =
         (data['discountAmount'] ?? '0').toString();
     _sgstAmountController.text = (data['sgstAmount'] ?? '2.5').toString();
@@ -624,13 +724,15 @@ class _AddBillsState extends State<AddBills> {
         p.qtyController.text = (productData['qty'] ?? '0').toString();
         p.boxController.text = (productData['box'] ?? '').toString();
         p.rateController.text = (productData['rate'] ?? '0').toString();
+        p.discountIntController.text =
+            (productData['discountInt'] ?? '0').toString();
         p.amountController.text = (productData['amount'] ?? '0').toString();
         products.add(p);
         _setupProductListeners(p);
       }
     }
 
-// ✅ Ensure at least 1 empty row at the end
+//  Ensure at least 1 empty row at the end
     if (products.isEmpty ||
         products.last.descriptionController.text.isNotEmpty) {
       final p = Product();
@@ -638,14 +740,14 @@ class _AddBillsState extends State<AddBills> {
       _setupProductListeners(p);
     }
 
-    // ✅ Just trigger UI update and total recalculation
+    //  Just trigger UI update and total recalculation
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _calculateTotal(); // Recalculate totals based on loaded amounts
       if (mounted) setState(() {});
     });
   }
 
-  // ✅ CHECK FOR DUPLICATE BILL NUMBER
+  //  CHECK FOR DUPLICATE BILL NUMBER
   Future<bool> _isDuplicateBillNumber(String billNo) async {
     try {
       final snapshot = await FirebaseFirestore.instance
@@ -662,7 +764,7 @@ class _AddBillsState extends State<AddBills> {
 
       return snapshot.docs.isNotEmpty;
     } catch (e) {
-      debugPrint('❌ Error checking duplicate bill: $e');
+      debugPrint(' Error checking duplicate bill: $e');
       return false;
     }
   }
@@ -674,7 +776,7 @@ class _AddBillsState extends State<AddBills> {
     debugPrint('Form state: $formState');
 
     if (formState == null || !formState.validate()) {
-      debugPrint('❌ Validation failed');
+      debugPrint(' Validation failed');
       CustomSnackBar.show(
         context,
         message: 'Please fill required fields',
@@ -683,9 +785,9 @@ class _AddBillsState extends State<AddBills> {
 
       return;
     }
-    debugPrint('✅ Validation passed');
+    debugPrint(' Validation passed');
 
-    // ✅ CHECK FOR DUPLICATE BILL NUMBER
+    //  CHECK FOR DUPLICATE BILL NUMBER
     final isDuplicate = await _isDuplicateBillNumber(_billNoController.text);
     if (isDuplicate) {
       if (mounted) {
@@ -717,6 +819,7 @@ class _AddBillsState extends State<AddBills> {
         lrNo: _lrNoController.text,
         date: _dateController.text,
         party: _partyController.text,
+        context: context,
         clientName: _clientNameController.text,
         clientGstin: _clientGstinController.text,
         clientAddress: _clientAdressController.text,
@@ -724,12 +827,13 @@ class _AddBillsState extends State<AddBills> {
         clientCPS: _clientCPSController.text,
         clientPin: _clientPinController.text,
         clientState: _clientStateController.text,
+        billFormat: _selectedFormat,
         voucherType: _selectedVoucherType,
         parentFolder: _selectedParentFolder.isEmpty
             ? 'Uncategorized'
             : _selectedParentFolder,
         products: productList,
-        discount: _discountController.text,
+        discount: _discountAllController.text,
         discountAmount: _discountedAmountController.text,
         total: _totalController.text,
         sgstAmount: _sgstAmountController.text,
@@ -758,7 +862,7 @@ class _AddBillsState extends State<AddBills> {
         );
       }
 
-      // ✅ CLEAR FORM AFTER SUCCESSFUL GENERATION
+      //  CLEAR FORM AFTER SUCCESSFUL GENERATION
       if (!isEditMode) {
         _clearForm();
       }
@@ -775,7 +879,7 @@ class _AddBillsState extends State<AddBills> {
     }
   }
 
-  Widget _partyAutocomplete() {
+  Widget _ledgerAutocomplete() {
     if (_isLoadingClients) {
       return Center(
         child: Padding(
@@ -799,30 +903,32 @@ class _AddBillsState extends State<AddBills> {
       displayStringForOption: (o) => (o['name'] ?? '').toString(),
       fieldViewBuilder:
           (context, textEditingController, focusNode, onFieldSubmitted) {
-        // ✅ Store reference to the autocomplete controller
+        //  Store reference to the autocomplete controller
         _autocompleteController = textEditingController;
 
-        // ✅ In edit mode, pre-fill the autocomplete field
+        //  In edit mode, pre-fill the autocomplete field
         if (isEditMode && _clientNameController.text.isNotEmpty) {
           textEditingController.text = _clientNameController.text;
         }
 
-        // ✅ Sync changes back to main controller
+        //  Sync changes back to main controller
         textEditingController.addListener(() {
           _clientNameController.text = textEditingController.text;
         });
 
         return TextFormField(
           controller:
-              textEditingController, // ✅ Always use the autocomplete controller
+              textEditingController, //  Always use the autocomplete controller
           focusNode: focusNode,
-          readOnly: false, // ✅ MUST be false to allow typing
-          style: TextStyle(fontSize: FontWidget.getNameSize(_clientNameController.text, 13, 9)),
+          readOnly: false, //  MUST be false to allow typing
+          style: TextStyle(
+              fontSize:
+                  FontWidget.getNameSize(_clientNameController.text, 13, 9)),
           decoration: const InputDecoration(
             border: InputBorder.none,
             isDense: true,
             contentPadding: EdgeInsets.zero,
-            // hintText: 'Type to search...', // ✅ Added hint
+            // hintText: 'Type to search...', //  Added hint
           ),
           validator: (v) =>
               (v?.trim().isEmpty ?? true) ? 'Enter Party A/c Name' : null,
@@ -857,6 +963,88 @@ class _AddBillsState extends State<AddBills> {
     );
   }
 
+  Widget _partyAutocomplete() {
+    if (_isLoadingClients) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.all(8),
+          child: JumpingDots(
+            color: const Color.fromARGB(145, 158, 158, 158),
+            numberOfDots: 4,
+          ),
+        ),
+      );
+    }
+
+    return Autocomplete<Map<String, dynamic>>(
+      optionsBuilder: (TextEditingValue v) {
+        if (v.text.isEmpty) return const Iterable.empty();
+        final q = v.text.toLowerCase();
+        return _ledgers.where(
+           (l) => ((l['name'] ?? '').toString().toLowerCase().contains(q) && (l['parentFolder']?? '').toString() == 'Sundry Creditors'),
+        );
+      },
+      displayStringForOption: (o) => (o['name'] ?? '').toString(),
+      fieldViewBuilder:
+          (context, textEditingController, focusNode, onFieldSubmitted) {
+        //  Store reference to the autocomplete controller
+        _autocompleteController = textEditingController;
+
+        //  In edit mode, pre-fill the autocomplete field
+        if (isEditMode && _partyController.text.isNotEmpty) {
+          textEditingController.text = _partyController.text;
+        }
+
+        //  Sync changes back to main controller
+        textEditingController.addListener(() {
+          _partyController.text = textEditingController.text;
+        });
+
+        return TextFormField(
+          controller: textEditingController,
+          focusNode: focusNode,
+          readOnly: false,
+          style: TextStyle(
+              fontSize:
+                  FontWidget.getNameSize(_clientNameController.text, 13, 9)),
+          decoration: const InputDecoration(
+            border: InputBorder.none,
+            isDense: true,
+            contentPadding: EdgeInsets.zero,
+            // hintText: 'Type to search...', //  Added hint
+          ),
+        );
+      },
+      onSelected: (selection) {
+        debugPrint('FULL selection: ${selection.toString()}');
+        debugPrint('Available keys: ${selection.keys.toList()}');
+        setState(() {
+          _partyController.text = (selection['name'] ?? '').toString();
+          final dynamic rawFormat = selection['billFormat'];
+          debugPrint('rawFormat: $rawFormat | type: ${rawFormat.runtimeType}');
+          int format = 1;
+          if (rawFormat is int || rawFormat is Int64) {
+            //  int64 support
+            format = rawFormat.toInt();
+          } else if (rawFormat is String) {
+            format = int.tryParse(rawFormat) ?? 1;
+          }
+          _selectedFormat = format;
+
+          debugPrint(
+              'rawFormat: $rawFormat | type: ${rawFormat.runtimeType} | final format: $format');
+
+          final pf = selection['parentFolder'];
+          _selectedParentFolder = (pf != null &&
+                  pf.toString().trim().isNotEmpty &&
+                  pf.toString() != 'null')
+              ? pf.toString()
+              : 'Uncategorized';
+        });
+      },
+    );
+  }
+
   @override
   void dispose() {
     _billNoController.dispose();
@@ -870,7 +1058,7 @@ class _AddBillsState extends State<AddBills> {
     _clientCPSController.dispose();
     _clientPinController.dispose();
     _clientStateController.dispose();
-    _discountController.dispose();
+    _discountAllController.dispose();
     _discountedAmountController.dispose();
     _totalController.dispose();
     _sgstAmountController.dispose();
@@ -933,7 +1121,7 @@ class _AddBillsState extends State<AddBills> {
       if (result != null && result.files.single.path != null) {
         _selectedPdf = File(result.files.single.path!);
 
-        // ✅ FIX: Properly dispose before clearing
+        //  FIX: Properly dispose before clearing
         for (final p in products) {
           p.dispose();
         }
@@ -942,12 +1130,13 @@ class _AddBillsState extends State<AddBills> {
         debugPrint('🧹 Cleared existing products');
 
         // Extract data from PDF
-        final extraction = await _extractProductsFromPdf(_selectedPdf!);
+         final extraction = await _extractProductsFromPdf(_selectedPdf!);
         final extractedProductsList =
             extraction['products'] as List<dynamic>? ?? [];
-        final discountPercent = extraction['discount'] as String? ?? '0';
+        final discountPercent = extraction['discountInt'] as String? ?? '0';
+        final discountAllPercent = extraction['discount'] as String? ?? '0';
 
-        // ✅ Convert List<dynamic> to List<Map<String, String>>
+        //  Convert List<dynamic> to List<Map<String, String>>
         final List<Map<String, String>> extractedProducts =
             extractedProductsList
                 .map((item) =>
@@ -956,9 +1145,10 @@ class _AddBillsState extends State<AddBills> {
 
         debugPrint('📦 Extracted ${extractedProducts.length} products');
         debugPrint('💰 Extracted discount: $discountPercent%');
+        debugPrint('💰 Extracted discount: $discountAllPercent%');
 
         if (extractedProducts.isEmpty) {
-          // ✅ FIX: Add empty product if nothing extracted
+          //  FIX: Add empty product if nothing extracted
           final emptyProduct = Product();
           products.add(emptyProduct);
           _setupProductListeners(emptyProduct);
@@ -980,6 +1170,7 @@ class _AddBillsState extends State<AddBills> {
           product.qtyController.text = productData['qty'] ?? '0';
           product.boxController.text = productData['box'] ?? '';
           product.rateController.text = productData['rate'] ?? '0';
+          product.discountIntController.text = productData['discountInt']?? '0';
           product.amountController.text = productData['amount'] ?? '0';
 
           products.add(product);
@@ -996,14 +1187,14 @@ class _AddBillsState extends State<AddBills> {
         }
 
         // Apply discount from PDF
-        if (discountPercent != '0' && discountPercent.isNotEmpty) {
-          _discountController.text = discountPercent;
-          debugPrint('✅ Applied discount: $discountPercent%');
+        if (discountAllPercent != '0' && discountAllPercent.isNotEmpty) {
+          _discountAllController.text = discountAllPercent;
+          debugPrint(' Applied discount: $discountAllPercent%');
         }
 
-        debugPrint('✅ Total products after import: ${products.length}');
+        debugPrint(' Total products after import: ${products.length}');
 
-        // ✅ FIX: Call setState BEFORE showing snackbar
+        //  FIX: Call setState BEFORE showing snackbar
         setState(() => _isProcessingPdf = false);
 
         if (mounted) {
@@ -1013,8 +1204,8 @@ class _AddBillsState extends State<AddBills> {
         setState(() => _isProcessingPdf = false);
       }
     } catch (e, stackTrace) {
-      debugPrint('❌ Import error: $e');
-      debugPrint('❌ Stack trace: $stackTrace');
+      debugPrint(' Import error: $e');
+      debugPrint(' Stack trace: $stackTrace');
 
       setState(() => _isProcessingPdf = false);
 
@@ -1104,7 +1295,7 @@ class _AddBillsState extends State<AddBills> {
       );
     } catch (e) {
       if (mounted) Navigator.pop(context);
-      debugPrint('❌ Firebase error: $e');
+      debugPrint(' Firebase error: $e');
       CustomSnackBar.show(
         context,
         message: 'Error fetching PDFs: $e',
@@ -1119,6 +1310,7 @@ class _AddBillsState extends State<AddBills> {
     String filePrefix,
     int pageCount,
   ) async {
+    if (!mounted) return;
     setState(() => _isProcessingPdf = true);
 
     try {
@@ -1139,11 +1331,11 @@ class _AddBillsState extends State<AddBills> {
       // Save downloaded PDF locally
       _selectedPdf = File(
           '${tempPdfDir.path}/downloaded_${DateTime.now().millisecondsSinceEpoch}.pdf');
-      await _selectedPdf!.writeAsBytes(bytes!);
+      await _selectedPdf!.writeAsBytes(bytes ?? []);
 
-      debugPrint('✅ Downloaded PDF from Firebase: $fileName');
+      debugPrint(' Downloaded PDF from Firebase: $fileName');
 
-      // ✅ FIX: Properly dispose before clearing
+      //  FIX: Properly dispose before clearing
       for (final p in products) {
         p.dispose();
       }
@@ -1152,12 +1344,14 @@ class _AddBillsState extends State<AddBills> {
       debugPrint('🧹 Cleared existing products');
 
       // Extract data from PDF
-      final extraction = await _extractProductsFromPdf(_selectedPdf!);
+      
+      final extraction =await _extractProductsFromPdf(_selectedPdf!);
       final extractedProductsList =
           extraction['products'] as List<dynamic>? ?? [];
-      final discountPercent = extraction['discount'] as String? ?? '0';
+      final discountPercent = extraction['discountInt'] as String? ?? '0' ;
+      final discountAllPercent = extraction['discount'] as String? ?? '0' ;
 
-      // ✅ Convert List<dynamic> to List<Map<String, String>>
+      //  Convert List<dynamic> to List<Map<String, String>>
       final List<Map<String, String>> extractedProducts = extractedProductsList
           .map(
               (item) => Map<String, String>.from(item as Map<dynamic, dynamic>))
@@ -1188,6 +1382,7 @@ class _AddBillsState extends State<AddBills> {
         product.qtyController.text = productData['qty'] ?? '0';
         product.boxController.text = productData['box'] ?? '';
         product.rateController.text = productData['rate'] ?? '0';
+         product.discountIntController.text = productData['discountInt']?? '0';
         product.amountController.text = productData['amount'] ?? '0';
 
         products.add(product);
@@ -1204,12 +1399,9 @@ class _AddBillsState extends State<AddBills> {
       }
 
       // Apply discount from PDF
-      if (discountPercent != '0' && discountPercent.isNotEmpty) {
-        _discountController.text = discountPercent;
-        debugPrint('✅ Applied discount: $discountPercent%');
-      }
 
-      debugPrint('✅ Total products after import: ${products.length}');
+
+      debugPrint(' Total products after import: ${products.length}');
 
       setState(() => _isProcessingPdf = false);
 
@@ -1220,8 +1412,8 @@ class _AddBillsState extends State<AddBills> {
       // Cleanup temp files
       await tempPdfDir.delete(recursive: true);
     } catch (e, stackTrace) {
-      debugPrint('❌ Firebase PDF processing error: $e');
-      debugPrint('❌ Stack trace: $stackTrace');
+      debugPrint(' Firebase PDF processing error: $e');
+      debugPrint(' Stack trace: $stackTrace');
 
       setState(() => _isProcessingPdf = false);
 
@@ -1233,176 +1425,266 @@ class _AddBillsState extends State<AddBills> {
     }
   }
 
-  Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
-    try {
-      // Extract text from PDF - ALL PAGES
-      final bytes = await pdfFile.readAsBytes();
-      final PdfDocument document = PdfDocument(inputBytes: bytes);
-      final PdfTextExtractor extractor = PdfTextExtractor(document);
+  // Future<String> _ocrPdfPages(Uint8List pdfBytes, int pageCount) async {
+  //   debugPrint('🔥 Using pdf_ocr v1.1.0 for Windows/desktop...');
 
-      // ✅ Extract from ALL pages, not just first page
-      String pdfText = '';
-      final pageCount = document.pages.count;
-      debugPrint('📄 Total PDF pages: $pageCount');
+  //   try {
+  //     // Save bytes to temp file (required for v1.1.0 API)
+  //     final tempDir = await getTemporaryDirectory();
+  //     final tempPdf = File('${tempDir.path}/temp_invoice.pdf');
+  //     await tempPdf.writeAsBytes(pdfBytes);
 
-      for (int pageIndex = 0; pageIndex < pageCount; pageIndex++) {
-        try {
-          final pageText = extractor.extractText(startPageIndex: pageIndex);
-          pdfText += '\n--- PAGE ${pageIndex + 1} ---\n$pageText';
-          debugPrint('✅ Extracted text from page ${pageIndex + 1}');
-        } catch (e) {
-          debugPrint('⚠️ Error extracting page ${pageIndex + 1}: $e');
-        }
+  //     // OCR entire PDF (all pages automatically)
+  //     final ocrText = await PdfOcrClient().extractPdfText(tempPdf.path);
+
+  //     // Cleanup
+  //     await tempPdf.delete();
+  //     final ocrTextSafe = ocrText ?? '';
+  //     debugPrint(' pdf_ocr extracted: ${ocrTextSafe.length} chars');
+
+  //     return ocrTextSafe.isEmpty ? '' : '\n--- OCR ALL PAGES ---\n$ocrTextSafe';
+  //   } catch (e) {
+  //     debugPrint(' pdf_ocr error: $e');
+  //     return '';
+  //   }
+  // }
+
+Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
+  try {
+    // Extract text from PDF - ALL PAGES
+    final bytes = await pdfFile.readAsBytes();
+    final PdfDocument document = PdfDocument(inputBytes: bytes);
+    final PdfTextExtractor extractor = PdfTextExtractor(document);
+
+    //  Extract from ALL pages, not just first page
+    String pdfText = '';
+    final pageCount = document.pages.count;
+    debugPrint('📄 Total PDF pages: $pageCount');
+
+    for (int pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+      try {
+        final pageText = extractor.extractText(startPageIndex: pageIndex);
+        pdfText += '\n--- PAGE ${pageIndex + 1} ---\n$pageText';
+        debugPrint(' Extracted text from page ${pageIndex + 1}');
+      } catch (e) {
+        debugPrint('⚠️ Error extracting page ${pageIndex + 1}: $e');
       }
+    }
 
-      document.dispose();
+    document.dispose();
 
-      debugPrint('📝 Total extracted text length: ${pdfText.length} chars');
-      print(
-          '📝 First 500 chars: ${pdfText.substring(0, pdfText.length > 500 ? 500 : pdfText.length)}');
+    debugPrint('📝 Total extracted text length: ${pdfText.length} chars');
+    debugPrint(
+        '📝 First 500 chars: ${pdfText.substring(0, pdfText.length > 500 ? 500 : pdfText.length)}');
 
-      // ✅ TRY AI FIRST (if you have API key)
-      const apiKey =
-          'AIzaSyC67wfwPKJ0UT51unqwqEUPM7KG9nMlIQo'; // Replace with real key
+    Map<String, dynamic>? aiResult;
+    int maxRetries = 5;
+    String? lastError;
+    //  TRY AI FIRST (if you have API key)
+    for (int attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        String apiKey = ApiKeyManager().getNextKey();
+        debugPrint('🔑 Using key index ${ApiKeyManager()._currentIndex - 1}');
 
-      debugPrint('🤖 Trying Gemini AI...');
+        debugPrint('🤖 Trying Gemini AI...');
 
-      final response = await http.post(
-        Uri.parse(
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'contents': [
-            {
-              'parts': [
-                {
-                  'text':
-                      '''Extract products and discount percentage from invoice. Return ONLY JSON object with two keys: "products" (array) and "discount" (string percentage number). No markdown.
-Format: {"products":[{"description":"Item","hsn":"123","qty":"5","box":"","rate":"50","amount":"250"}],"discount":"10"}
+        final response = await http.post(
+          Uri.parse(
+              'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'contents': [
+              {
+                'parts': [
+                  {
+                    'text':
+                        '''Extract products and discount percentage from invoice. Return ONLY JSON object with two keys: "products" (array) and "discount" (string percentage number). No markdown.
+Format: {"products":[{"description":"Item","hsn":"123","qty":"5","box":"","rate":"50","discountInt":"20","amount":"250"}],"discount": "10"}
 
 Invoice:
 $pdfText'''
-                }
-              ]
-            }
-          ],
-        }),
-      );
-
-      debugPrint('📡 API Response status: ${response.statusCode}');
-      debugPrint('📡 API Response body: ${response.body}');
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        String text = data['candidates'][0]['content']['parts'][0]['text']
-            .replaceAll('```json', '')
-            .replaceAll('```', '')
-            .trim();
-
-        final Map<String, dynamic> json = jsonDecode(text);
-        final List<dynamic> jsonProducts =
-            json['products'] as List<dynamic>? ?? [];
-        final String extractedDiscount =
-            (json['discount'] ?? '0').toString().trim();
-
-        if (jsonProducts.isNotEmpty) {
-          debugPrint('✅ AI extracted ${jsonProducts.length} products');
-          debugPrint('💰 AI extracted discount: $extractedDiscount%');
-
-          // ✅ VALIDATE products before returning
-          final List<Map<String, String>> validProducts = [];
-          final pdfTextLower = pdfText.toLowerCase();
-
-          for (var p in jsonProducts) {
-            final description = (p['description'] ?? '').toString().trim();
-            final qty = (p['qty'] ?? '0').toString().trim();
-            final rate = (p['rate'] ?? '0').toString().trim();
-
-            // Check if product is valid (non-empty description and non-zero values)
-            if (description.isEmpty ||
-                description.length < 2 ||
-                qty == '0' ||
-                qty.isEmpty ||
-                rate == '0' ||
-                rate.isEmpty) {
-              debugPrint(
-                  '❌ Skipping invalid product: $description, qty: $qty, rate: $rate');
-              continue;
-            }
-
-            // ✅ RELAXED CHECK: Check if key parts of description exist in PDF text
-            // Normalize by removing special characters for comparison
-            final normalizedDesc = description
-                .replaceAll(RegExp(r'[^\w\s]'), '') // Remove special chars
-                .toLowerCase();
-            final normalizedPdf =
-                pdfTextLower.replaceAll(RegExp(r'[^\w\s]'), '');
-
-            if (!normalizedPdf.contains(normalizedDesc)) {
-              // ✅ Try checking if any significant word from description exists
-              final words =
-                  normalizedDesc.split(' ').where((w) => w.length > 2).toList();
-              bool foundWord = false;
-              for (final word in words) {
-                if (normalizedPdf.contains(word)) {
-                  foundWord = true;
-                  break;
-                }
+                  }
+                ]
               }
+            ],
+          }),
+        );
 
-              if (!foundWord && description.length > 5) {
-                debugPrint(
-                    '⚠️ Partial match for: $description (accepting anyway)');
+        debugPrint('📡 API Response status: ${response.statusCode}');
+        debugPrint('📡 API Response body: ${response.body}');
+
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          String text = data['candidates'][0]['content']['parts'][0]['text']
+              .replaceAll('```json', '')
+              .replaceAll('```', '')
+              .trim();
+
+          aiResult = jsonDecode(text);
+          final Map<String, dynamic> json = jsonDecode(text);
+          ApiKeyManager().resetExhausted();
+          break; // Success, exit retry loop
+        } else if (response.statusCode == 429) {
+          // Parse retry delay from Gemini error details [page:0]
+          try {
+            final body = jsonDecode(response.body);
+            final details = body['error']?['details'] as List?;
+            String delayStr = '30'; // Default 30s
+            if (details != null && details.length > 2) {
+              final retryInfo = details[2];
+              if (retryInfo?['retryDelay'] != null) {
+                delayStr = retryInfo['retryDelay']
+                    .toString()
+                    .replaceAll(RegExp(r'[^0-9]'), '');
               }
             }
-
-            // Additional check: ensure rate and qty are numeric and reasonable
-            try {
-              final qtyNum = double.parse(qty);
-              final rateNum = double.parse(rate);
-
-              if (qtyNum <= 0 || rateNum <= 0) {
-                debugPrint(
-                    '❌ Skipping product with zero/negative values: $description');
-                continue;
-              }
-            } catch (e) {
-              debugPrint(
-                  '❌ Skipping product with non-numeric values: $description');
-              continue;
-            }
-
-            // Product is valid, add it
-            validProducts.add({
-              'description': description,
-              'hsn': (p['hsn'] ?? '').toString(),
-              'qty': qty,
-              'box': (p['box'] ?? '').toString(),
-              'rate': rate,
-              'amount': (p['amount'] ?? '0').toString(),
-            });
+            int delaySeconds = int.tryParse(delayStr) ?? 30;
+            debugPrint(
+                '⏳ 429 detected, waiting ${delaySeconds}s before next key...');
+            await Future.delayed(Duration(seconds: delaySeconds));
+          } catch (_) {
+            await Future.delayed(Duration(seconds: 30));
           }
 
-          if (validProducts.isNotEmpty) {
-            debugPrint('✅ Valid products: ${validProducts.length}');
-            return {
-              'products': validProducts,
-              'discount': extractedDiscount,
-            };
-          } else {
-            debugPrint('⚠️ No valid products found in Gemini response');
+          ApiKeyManager().markExhausted(apiKey);
+          lastError = '429 quota exceeded';
+          continue; // Try next key
+        } else {
+          throw Exception('API error: ${response.statusCode}');
+        }
+      } catch (e) {
+        debugPrint('⚠️ Attempt ${attempt + 1} failed: $e');
+        lastError = e.toString();
+      }
+    }
+
+    if (aiResult != null) {
+      final List<dynamic> jsonProducts =
+          aiResult['products'] as List<dynamic>? ?? [];
+          String extractedDiscount =
+            (aiResult['discount'] ?? '0').toString().trim();
+
+      if (jsonProducts.isNotEmpty) {
+        debugPrint(' AI extracted ${jsonProducts.length} products');
+         debugPrint(' AI extracted discount $extractedDiscount');
+
+        //  VALIDATE products before returning
+        final List<Map<String, String>> validProducts = [];
+        final pdfTextLower = pdfText.toLowerCase();
+        String? firstDiscountInt;
+
+
+bool allDiscountsSame = true;
+
+for (var p in jsonProducts) {
+  final discountInt = (p['discountInt'] ?? '0').toString().trim();
+  
+  if (firstDiscountInt == null) {
+    firstDiscountInt = discountInt;
+  } else if (discountInt != firstDiscountInt) {
+    allDiscountsSame = false;
+    break;  
+  }
+}
+
+        for (var p in jsonProducts) {
+
+          final description = (p['description'] ?? '').toString().trim();
+          final qty = (p['qty'] ?? '0').toString().trim();
+          final rate = (p['rate'] ?? '0').toString().trim();
+          final discountInt =  (p['discountInt']?? '0').toString().trim();
+
+          if(discountInt != '0'){
+            extractedDiscount = '0';
           }
+
+          // Check if product is valid (non-empty description and non-zero values)
+          if (description.isEmpty ||
+              description.length < 2 ||
+              qty == '0' ||
+              qty.isEmpty ||
+              rate == '0' ||
+              rate.isEmpty) {
+            debugPrint(
+                ' Skipping invalid product: $description, qty: $qty, rate: $rate');
+            continue;
+          }
+
+          //  RELAXED CHECK: Check if key parts of description exist in PDF text
+          // Normalize by removing special characters for comparison
+          final normalizedDesc = description
+              .replaceAll(RegExp(r'[^\w\s]'), '') // Remove special chars
+              .toLowerCase();
+          final normalizedPdf = pdfTextLower.replaceAll(RegExp(r'[^\w\s]'), '');
+
+          if (!normalizedPdf.contains(normalizedDesc)) {
+            //  Try checking if any significant word from description exists
+            final words =
+                normalizedDesc.split(' ').where((w) => w.length > 2).toList();
+            bool foundWord = false;
+            for (final word in words) {
+              if (normalizedPdf.contains(word)) {
+                foundWord = true;
+                break;
+              }
+            }
+
+            if (!foundWord && description.length > 5) {
+              debugPrint(
+                  '⚠️ Partial match for: $description (accepting anyway)');
+            }
+          }
+
+          // Additional check: ensure rate and qty are numeric and reasonable
+          try {
+            final qtyNum = double.parse(qty);
+            final rateNum = double.parse(rate);
+
+            if (qtyNum <= 0 || rateNum <= 0) {
+              debugPrint(
+                  ' Skipping product with zero/negative values: $description');
+              continue;
+            }
+          } catch (e) {
+            debugPrint(
+                ' Skipping product with non-numeric values: $description');
+            continue;
+          }
+
+          // Product is valid, add it
+          validProducts.add({
+            'description': description,
+            'hsn': (p['hsn'] ?? '').toString(),
+            'qty': qty,
+            'box': (p['box'] ?? '').toString(),
+            'rate': rate,
+            'discountInt': discountInt,
+            'amount': (p['amount'] ?? '0').toString(),
+          });
+        }
+
+        if (validProducts.isNotEmpty) {
+          debugPrint(' Valid products: ${validProducts.length}');
+          return {
+            'products': validProducts,
+            'discount': extractedDiscount,
+          };
+        } else {
+          debugPrint('⚠️ No valid products found in Gemini response');
         }
       }
-
-      // ✅ FALLBACK: SMART TABLE DETECTION
-      debugPrint('🔍 Using smart table detection...');
-      return _parseTableFormat(pdfText);
-    } catch (e) {
-      debugPrint('❌ Error: $e');
-      return {'products': [], 'discount': '0'};
     }
+
+    //  FALLBACK: SMART TABLE DETECTION
+    debugPrint('🔍 Using smart table detection...');
+    return _parseTableFormat(pdfText);
+  } catch (e) {
+    debugPrint(' Error: $e');
+    return {'products': [], 'discounAll': '0'};
   }
+}
+  
+
 
   Map<String, dynamic> _parseTableFormat(String text) {
     final products = <Map<String, String>>[];
@@ -1464,7 +1746,7 @@ $pdfText'''
     }
 
     if (productsIndex == -1) {
-      debugPrint('❌ No products section found');
+      debugPrint(' No products section found');
       return {'products': [], 'discount': discount};
     }
 
@@ -1511,7 +1793,7 @@ $pdfText'''
       debugPrint('📦 Processing: $desc');
 
       // Now collect fields in order: HSN, Qty, Box, Rate, Amount
-      String hsn = '', qty = '1', box = '', rate = '0', amount = '0';
+      String hsn = '', qty = '1', box = '', rate = '0', discountInt = '0',amount = '0';
 
       // Skip "HSN" label if present
       if (i < lines.length &&
@@ -1559,6 +1841,11 @@ $pdfText'''
         i++;
         debugPrint('  Rate: $rate');
       }
+        if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+        discountInt = lines[i];
+        i++;
+        debugPrint('  DiscountInt: $discountInt');
+      }
 
       // Skip "Amount" label
       if (i < lines.length && lines[i].toLowerCase() == 'amount') {
@@ -1579,15 +1866,16 @@ $pdfText'''
         'qty': qty,
         'box': box,
         'rate': rate,
+        'discountInt': discountInt,
         'amount': amount,
       });
 
-      debugPrint('  ✅ Added product: $desc');
+      debugPrint('   Added product: $desc');
 
       if (products.length >= 50) break; // Safety limit
     }
 
-    debugPrint('✅ Final count: ${products.length} products');
+    debugPrint(' Final count: ${products.length} products');
     debugPrint('💰 Final discount: $discount%');
     return {'products': products, 'discount': discount};
   }
@@ -1614,7 +1902,7 @@ $pdfText'''
 //     }
 
 //     if (startIdx == -1) {
-//       debugPrint('❌ Products section not found');
+//       debugPrint(' Products section not found');
 //       return [];
 //     }
 
@@ -1728,7 +2016,7 @@ $pdfText'''
 //       });
 
 //       productCount++;
-//       debugPrint('  ✅ Product $productCount: $desc');
+//       debugPrint('   Product $productCount: $desc');
 
 //       // Stop at total/discount section
 //       if (i < lines.length &&
@@ -1738,7 +2026,7 @@ $pdfText'''
 //       }
 //     }
 
-//     debugPrint('✅ Final: ${products.length} products');
+//     debugPrint(' Final: ${products.length} products');
 //     return products;
 //   }
 
@@ -1825,7 +2113,7 @@ $pdfText'''
 
 //       // Add product if we found at least description and one other field
 //       if (foundProduct && fieldsFound >= 2) {
-//         debugPrint('  ✅ Parsed product: $product');
+//         debugPrint('   Parsed product: $product');
 //         products.add(product);
 
 //         // Stop if we hit totals section
@@ -1985,17 +2273,16 @@ $pdfText'''
             children: [
               Text(label, style: const TextStyle(fontSize: 15)),
               if (isDiscount)
-               TextField(
-                    controller: controller,
-                    style: const TextStyle(fontSize: 15),
-                    readOnly: false,
-                    decoration: const InputDecoration(
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
+                TextField(
+                  controller: controller,
+                  style: const TextStyle(fontSize: 15),
+                  readOnly: false,
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
                   ),
-                
+                ),
               Text(rightSmall, style: const TextStyle(fontSize: 15)),
             ],
           ),
@@ -2004,7 +2291,8 @@ $pdfText'''
           padding: const EdgeInsets.all(4),
           child: TextField(
             controller: controller,
-            style: TextStyle(fontSize: FontWidget.getFooterSize(controller.text, 13, 8)),
+            style: TextStyle(
+                fontSize: FontWidget.getFooterSize(controller.text, 13, 8)),
             readOnly: false,
             decoration: const InputDecoration(
               border: InputBorder.none,
@@ -2016,75 +2304,75 @@ $pdfText'''
       ],
     );
   }
-static TableRow _taxDiscRow(
-  String label,
-  TextEditingController percentController,  // _discountController
-  TextEditingController amountController,
-     // _discountedAmountController
-) {
-  
-  return TableRow(
-    children: [
-      Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 15),
-        ),
- SizedBox(
-              width: 60,  // Narrow percent field
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: percentController,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(fontSize: 15),
-                      decoration: const InputDecoration(
-                       border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      
-                    ),
-                  ),
-                  Text('%', style: TextStyle(fontSize: 15)),
-                ],
+
+  static TableRow _taxDiscRow(
+    String label,
+    TextEditingController percentController, // _discountIntController
+    TextEditingController amountController,
+    // _discountedAmountController
+  ) {
+    return TableRow(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(fontSize: 15),
               ),
-            ),
-          ],
-        ),
-      ),
-      
-      
-      Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            // RIGHT: Amount field
-            Expanded(
-              flex: 2,
-              child: TextField(
-                controller: amountController,
-                style: TextStyle(fontSize:  FontWidget.getFooterSize(amountController.text, 13, 8)),
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
+              SizedBox(
+                width: 60, // Narrow percent field
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: percentController,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(fontSize: 15),
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                    ),
+                    Text('%', style: TextStyle(fontSize: 15)),
+                  ],
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ],
-  );
-}
-  // ✅ CLEAR FORM AFTER SUCCESSFUL GENERATION
+        Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // RIGHT: Amount field
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: amountController,
+                  style: TextStyle(
+                      fontSize: FontWidget.getFooterSize(
+                          amountController.text, 13, 8)),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  //  CLEAR FORM AFTER SUCCESSFUL GENERATION
   void _clearForm() {
     _billNoController.clear();
     _lrNoController.clear();
@@ -2096,7 +2384,7 @@ static TableRow _taxDiscRow(
     _clientCPSController.clear();
     _clientPinController.clear();
     _clientStateController.clear();
-    _discountController.text = '0';
+    _discountAllController.text = '0';
     _discountedAmountController.text = '0';
     _totalController.text = '0';
     _sgstAmountController.text = '0';
@@ -2126,7 +2414,7 @@ static TableRow _taxDiscRow(
     }
   }
 
-// ✅ AUTO-INCREMENT BILL NUMBER
+//  AUTO-INCREMENT BILL NUMBER
   Future<void> _getNextBillNumber() async {
     try {
       // Get the highest bill number for this voucher type
@@ -2158,9 +2446,9 @@ static TableRow _taxDiscRow(
         // billNoController.text = nextNumber.toString(); // Plain number
       });
 
-      debugPrint('✅ Next bill number: ${_billNoController.text}');
+      debugPrint(' Next bill number: ${_billNoController.text}');
     } catch (e) {
-      debugPrint('❌ Error getting next bill number: $e');
+      debugPrint(' Error getting next bill number: $e');
       // Fallback to timestamp-based number
       setState(() {
         _billNoController.text =
@@ -2187,7 +2475,7 @@ static TableRow _taxDiscRow(
           NextFocusIntent: CallbackAction<NextFocusIntent>(onInvoke: (intent) {
             final currentFocus = FocusManager.instance.primaryFocus;
 
-            // ✅ Check if we're on the last product's amount field
+            //  Check if we're on the last product's amount field
             if (currentFocus?.context?.widget is TextField) {
               final textField = currentFocus?.context?.widget as TextField;
               final isAmountField = products
@@ -2196,7 +2484,7 @@ static TableRow _taxDiscRow(
                   textField.controller == products.last.amountController;
 
               if (isAmountField && isLastProduct) {
-                // ✅ Add new row when pressing Enter on last product's amount
+                //  Add new row when pressing Enter on last product's amount
                 _addNewProductRow();
                 // Give focus to new row's description field after a short delay
                 Future.delayed(const Duration(milliseconds: 100), () {
@@ -2264,7 +2552,7 @@ static TableRow _taxDiscRow(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      // ✅ LEFT: Client details (Ms, Address, GSTIN)
+                                      //  LEFT: Client details (Ms, Address, GSTIN)
                                       Expanded(
                                         flex: 2,
                                         child: Container(
@@ -2275,7 +2563,7 @@ static TableRow _taxDiscRow(
                                           margin:
                                               const EdgeInsets.only(right: 6),
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 14),
+                                              horizontal: 8, vertical: 12),
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
@@ -2294,7 +2582,7 @@ static TableRow _taxDiscRow(
                                                   const SizedBox(width: 10),
                                                   Expanded(
                                                     child:
-                                                        _partyAutocomplete(), // ✅ Auto-complete
+                                                        _ledgerAutocomplete(), //  Auto-complete
                                                   ),
                                                 ],
                                               ),
@@ -2312,12 +2600,17 @@ static TableRow _taxDiscRow(
                                                       controller:
                                                           _clientAdressController,
                                                       maxLines:
-                                                          1, // ✅ Allows unlimited lines
+                                                          1, //  Allows unlimited lines
                                                       minLines:
-                                                          1, // ✅ Starts as single line
+                                                          1, //  Starts as single line
                                                       expands: false,
-                                                      style:  TextStyle(
-                                                          fontSize:FontWidget.getCitySize(_clientAdressController.text, 13,9),
+                                                      style: TextStyle(
+                                                          fontSize: FontWidget
+                                                              .getCitySize(
+                                                                  _clientAdressController
+                                                                      .text,
+                                                                  13,
+                                                                  9),
                                                           overflow: TextOverflow
                                                               .ellipsis),
                                                       readOnly: false,
@@ -2349,8 +2642,14 @@ static TableRow _taxDiscRow(
                                                       minLines: 1,
                                                       expands: false,
                                                       readOnly: false,
-                                                      style:  TextStyle(
-                                                          fontSize: FontWidget.getCitySize(_clientCPSController.text, 13,9),),
+                                                      style: TextStyle(
+                                                        fontSize: FontWidget
+                                                            .getCitySize(
+                                                                _clientCPSController
+                                                                    .text,
+                                                                13,
+                                                                9),
+                                                      ),
                                                       decoration:
                                                           const InputDecoration(
                                                         border:
@@ -2407,7 +2706,7 @@ static TableRow _taxDiscRow(
                                         ),
                                       ),
 
-                                      // ✅ RIGHT: Bill No, Date, LR No
+                                      //  RIGHT: Bill No, Date, LR No
                                       Expanded(
                                         flex: 1,
                                         child: Column(
@@ -2418,7 +2717,7 @@ static TableRow _taxDiscRow(
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
-                                                      vertical: 5),
+                                                      vertical: 6),
                                               decoration: BoxDecoration(
                                                 border: Border.all(
                                                     width: 1,
@@ -2458,7 +2757,7 @@ static TableRow _taxDiscRow(
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
-                                                      vertical: 5),
+                                                      vertical: 6),
                                               decoration: BoxDecoration(
                                                 border: Border.all(
                                                     width: 1,
@@ -2479,7 +2778,7 @@ static TableRow _taxDiscRow(
                                                       style: const TextStyle(
                                                           fontSize: 13),
                                                       readOnly:
-                                                          false, // ✅ Allow manual typing
+                                                          false, //  Allow manual typing
                                                       decoration:
                                                           const InputDecoration(
                                                         border:
@@ -2491,7 +2790,7 @@ static TableRow _taxDiscRow(
                                                       ),
                                                     ),
                                                   ),
-                                                  // ✅ Calendar icon button
+                                                  //  Calendar icon button
                                                   InkWell(
                                                     onTap: _selectDate,
                                                     child: const Padding(
@@ -2512,7 +2811,7 @@ static TableRow _taxDiscRow(
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
-                                                      vertical: 5),
+                                                      vertical: 6),
                                               decoration: BoxDecoration(
                                                 border: Border.all(
                                                     width: 1,
@@ -2532,8 +2831,13 @@ static TableRow _taxDiscRow(
                                                     child: TextField(
                                                       controller:
                                                           _lrNoController,
-                                                      style:  TextStyle(
-                                                          fontSize: FontWidget.getLRSize(_lrNoController.text, 15, 11)),
+                                                      style: TextStyle(
+                                                          fontSize: FontWidget
+                                                              .getLRSize(
+                                                                  _lrNoController
+                                                                      .text,
+                                                                  15,
+                                                                  11)),
                                                       readOnly: false,
                                                       decoration:
                                                           const InputDecoration(
@@ -2552,7 +2856,7 @@ static TableRow _taxDiscRow(
                                               padding:
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
-                                                      vertical: 5),
+                                                      vertical: 6),
                                               decoration: BoxDecoration(
                                                 border: Border.all(
                                                     width: 1,
@@ -2569,26 +2873,11 @@ static TableRow _taxDiscRow(
                                                         TextStyle(fontSize: 13),
                                                   ),
                                                   Expanded(
-                                                    child: TextField(
-                                                      controller:
-                                                          _partyController,
-                                                      style:  TextStyle(
-                                                          fontSize: FontWidget.getLRSize(_partyController.text, 15, 11)),
-                                                      readOnly: false,
-                                                      decoration:
-                                                          const InputDecoration(
-                                                        border:
-                                                            InputBorder.none,
-                                                        isDense: true,
-                                                        contentPadding:
-                                                            EdgeInsets.zero,
-                                                      ),
-                                                    ),
+                                                    child: _partyAutocomplete(),
                                                   ),
                                                 ],
                                               ),
                                             ),
-                                          
                                           ],
                                         ),
                                       ),
@@ -2596,6 +2885,7 @@ static TableRow _taxDiscRow(
                                   ),
                                 ),
                                 const SizedBox(height: 20),
+
                                 // Products table (horizontal scroll to avoid overflow)
                                 SingleChildScrollView(
                                   child: Row(
@@ -2656,8 +2946,14 @@ static TableRow _taxDiscRow(
                                                   child: TextField(
                                                     controller: product
                                                         .descriptionController,
-                                                    style:  TextStyle(
-                                                        fontSize: FontWidget.getProductDescriptSize(product.descriptionController.text, 14, 10)),
+                                                    style: TextStyle(
+                                                        fontSize: FontWidget
+                                                            .getProductDescriptSize(
+                                                                product
+                                                                    .descriptionController
+                                                                    .text,
+                                                                14,
+                                                                10)),
                                                     readOnly: false,
                                                     decoration:
                                                         const InputDecoration(
@@ -2690,8 +2986,14 @@ static TableRow _taxDiscRow(
                                                 child: TextField(
                                                   controller:
                                                       product.hsnController,
-                                                  style:  TextStyle(
-                                                      fontSize: FontWidget.getHSNSize(product.hsnController.text, 14, 9)),
+                                                  style: TextStyle(
+                                                      fontSize:
+                                                          FontWidget.getHSNSize(
+                                                              product
+                                                                  .hsnController
+                                                                  .text,
+                                                              14,
+                                                              9)),
                                                   readOnly: false,
                                                   decoration:
                                                       const InputDecoration(
@@ -2723,8 +3025,14 @@ static TableRow _taxDiscRow(
                                                 child: TextField(
                                                   controller:
                                                       product.qtyController,
-                                                  style:  TextStyle(
-                                                      fontSize: FontWidget.getQtySize(product.qtyController.text, 14, 10)),
+                                                  style: TextStyle(
+                                                      fontSize:
+                                                          FontWidget.getQtySize(
+                                                              product
+                                                                  .qtyController
+                                                                  .text,
+                                                              14,
+                                                              10)),
                                                   readOnly: false,
                                                   decoration:
                                                       const InputDecoration(
@@ -2756,8 +3064,14 @@ static TableRow _taxDiscRow(
                                                 child: TextField(
                                                   controller:
                                                       product.rateController,
-                                                  style:  TextStyle(
-                                                      fontSize: FontWidget.getRateSize(product.rateController.text, 14, 10)),
+                                                  style: TextStyle(
+                                                      fontSize: FontWidget
+                                                          .getRateSize(
+                                                              product
+                                                                  .rateController
+                                                                  .text,
+                                                              14,
+                                                              10)),
                                                   readOnly: false,
                                                   decoration:
                                                       const InputDecoration(
@@ -2772,6 +3086,46 @@ static TableRow _taxDiscRow(
                                           ],
                                         ),
                                       ),
+                                      if (_selectedFormat == 2)
+                                        Container(
+                                          width: 80,
+                                          decoration: BoxDecoration(
+                                            border: Border.all(
+                                                width: 1, color: Colors.black),
+                                          ),
+                                          child: Column(
+                                            children: [
+                                              _headerCell('Disc. (%)'),
+                                              ...products.map((product) {
+                                                return Container(
+                                                  height: 50,
+                                                  alignment: Alignment.center,
+                                                  child: TextField(
+                                                    controller: product.
+                                                        discountIntController,
+                                                    style: TextStyle(
+                                                        fontSize: FontWidget
+                                                            .getRateSize(
+                                                                product
+                                                                    .discountIntController
+                                                                    .text,
+                                                                14,
+                                                                10)),
+                                                    readOnly: false,
+                                                    decoration:
+                                                        const InputDecoration(
+                                                      border: InputBorder.none,
+                                                      isDense: true,
+                                                      contentPadding:
+                                                          EdgeInsets.all(4),
+                                                    ),
+                                                  ),
+                                                );
+                                              }),
+                                            ],
+                                          ),
+                                        ),
+
                                       // Amount Rs Ps
                                       Container(
                                         width: 90,
@@ -2789,10 +3143,15 @@ static TableRow _taxDiscRow(
                                                 child: TextField(
                                                   controller:
                                                       product.amountController,
-                                                  style:  TextStyle(
-                                                      fontSize: FontWidget.getAmountSize(product.amountController.text, 14, 10)),
+                                                  style: TextStyle(
+                                                      fontSize: FontWidget
+                                                          .getAmountSize(
+                                                              product
+                                                                  .amountController
+                                                                  .text,
+                                                              14,
+                                                              10)),
                                                   readOnly: true,
-                                                  
                                                   decoration:
                                                       const InputDecoration(
                                                     border: InputBorder.none,
@@ -2810,82 +3169,183 @@ static TableRow _taxDiscRow(
                                   ),
                                 ),
                                 const SizedBox(height: 20),
-                                SizedBox(
-                                  height: 230,
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      // Left: Bank details and amount in words
-                                      Expanded(
-                                        flex: 2,
-                                        child: Container(
-                                          margin: const EdgeInsets.only(
-                                              top: 0, right: 6, bottom: 0),
-                                          decoration: BoxDecoration(
-                                            border: Border.all(
-                                                width: 1, color: Colors.black),
-                                          ),
-                                          padding: const EdgeInsets.all(8),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'KOTAK MAHINDRA BANK',
-                                                style: TextStyle(
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.bold,
+                                if (_selectedFormat == 2)
+                                  SizedBox(
+                                    height: 195,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        // Left: Bank details and amount in words
+                                        Expanded(
+                                          flex: 2,
+                                          child: Container(
+                                            margin: const EdgeInsets.only(
+                                                top: 0, right: 6, bottom: 0),
+                                            decoration: BoxDecoration(
+                                              border: Border.all(
+                                                  width: 1,
+                                                  color: Colors.black),
+                                            ),
+                                            padding: const EdgeInsets.all(8),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'KOTAK MAHINDRA BANK',
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
                                                 ),
-                                              ),
-                                              SizedBox(height: 4),
-                                              Text(
-                                                'A/C No. : 9150233955',
-                                                style: const TextStyle(
-                                                    fontSize: 13),
-                                              ),
-                                              SizedBox(height: 2),
-                                              Text(
-                                                'IFSC Code : KKBK0000827',
-                                                style: const TextStyle(
-                                                    fontSize: 13),
-                                              ),
-                                              Spacer(),
-                                              Container(
-                                                height: 50,
-                                                decoration: BoxDecoration(
-                                                  border: Border.all(
+                                                SizedBox(height: 4),
+                                                Text(
+                                                  'A/C No. : 9150233955',
+                                                  style: const TextStyle(
+                                                      fontSize: 13),
+                                                ),
+                                                SizedBox(height: 2),
+                                                Text(
+                                                  'IFSC Code : KKBK0000827',
+                                                  style: const TextStyle(
+                                                      fontSize: 13),
+                                                ),
+                                                Spacer(),
+                                                Container(
+                                                  height: 50,
+                                                  decoration: BoxDecoration(
+                                                    border: Border.all(
+                                                        width: 1,
+                                                        color: Colors.black),
+                                                  ),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 3),
+                                                  child: Row(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        'Rupees: ',
+                                                        style: const TextStyle(
+                                                            fontSize: 15,
+                                                            fontWeight:
+                                                                FontWeight
+                                                                    .bold),
+                                                      ),
+                                                      SizedBox(width: 10),
+                                                      Expanded(
+                                                        child: Text(
+                                                          convertToWords(
+                                                              _grandTotalController
+                                                                      .text
+                                                                      .isEmpty
+                                                                  ? '0'
+                                                                  : _grandTotalController
+                                                                      .text),
+                                                          style:
+                                                              const TextStyle(
+                                                                  fontSize: 13),
+                                                          overflow: TextOverflow
+                                                              .visible,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+
+                                        // Bottom section with bank details and tax calculations
+                                        Expanded(
+                                          flex: 1,
+                                          child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              // Right: Discount / Taxes table
+                                              Expanded(
+                                                flex: 1,
+                                                child: Table(
+                                                  border: TableBorder.all(
                                                       width: 1,
                                                       color: Colors.black),
-                                                ),
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 12,
-                                                        vertical: 3),
-                                                child: Row(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  columnWidths: const {
+                                                    0: FlexColumnWidth(2),
+                                                    1: FlexColumnWidth(1),
+                                                  },
                                                   children: [
-                                                    Text(
-                                                      'Rupees: ',
-                                                      style: const TextStyle(
-                                                          fontSize: 15,
-                                                          fontWeight:
-                                                              FontWeight.bold),
-                                                    ),
-                                                    SizedBox(width: 10),
-                                                    Expanded(
-                                                      child: Text(
-                                                        convertToWords(
-                                                            _grandTotalController
-                                                                    .text
-                                                                    .isEmpty
-                                                                ? '0'
-                                                                : _grandTotalController
-                                                                    .text),
-                                                        style: const TextStyle(
-                                                            fontSize: 13),
-                                                        overflow: TextOverflow.visible,
-                                                      ),
+                                                    _taxRow('TOTAL', '',
+                                                        _totalController),
+                                                    // _taxDiscRow('Discount',_discountIntController,
+                                                    //     _discountedAmountController),
+
+                                                    _taxDiscRow(
+                                                        'SGST',
+                                                        _sgstController,
+                                                        _sgstAmountController),
+                                                    _taxDiscRow(
+                                                        'CGST',
+                                                        _cgstController,
+                                                        _cgstAmountController),
+                                                    _taxDiscRow(
+                                                        'IGST',
+                                                        _igstController,
+                                                        _igstAmountController),
+                                                    _taxRow('ROUND OFF', '',
+                                                        _roundoffController),
+                                                    TableRow(
+                                                      decoration:
+                                                          const BoxDecoration(
+                                                              color:
+                                                                  Colors.grey),
+                                                      children: [
+                                                        const Padding(
+                                                          padding:
+                                                              EdgeInsets.all(4),
+                                                          child: Text(
+                                                            'G.Total',
+                                                            style: TextStyle(
+                                                              fontSize: 15,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .all(4),
+                                                          child: TextField(
+                                                            controller:
+                                                                _grandTotalController,
+                                                            style: TextStyle(
+                                                                fontSize: FontWidget
+                                                                    .getFooterSize(
+                                                                        _grandTotalController
+                                                                            .text,
+                                                                        13,
+                                                                        8)),
+                                                            readOnly: false,
+                                                            decoration:
+                                                                const InputDecoration(
+                                                              border:
+                                                                  InputBorder
+                                                                      .none,
+                                                              isDense: true,
+                                                              contentPadding:
+                                                                  EdgeInsets
+                                                                      .zero,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ],
                                                 ),
@@ -2893,88 +3353,197 @@ static TableRow _taxDiscRow(
                                             ],
                                           ),
                                         ),
-                                      ),
-
-                                      // Bottom section with bank details and tax calculations
-                                      Expanded(
-                                        flex: 1,
-                                        child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.stretch,
-                                          children: [
-                                            // Right: Discount / Taxes table
-                                            Expanded(
-                                              flex: 1,
-                                              child: Table(
-                                                border: TableBorder.all(
-                                                    width: 1,
-                                                    color: Colors.black),
-                                                columnWidths: const {
-                                                  0: FlexColumnWidth(2),
-                                                  1: FlexColumnWidth(1),
-                                                },
-                                                children: [
-                                                       _taxRow('TOTAL', '',
-                                                      _totalController),
-                                                  _taxDiscRow('Discount',_discountController,
-                                                      _discountedAmountController),
-                                             
-                                                  _taxDiscRow('SGST', _sgstController,
-                                                      _sgstAmountController),
-                                                  _taxDiscRow('CGST', _cgstController,
-                                                      _cgstAmountController),
-                                                  _taxDiscRow('IGST', _igstController,
-                                                      _igstAmountController),
-                                                  _taxRow('ROUND OFF', '',
-                                                      _roundoffController),
-                                                  TableRow(
-                                                    decoration:
-                                                        const BoxDecoration(
-                                                            color: Colors.grey),
+                                      ],
+                                    ),
+                                  ),
+                                if (_selectedFormat != 2)
+                                  SizedBox(
+                                    height: 230,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        // Left: Bank details and amount in words
+                                        Expanded(
+                                          flex: 2,
+                                          child: Container(
+                                            margin: const EdgeInsets.only(
+                                                top: 0, right: 6, bottom: 0),
+                                            decoration: BoxDecoration(
+                                              border: Border.all(
+                                                  width: 1,
+                                                  color: Colors.black),
+                                            ),
+                                            padding: const EdgeInsets.all(8),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  'KOTAK MAHINDRA BANK',
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                SizedBox(height: 4),
+                                                Text(
+                                                  'A/C No. : 9150233955',
+                                                  style: const TextStyle(
+                                                      fontSize: 13),
+                                                ),
+                                                SizedBox(height: 2),
+                                                Text(
+                                                  'IFSC Code : KKBK0000827',
+                                                  style: const TextStyle(
+                                                      fontSize: 13),
+                                                ),
+                                                Spacer(),
+                                                Container(
+                                                  height: 50,
+                                                  decoration: BoxDecoration(
+                                                    border: Border.all(
+                                                        width: 1,
+                                                        color: Colors.black),
+                                                  ),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 3),
+                                                  child: Row(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
                                                     children: [
-                                                      const Padding(
-                                                        padding:
-                                                            EdgeInsets.all(4),
-                                                        child: Text(
-                                                          'G.Total',
-                                                          style: TextStyle(
+                                                      Text(
+                                                        'Rupees: ',
+                                                        style: const TextStyle(
                                                             fontSize: 15,
                                                             fontWeight:
-                                                                FontWeight.bold,
-                                                          ),
-                                                        ),
+                                                                FontWeight
+                                                                    .bold),
                                                       ),
-                                                      Padding(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .all(4),
-                                                        child: TextField(
-                                                          controller:
-                                                              _grandTotalController,
+                                                      SizedBox(width: 10),
+                                                      Expanded(
+                                                        child: Text(
+                                                          convertToWords(
+                                                              _grandTotalController
+                                                                      .text
+                                                                      .isEmpty
+                                                                  ? '0'
+                                                                  : _grandTotalController
+                                                                      .text),
                                                           style:
-                                                            TextStyle(fontSize: FontWidget.getFooterSize(_grandTotalController.text, 13, 8)),
-                                                          readOnly: false,
-                                                          decoration:
-                                                              const InputDecoration(
-                                                            border: InputBorder
-                                                                .none,
-                                                            isDense: true,
-                                                            contentPadding:
-                                                                EdgeInsets.zero,
-                                                          ),
+                                                              const TextStyle(
+                                                                  fontSize: 13),
+                                                          overflow: TextOverflow
+                                                              .visible,
                                                         ),
                                                       ),
                                                     ],
                                                   ),
-                                                ],
-                                              ),
+                                                ),
+                                              ],
                                             ),
-                                          ],
+                                          ),
                                         ),
-                                      ),
-                                    ],
+
+                                        // Bottom section with bank details and tax calculations
+                                        Expanded(
+                                          flex: 1,
+                                          child: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.stretch,
+                                            children: [
+                                              // Right: Discount / Taxes table
+                                              Expanded(
+                                                flex: 1,
+                                                child: Table(
+                                                  border: TableBorder.all(
+                                                      width: 1,
+                                                      color: Colors.black),
+                                                  columnWidths: const {
+                                                    0: FlexColumnWidth(2),
+                                                    1: FlexColumnWidth(1),
+                                                  },
+                                                  children: [
+                                                    _taxRow('TOTAL', '',
+                                                        _totalController),
+                                                    _taxDiscRow(
+                                                        'Discount',
+                                                        _discountAllController,
+                                                        _discountedAmountController),
+                                                    _taxDiscRow(
+                                                        'SGST',
+                                                        _sgstController,
+                                                        _sgstAmountController),
+                                                    _taxDiscRow(
+                                                        'CGST',
+                                                        _cgstController,
+                                                        _cgstAmountController),
+                                                    _taxDiscRow(
+                                                        'IGST',
+                                                        _igstController,
+                                                        _igstAmountController),
+                                                    _taxRow('ROUND OFF', '',
+                                                        _roundoffController),
+                                                    TableRow(
+                                                      decoration:
+                                                          const BoxDecoration(
+                                                              color:
+                                                                  Colors.grey),
+                                                      children: [
+                                                        const Padding(
+                                                          padding:
+                                                              EdgeInsets.all(4),
+                                                          child: Text(
+                                                            'G.Total',
+                                                            style: TextStyle(
+                                                              fontSize: 15,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .all(4),
+                                                          child: TextField(
+                                                            controller:
+                                                                _grandTotalController,
+                                                            style: TextStyle(
+                                                                fontSize: FontWidget
+                                                                    .getFooterSize(
+                                                                        _grandTotalController
+                                                                            .text,
+                                                                        13,
+                                                                        8)),
+                                                            readOnly: false,
+                                                            decoration:
+                                                                const InputDecoration(
+                                                              border:
+                                                                  InputBorder
+                                                                      .none,
+                                                              isDense: true,
+                                                              contentPadding:
+                                                                  EdgeInsets
+                                                                      .zero,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                ),
                                 SizedBox(
                                   height: 10,
                                 ),
@@ -3134,12 +3703,12 @@ static TableRow _taxDiscRow(
                                       ),
                                     ),
                                   ),
-                                   GestureDetector(
-                                    onTap:   () => setState(() {}), 
+                                  GestureDetector(
+                                    onTap: () => setState(() {}),
                                     child: Container(
                                       padding:
                                           EdgeInsets.symmetric(horizontal: 20),
-                                           decoration: BoxDecoration(
+                                      decoration: BoxDecoration(
                                         border: Border(
                                           right: BorderSide(
                                             width: 1,
@@ -3160,7 +3729,7 @@ static TableRow _taxDiscRow(
                                       ),
                                     ),
                                   ),
-                              
+
                                   GestureDetector(
                                     onTap: _clearForm,
                                     child: Container(

@@ -36,6 +36,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   final TextEditingController addressController = TextEditingController();
   final TextEditingController cityController = TextEditingController();
   final TextEditingController stateController = TextEditingController();
+  final TextEditingController billFormatController = TextEditingController();
   final TextEditingController pinController = TextEditingController();
   final TextEditingController panItNoController = TextEditingController();
   final TextEditingController salesTaxNoController = TextEditingController();
@@ -75,6 +76,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         addressController.text = data['address'] ?? '';
         cityController.text = data['city'] ?? '';
         stateController.text = data['state'] ?? '';
+        billFormatController.text =  (data['billFormat']?.toString() ?? '1');
         pinController.text = data['pin'] ?? '';
         panItNoController.text = data['panItNo'] ?? '';
         salesTaxNoController.text = data['salesTaxNo'] ?? '';
@@ -103,6 +105,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
     addressController.dispose();
     cityController.dispose();
     stateController.dispose();
+    billFormatController.dispose();
     pinController.dispose();
     panItNoController.dispose();
     salesTaxNoController.dispose();
@@ -134,7 +137,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         );
       case RightPaneMode.edit:
         if (selectedLedgerId == null) return _emptyState();
-        // ✅ FIXED: Load data once, not every rebuild
+        //  FIXED: Load data once, not every rebuild
 
         return Container(
           color: const Color(0xFFF8FAFF),
@@ -185,6 +188,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                     _buildDetailRow('City', ledger['city'] ?? ''),
                     _buildDetailRow('PIN', ledger['pin'] ?? ''),
                     _buildDetailRow('State', ledger['state'] ?? ''),
+                    if(ledger['parentFolder'] == 'Sundry Creditors')_buildDetailRow('Format',  (ledger['billFormat']?.toString()?? '1')),
                     _buildDetailRow('PAN / IT No.', ledger['panItNo'] ?? ''),
                     _buildDetailRow('GSTIN.', ledger['salesTaxNo'] ?? ''),
                     _buildDetailRow('Bank A/c No.', ledger['bankAcNo'] ?? ''),
@@ -270,14 +274,14 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                 final groupNames =
                     [''] + groups.map((doc) => doc['name'] as String).toList();
 
-                // ✅ FIX: Ensure the selected value exists in items list
+                //  FIX: Ensure the selected value exists in items list
                 // If selectedParentFolder is not in items, set it to ''
 
                 return DropdownButtonFormField<String>(
                   initialValue: parentFolderController.text.isEmpty
                       ? ''
                       : parentFolderController
-                          .text, // ✅ Use the validated value
+                          .text, //  Use the validated value
                   decoration: const InputDecoration(
                     labelText: 'Parent Folder (from groups)',
                     border: OutlineInputBorder(),
@@ -332,6 +336,17 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                 border: OutlineInputBorder(),
               ),
             ),
+
+            if(parentFolderController.text == 'Sundry Creditors')
+              const SizedBox(height: 15),
+            if(parentFolderController.text == 'Sundry Creditors')
+            TextField(
+              controller: billFormatController,
+              decoration: const InputDecoration(
+                labelText: 'Format (For Sundry Creditors Only)',
+                border: OutlineInputBorder(),
+              ),
+            ),
             const SizedBox(height: 15),
             TextField(
               controller: panItNoController,
@@ -344,7 +359,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             TextField(
               controller: salesTaxNoController,
               decoration: const InputDecoration(
-                labelText: ' GSTIN.',
+                labelText: 'GSTIN.',
                 border: OutlineInputBorder(),
               ),
             ),
@@ -403,6 +418,7 @@ void clearFormFields(){
         addressController.clear();
         cityController.clear();
         stateController.clear();
+        billFormatController.clear();
         pinController.clear();
         panItNoController.clear();
         salesTaxNoController.clear();
@@ -487,6 +503,7 @@ void clearFormFields(){
                                     addressController.text,
                                     cityController.text,
                                     stateController.text,
+                                    billFormatController.text,
                                     pinController.text,
                                     panItNoController.text,
                                     salesTaxNoController.text,
@@ -688,6 +705,7 @@ void clearFormFields(){
                               return name.contains(searchQuery);
                             }).toList();
                             return ListView.builder(
+                              padding: EdgeInsets.only(top: 0, bottom: 20),
                               itemCount: filteredDocs.length,
                               itemBuilder: (context, index) {
                                 final doc = filteredDocs[index];
@@ -877,6 +895,7 @@ void clearFormFields(){
                                     addressController.text,
                                     cityController.text,
                                     stateController.text,
+                                    billFormatController.text,
                                     pinController.text,
                                     panItNoController.text,
                                     salesTaxNoController.text,
@@ -929,7 +948,7 @@ void clearFormFields(){
     );
   }
 
-  // ✅ FIXED: Added groupPath computation
+  //  FIXED: Added groupPath computation
   Future<List<String>> _buildGroupPath(String parentGroupName) async {
     if (parentGroupName.isEmpty) return [];
 
@@ -960,11 +979,13 @@ void clearFormFields(){
       String address,
       String city,
       String state,
+      String billFormat,
       String pin,
       String panItNo,
       String salesTaxNo,
       String bankAcNo,
       String openingBalance,
+      
       String msme,
       String contact,
       String email,
@@ -979,17 +1000,18 @@ void clearFormFields(){
       return;
     }
     try {
-      // ✅ FIXED: Compute groupPath before saving
+      //  FIXED: Compute groupPath before saving
       final groupPath = await _buildGroupPath(parentFolder.trim());
 
       final data = {
         'name': name.trim(),
         'parentFolder': parentFolder.trim(),
-        'groupPath': groupPath, // ✅ ADDED THIS
+        'groupPath': groupPath, //  ADDED THIS
         'address': address.trim(),
         'city': city.trim(),
         'pin': pin.trim(),
         'state': state.trim(),
+        'billFormat':int.tryParse(billFormat.trim()) ?? 1,
         'panItNo': panItNo.trim(),
         'salesTaxNo': salesTaxNo.trim(),
         'bankAcNo': bankAcNo.trim(),

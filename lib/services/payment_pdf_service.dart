@@ -101,7 +101,7 @@ class PaymentPdfService {
         border: pw.Border.all(width: 1, color: PdfColors.black),
       ),
       child: pw.Column(
-        // ✅ Changed from Row to Column
+        //  Changed from Row to Column
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           // Terms section

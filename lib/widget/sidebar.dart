@@ -191,11 +191,11 @@ Widget _buildNavItem(IconData icon, String label,
     {required int index, String? shortcut}) {
   return Consumer<NavProvider>(
     builder: (context, navProvider, child) {
-      // ✅ Check if ANY dropdown is expanded
+      //  Check if ANY dropdown is expanded
       final bool anyDropdownExpanded = [0, 1, 2, 3]
           .any((dropdownIdx) => navProvider.isDropdownExpanded(dropdownIdx));
 
-      // ✅ Only highlight if selected AND no dropdown is expanded
+      //  Only highlight if selected AND no dropdown is expanded
       final bool selected =
           navProvider.currentIndex == index && !anyDropdownExpanded;
 
@@ -244,7 +244,7 @@ Widget _buildNavItem(IconData icon, String label,
               textColor:
                   selected ? const Color.fromARGB(255, 0, 0, 0) : Colors.white,
               onTap: () {
-                // ✅ Close all dropdowns before navigating
+                //  Close all dropdowns before navigating
                 navProvider.closeAllDropdowns();
                 navProvider.setIndex(index); // Navigate!
               },

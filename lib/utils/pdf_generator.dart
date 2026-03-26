@@ -6,11 +6,11 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:e_akshar/widget/widget_support.dart';
-
-// For loading assets
-
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 
 class PdfGenerator {
   static String _numberToWords(int number) {
@@ -99,234 +99,286 @@ class PdfGenerator {
     return words;
   }
 
-  static Future<void> generateAndOpenPdf({
-    required String billNo,
-    required String lrNo,
-    required String date,
-    required String party,
-    required String clientName,
-    required String clientAddress,
-    required String clientCity,
-    required String clientPin,
-    required String clientState,
-    required String clientCPS,
-    required String clientGstin,
-    required String discount,
-    required String discountAmount,
-    required String total,
-    required String sgstAmount,
-    required String cgstAmount,
-    required String igstAmount,
-    required String sgst,
-    required String cgst,
-    required String igst,
-    required String roundOff,
-    required String grandTotal,
-    required List<Map<String, String>> products,
-    required String voucherType,
-    required String parentFolder,
-    String? existingBillId,
-    Map<String, dynamic>? billData,
-    required String paymentStatus,
-  }) async {
-    try {
-      // ✅ CHECK FOR DUPLICATE BILL NUMBER (only in create mode)
-      if (existingBillId == null) {
-        final duplicateCheck = await FirebaseFirestore.instance
-            .collection('bills')
-            .where('billNo', isEqualTo: billNo)
-            .limit(1)
-            .get();
+static Future<void> generateAndOpenPdf({
+  required String billNo,
+  required String lrNo,
+  required String date,
+  required String party,
+  required String clientName,
+  required String clientCPS,
+  required String clientAddress,
+  required String clientCity,
+  required String clientPin,
+  required String clientState,
+  required int billFormat,
+  required String clientGstin,
+  required String discount,
+  required String discountAmount,
+  required String total,
+  required String sgstAmount,
+  required String cgstAmount,
+  required String igstAmount,
+  required String sgst,
+  required String cgst,
+  required String igst,
+  required String roundOff,
+  required String grandTotal,
+  required List<Map<String, String>> products,
+  required String voucherType,
+  required String parentFolder,
+  String? existingBillId,
+  Map<String, dynamic>? billData,
+  required String paymentStatus,
+  required BuildContext context,  //  ADD CONTEXT
+}) async {
+  try {
+    //  CHECK FOR DUPLICATE BILL NUMBER (only in create mode)
+    if (existingBillId == null) {
+      final duplicateCheck = await FirebaseFirestore.instance
+          .collection('bills')
+          .where('billNo', isEqualTo: billNo)
+          .limit(1)
+          .get();
 
-        if (duplicateCheck.docs.isNotEmpty) {
-          throw Exception(
-              'Bill #$billNo already exists! Please use a different bill number.');
-        }
+      if (duplicateCheck.docs.isNotEmpty) {
+        throw Exception(
+            'Bill #$billNo already exists! Please use a different bill number.');
       }
-      // Load the logo image
+    }
 
-      final logoData = await rootBundle.load('assets/AksharBill.png');
-      final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
-      final PdfPageFormat pageFormat = PdfPageFormat.a4;
+    //load the logo image
+    final logoData = await rootBundle.load('assets/AksharBill.png');
+    final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
+    final PdfPageFormat pageFormat = PdfPageFormat.a4;
 
-      final pdf = pw.Document();
+    final pdf = pw.Document();
 
-      
-  const itemsPerPage = 15;
-  const double maxGridHeight = 280;
+    const itemsPerPage = 15;
+    const double maxGridHeight = 280;
 
-// Only real product pages
-final paginatedProducts = _paginateProducts(products, itemsPerPage);
+    //product pages
+    final paginatedProducts = _paginateProducts(products, itemsPerPage);
+    const int pageSize = 15;
+    final int remainder = products.length % pageSize;
+    debugPrint('remainder= $remainder');
+    final bool forceExtraSummaryPage = remainder >= 8 || remainder == 0;
+    debugPrint('forceExtraSummaryPage = $forceExtraSummaryPage');    
+    final int totalPages =
+        paginatedProducts.length + (forceExtraSummaryPage ? 1 : 0);
+  debugPrint('totalPages = $totalPages');    
+    //all pages
+    for (int pageNum = 0; pageNum < totalPages; pageNum++) {
+      final bool isForcedLastPage =
+          forceExtraSummaryPage && pageNum == totalPages - 1;
+       debugPrint('forceLastPage = $isForcedLastPage');    
+      final bool isLastPage = pageNum == totalPages - 1;
+      debugPrint('LastPage = $isLastPage');  
+      final int pageNumber = pageNum + 1;
+      final int startingIndex = pageNum * itemsPerPage;
 
-const int pageSize = 15;
-
-final int remainder = products.length % pageSize;
-
-final bool forceExtraSummaryPage = remainder >= 8;
-
-
-final int totalPages =
-    paginatedProducts.length + (forceExtraSummaryPage ? 1 : 0);
-
- for (int pageNum = 0; pageNum < totalPages; pageNum++) {
-  final bool isForcedLastPage =
-      forceExtraSummaryPage && pageNum == totalPages - 1;
-  final bool isLastPage = pageNum == totalPages - 1;
-  final int pageNumber = pageNum + 1;
-  final int startingIndex = pageNum * itemsPerPage;
-
-  final List<Map<String, String>> pageProducts =
-      isForcedLastPage
-          ? <Map<String, String>>[] // blank grid on extra page
+      final List<Map<String, String>> pageProducts = isForcedLastPage
+          ? <Map<String, String>>[] 
           : paginatedProducts[pageNum];
-          
 
-  pdf.addPage(
-    pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      margin: pw.EdgeInsets.all(10),
-      header: (context) => pw.Column(
-        children: [
-          _buildHeader(logoImage),
-          _buildPartyAndBillBlock(
-            clientName,
-            clientAddress,
-            clientCPS,
-            clientGstin,
-            billNo,
-            lrNo,
-            party,
-            date,
-          ),
-        ],
-      ),
-      build: (context) => [
-        _buildItemsGrid(
-          products: pageProducts,
-          startingIndex: isForcedLastPage ? products.length : startingIndex,
-          minHeight: 260,
-        ),
-
-        if (!isLastPage)
-          pw.Container(
-            margin: const pw.EdgeInsets.only(top: 8),
-            alignment: pw.Alignment.centerRight,
-            child: pw.Text(
-              'Continued on page ${pageNumber + 1}...',
-              style: pw.TextStyle(
-                fontSize: 11,
-                fontStyle: pw.FontStyle.italic,
-                color: PdfColors.grey700,
-              ),
-            ),
-          ),
-
-        if (isLastPage)
-          pw.Column(
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          margin: pw.EdgeInsets.all(10),
+          header: (context) => pw.Column(
             children: [
-              _buildBottomBlock(
-                discount: discount,
-                discountAmount: discountAmount,
-                total: total,
-                sgst: sgst,
-                cgst: cgst,
-                sgstAmount: sgstAmount,
-                cgstAmount: cgstAmount,
-                igst: igst,
-                igstAmount: igstAmount,
-                roundOff: roundOff,
-                grandTotal: grandTotal,
+              _buildHeader(logoImage),
+              _buildPartyAndBillBlock(
+                clientName,
+                clientAddress,
+                clientCPS,
+                clientGstin,
+                billNo,
+                lrNo,
+                party,
+                date,
               ),
-              _buildTermsAndSign(logoImage),
-              _buildAutoGenNote(),
             ],
-          )
-        else
-          _buildAutoGenNote(),
-      ],
-    ),
-  );
-}
+          ),
+          build: (context) => [
+            _buildItemsGrid(
+              products: pageProducts,
+              billFormat: billFormat,
+              startingIndex: isForcedLastPage ? products.length : startingIndex,
+              minHeight: 260,
+            ),
 
+            if (!isLastPage)
+              pw.Container(
+                margin: const pw.EdgeInsets.only(top: 8),
+                alignment: pw.Alignment.centerRight,
+                child: pw.Text(
+                  'Continued on page ${pageNumber + 1}...',
+                  style: pw.TextStyle(
+                    fontSize: 11,
+                    fontStyle: pw.FontStyle.italic,
+                    color: PdfColors.grey700,
+                  ),
+                ),
+              ),
 
-      // ✅ FIXED: Print first, save second
-// In generateAndOpenPdf(), replace the save section:
-final bytes = await pdf.save();
+            if (isLastPage)
+              pw.Column(
+                children: [
+                  _buildBottomBlock(
+                    discount: discount,
+                    discountAmount: discountAmount,
+                    billFormat: billFormat,
+                    total: total,
+                    sgst: sgst,
+                    cgst: cgst,
+                    sgstAmount: sgstAmount,
+                    cgstAmount: cgstAmount,
+                    igst: igst,
+                    igstAmount: igstAmount,
+                    roundOff: roundOff,
+                    grandTotal: grandTotal,
+                  ),
+                  _buildTermsAndSign(logoImage),
+                  _buildAutoGenNote(),
+                ],
+              )
+            else
+              _buildAutoGenNote(),
+          ],
+        ),
+      );
+    }
 
-// ✅ CUSTOM WINDOWS PATH WITH FOLDER CREATION
-final billsFolder = Directory(r'D:\OneDrive\Desktop\AksharDepo\Bills\''$clientName'); 
-await billsFolder.create(recursive: true);  // Creates D:\AksharDepo\Bills\ClientName
-final file = File('${billsFolder.path}/Voucher_${clientName}_$billNo.pdf');
-await file.writeAsBytes(bytes);
+    //  SAVE PDF AND UPLOAD
+    final Uint8List bytes = await pdf.save();
 
+    File? savedFile;
+    String savedPath = '';
 
-
-
-
-      // 2) 🔥 UPLOAD PDF TO FIREBASE STORAGE
-      try {
-        final storageRef = FirebaseStorage.instance
-            .ref()
-            .child('bills/$billNo/bill_$billNo.pdf');
-
-        await storageRef.putFile(file);
-        final pdfUrl = await storageRef.getDownloadURL();
-
-        final Map<String, dynamic> billData = {
-          'billNo': billNo,
-          'lrNo': lrNo,
-          'date': date,
-          'party': party,
-          'clientName': clientName,
-          'clientGstin': clientGstin,
-          'clientAddress': clientAddress,
-          'clientCity': clientCity,
-          'clientPin': clientPin,
-          'clientState': clientState,
-          'clientCPS': clientCPS,
-          'voucherType': voucherType,
-          'parentFolder': parentFolder,
-          'products': products,
-          'discount': discount,
-          'total': total,
-          'sgst': sgst,
-          'cgst': cgst,
-          'igst': igst,
-          'roundOff': roundOff,
-          'grandTotal': grandTotal,
-          'url': pdfUrl,
-          'updatedAt': DateTime.now(),
-          'paymentStatus': paymentStatus
-        };
-
-        // ✅ UPDATE OR CREATE
-        if (existingBillId != null) {
-          // Edit mode: Update existing document
-          await FirebaseFirestore.instance
-              .collection('bills')
-              .doc(existingBillId)
-              .update(billData);
-          print("✅ Bill updated in Firestore");
-        } else {
-          // Create mode: Add new document
-          billData['createdAt'] = DateTime.now();
-          await FirebaseFirestore.instance.collection('bills').add(billData);
-          print("✅ Bill created in Firestore");
-        }
-      } catch (e) {
-        print("❌ Firebase error: $e");
-        rethrow;
+    //  MOBILE / DESKTOP FILE SAVE
+    if (Platform.isAndroid || Platform.isIOS) {
+      //  MOBILE: Save to Downloads
+      Directory? dir;
+      if (Platform.isAndroid) {
+        dir = await getDownloadsDirectory();
+        dir ??= await getExternalStorageDirectory();
+      } else {
+        dir = await getApplicationDocumentsDirectory();
       }
-    } catch (e, stackTrace) {
-      print("❌ PDF Generation Error: $e");
-      print("Stack trace: $stackTrace");
+
+      if (dir != null) {
+        final safeClientName =
+            clientName.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
+        final fileName = 'Voucher_${safeClientName}_$billNo.pdf';
+        savedFile = File('${dir.path}/$fileName');
+        await savedFile.writeAsBytes(bytes);
+        savedPath = savedFile.path;
+      }
+    } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+      //  DESKTOP: Save to custom folder
+      final billsFolder = Directory(
+          r'D:\OneDrive\Desktop\AksharDepo\Bills\' + clientName);
+      await billsFolder.create(recursive: true);
+      savedFile = File('${billsFolder.path}/Voucher_${clientName}_$billNo.pdf');
+      await savedFile.writeAsBytes(bytes);
+      savedPath = savedFile.path;
+    }
+
+    //  UPLOAD PDF TO FIREBASE STORAGE
+    String? pdfUrl;
+    try {
+      if (savedFile != null) {
+        final storageRef =
+            FirebaseStorage.instance.ref().child('bills/$billNo/bill_$billNo.pdf');
+        await storageRef.putFile(savedFile);
+        pdfUrl = await storageRef.getDownloadURL();
+        debugPrint(" PDF uploaded to Firebase Storage");
+      }
+    } catch (e) {
+      debugPrint("⚠️ Firebase Storage error (non-critical): $e");
+      // Don't rethrow - continue even if upload fails
+    }
+
+    //  SAVE TO FIRESTORE
+    try {
+      final Map<String, dynamic> billDataToSave = {
+        'billNo': billNo,
+        'lrNo': lrNo,
+        'date': date,
+        'party': party,
+        'clientName': clientName,
+        'clientGstin': clientGstin,
+        'clientAddress': clientAddress,
+        'clientCity': clientCity,
+        'clientPin': clientPin,
+        'clientState': clientState,
+        'billFormat': billFormat,
+        'clientCPS': clientCPS,
+        'voucherType': voucherType,
+        'parentFolder': parentFolder,
+        'products': products,
+        'discount': discount,
+        'discountAmount': discountAmount,
+        'total': total,
+        'sgst': sgst,
+        'cgst': cgst,
+        'igst': igst,
+        'sgstAmount': sgstAmount,
+        'cgstAmount': cgstAmount,
+        'igstAmount': igstAmount,
+        'roundOff': roundOff,
+        'grandTotal': grandTotal,
+        'paymentStatus': paymentStatus,
+        'updatedAt': DateTime.now(),
+        if (pdfUrl != null) 'url': pdfUrl, //  Only add if upload succeeded
+      };
+
+      if (existingBillId != null) {
+        //  EDIT MODE: Update existing
+        await FirebaseFirestore.instance
+            .collection('bills')
+            .doc(existingBillId)
+            .update(billDataToSave);
+        debugPrint("Voucher updated in Firestore");
+
+        
+      } else {
+        //  CREATE MODE: Add new
+        billDataToSave['createdAt'] = DateTime.now();
+        await FirebaseFirestore.instance.collection('bills').add(billDataToSave);
+        debugPrint("Voucher created in Firestore");
+
+       
+      }
+    } catch (e) {
+      debugPrint(" Firestore error: $e");
+      if (context.mounted) {
+        CustomSnackBar.show(
+          context,
+          message: 'Error saving bill: $e',
+          type: SnackBarType.error,
+        );
+      }
       rethrow;
     }
 
-    // 4) OPEN PDF LOCALLY
-  }
+ 
 
-  // ✅ Helper: Paginate products into chunks
+  } catch (e, stackTrace) {
+    debugPrint(" PDF Generation Error: $e");
+    debugPrint("Stack trace: $stackTrace");
+
+    if (context.mounted) {
+      CustomSnackBar.show(
+        context,
+        message: 'Error: $e',
+        type: SnackBarType.error,
+      );
+    }
+  }
+}
+
+  //  Helper: Paginate products into chunks
   static List<List<Map<String, String>>> _paginateProducts(
       List<Map<String, String>> products, int itemsPerPage) {
 
@@ -435,6 +487,7 @@ await file.writeAsBytes(bytes);
       String clientAddress,
       String clientCPS,
       String clientGstin,
+
       String billNo,
       String lrNo,
       String party,
@@ -623,6 +676,7 @@ await file.writeAsBytes(bytes);
   // ---------- ITEMS GRID (MIDDLE BIG TABLE) ----------
 static pw.Widget _buildItemsGrid({
   required List<Map<String, String>> products,
+  required int billFormat,
   int startingIndex = 0,
   double minHeight = 260,
 }) {
@@ -770,6 +824,30 @@ final displayProducts = [
             ],
           ),
         ),
+        if(billFormat == 2)
+          pw.Container(
+          width: 60,
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(width: 1, color: PdfColors.black),
+          ),
+          child: pw.Column(
+            children: [
+              _headerDiscCell('Disc.(%)'),
+              ...displayProducts.map((product) {
+                return pw.Container(
+                  height: 30,
+                  alignment: pw.Alignment.center,
+                  child: pw.Text(
+                    product['discount'] ?? '',
+                    style: pw.TextStyle(fontSize: FontWidget.getRateSize(product['disocunt'] ?? '', 11, 7)),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+       
+        
         // Amount Rs Ps
         pw.Container(
           width: 70,
@@ -801,6 +879,7 @@ final displayProducts = [
   static pw.Widget _buildBottomBlock({
     required String discount,
     required String discountAmount,
+    required int billFormat,
     required String total,
     required String sgst,
     required String sgstAmount,
@@ -812,7 +891,7 @@ final displayProducts = [
     required String grandTotal,
   }) {
     return pw.Container(
-      height: 160,
+      height: billFormat==2 ? 138 : 160,
       // decoration: const pw.BoxDecoration(
       //   border: pw.Border(
       //     bottom: pw.BorderSide(width: 1, color: PdfColors.black),
@@ -892,7 +971,7 @@ final displayProducts = [
               },
               children: [
                 _taxRow('TOTAL', '', total),
-                _taxDiscRow('Discount', discount, discountAmount),
+                if(billFormat != 2)_taxDiscRow('Discount', discount, discountAmount),
                 _taxDiscRow('SGST', sgst, sgstAmount),
                 _taxDiscRow('CGST',cgst , cgstAmount),
                 _taxDiscRow('IGST',igst, igstAmount),
@@ -939,7 +1018,7 @@ final displayProducts = [
         border: pw.Border.all(width: 1, color: PdfColors.black),
       ),
       child: pw.Column(
-        // ✅ Changed from Row to Column
+        //  Changed from Row to Column
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
           // Terms section
@@ -1047,6 +1126,24 @@ final displayProducts = [
         text,
         textAlign: pw.TextAlign.center,
         style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
+      ),
+    );
+  }
+
+ static pw.Widget _headerDiscCell(String text) {
+    return pw.Container(
+      height: 22,
+      margin: pw.EdgeInsets.all(4),
+      alignment: pw.Alignment.center,
+      padding: const pw.EdgeInsets.all(4),
+      decoration: pw.BoxDecoration(
+          border: pw.Border(
+        bottom: pw.BorderSide(width: 1, color: PdfColors.black),
+      )),
+      child: pw.Text(
+        text,
+        textAlign: pw.TextAlign.center,
+        style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
       ),
     );
   }

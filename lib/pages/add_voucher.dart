@@ -3,13 +3,15 @@ import 'package:e_akshar/pages/add_sales.dart';
 import 'package:e_akshar/pages/add_payments.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:flutter/services.dart';
+import 'package:e_akshar/pages/add_purchase.dart';
 
 class AddVoucher extends StatefulWidget {
-  final String? voucherType; // ✅ Type of voucher (Sales, Payment, etc.)
-  final String? voucherId; // ✅ For editing existing voucher
+  final String? voucherType; //  Type of voucher (Sales, Payment, etc.)
+  final String? voucherId; //  For editing existing voucher
    final bool startWithPayment;
   final Map<String, dynamic>? voucherData;
-// ✅ Existing voucher data
+//  Existing voucher data
 
   const AddVoucher({
     super.key,
@@ -31,8 +33,8 @@ class _AddVoucherState extends State<AddVoucher> {
   @override
   void initState() {
     super.initState();
-    // ✅ Default to Sales if no type specified
-    // ✅ Auto-focus on load
+    //  Default to Sales if no type specified
+    //  Auto-focus on load
 
     _currentVoucherType = widget.voucherType ?? 'Sales';
     _keyboardFocusNode = FocusNode();
@@ -65,7 +67,7 @@ class _AddVoucherState extends State<AddVoucher> {
           backgroundColor: const Color.fromARGB(255, 255, 255, 255),
           foregroundColor: Colors.white,
           actions: [
-            // ✅ Voucher type dropdown in app bar
+            //  Voucher type dropdown in app bar
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 36),
               child: DropdownButton<String>(
@@ -89,7 +91,7 @@ class _AddVoucherState extends State<AddVoucher> {
                 items: [
                   'Sales',
                   'Payment',
-                  'More',
+                  'Purchase',
                   // 'Purchase',
                   // 'Receipt',
                   // 'Journal',
@@ -124,7 +126,7 @@ class _AddVoucherState extends State<AddVoucher> {
     super.dispose();
   }
 
-  // ✅ Get appropriate title based on voucher type
+  //  Get appropriate title based on voucher type
   String _getVoucherTitle() {
     if (widget.voucherId != null) {
       return 'Edit $_currentVoucherType Voucher';
@@ -138,20 +140,41 @@ class _AddVoucherState extends State<AddVoucher> {
     }
     return '$_currentVoucherType Voucher';
   }
+  void _toggleOrientation() {
+  if (MediaQuery.of(context).orientation == Orientation.portrait) {
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+  } else {
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
+  }
+}
 
-  // ✅ Render the appropriate child widget based on voucher type
+
+  //  Render the appropriate child widget based on voucher type
   Widget _buildVoucherBody() {
     switch (_currentVoucherType) {
       case 'Sales':
-      case 'Purchase':
-      case 'Credit Note':
-      case 'Debit Note':
+  
         if (MediaQuery.of(context).size.width < 600) {
           return Center(
-            child: Text(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+          
+            children: [
+              IconButton(onPressed:_toggleOrientation ,icon: Icon(Iconsax.rotate_right, size: 50,)),
+              SizedBox(height: 30,),
+              Text(
               'Rotate your device to create $_currentVoucherType vouchers',
               style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 16),
               textAlign: TextAlign.center,
+            ),
+
+            ],
             ),
           );
         }
@@ -161,6 +184,10 @@ class _AddVoucherState extends State<AddVoucher> {
           billData: widget.voucherData,
         );
 
+      case 'Purchase':
+       return PurchaseVoucherScreen(
+        purchaseId: widget.voucherId,
+       );
       case 'Payment':
       case 'Receipt':
         return AddPayment(
@@ -177,7 +204,7 @@ class _AddVoucherState extends State<AddVoucher> {
     }
   }
 
-  // ✅ Coming soon placeholder for vouchers not yet implemented
+  //  Coming soon placeholder for vouchers not yet implemented
   Widget _buildComingSoon(String voucherType) {
     return Center(
       child: Column(

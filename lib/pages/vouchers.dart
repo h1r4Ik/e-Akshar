@@ -13,7 +13,6 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 // Ensure this is enabled
 
-
 class Billing extends StatefulWidget {
   final void Function(
           String pdfUrl, String title, String? docId, String? voucherType)?
@@ -31,6 +30,21 @@ class _BillingState extends State<Billing> {
   String selectedVoucherType = 'All';
   late FocusNode _keyboardFocusNode;
 
+   final ScrollController scrollController = ScrollController();
+  double topOpacity = 0.0;
+  double bottomOpacity = 0.0;
+
+  void _updateShadows() {
+    final maxExtent = scrollController.position.maxScrollExtent;
+    final current = scrollController.position.pixels;
+    final threshold = 50.0;
+
+    setState(() {
+      topOpacity = (current / threshold).clamp(0.0, 1.0);
+      bottomOpacity = ((maxExtent - current) / threshold).clamp(0.0, 1.0);
+    });
+  }
+
   final List<String> voucherTypes = [
     'All',
     'Sales',
@@ -47,23 +61,26 @@ class _BillingState extends State<Billing> {
   void initState() {
     super.initState();
     _keyboardFocusNode = FocusNode();
+     WidgetsBinding.instance.addPostFrameCallback((_) {
+    scrollController.addListener(_updateShadows);
+  });
   }
 
   @override
   void dispose() {
     searchController.dispose();
-    // ✅ Dispose focus node
+    //  Dispose focus node
     super.dispose();
   }
 
-    void _clearSearch() {
+  void _clearSearch() {
     setState(() {
       searchQuery = '';
       searchController.clear();
     });
   }
 
-  // ✅ SIMPLIFIED KEYBOARD SHORTCUTS - // ✅ KEYBOARD SHORTCUTS + UNIVERSAL ESC REFOCUS
+  //  SIMPLIFIED KEYBOARD SHORTCUTS - //  KEYBOARD SHORTCUTS + UNIVERSAL ESC REFOCUS
   void _handleKeyboardShortcut(KeyEvent event) {
     if (event is! RawKeyDownEvent) return;
 
@@ -161,34 +178,33 @@ class _BillingState extends State<Billing> {
   }
 
   Future<void> _updatePaymentStatus({
-  required String collection,
-  required String docId,
-  required String newStatus,
-}) async {
-  try {
-    await FirebaseFirestore.instance
-        .collection(collection)
-        .doc(docId)
-        .update({'paymentStatus': newStatus});
+    required String collection,
+    required String docId,
+    required String newStatus,
+  }) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection(collection)
+          .doc(docId)
+          .update({'paymentStatus': newStatus});
 
-    if (mounted) {
-      CustomSnackBar.show(
-        context,
-        message: 'Status updated to $newStatus',
-        type: SnackBarType.warning,
-      );
-    }
-  } catch (e) {
-    if (mounted) {
-      CustomSnackBar.show(
-        context,
-        message: 'Failed to update status: $e',
-        type: SnackBarType.error,
-      );
+      if (mounted) {
+        CustomSnackBar.show(
+          context,
+          message: 'Status updated to $newStatus',
+          type: SnackBarType.warning,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        CustomSnackBar.show(
+          context,
+          message: 'Failed to update status: $e',
+          type: SnackBarType.error,
+        );
+      }
     }
   }
-}
-
 
   @override
   Widget build(BuildContext context) {
@@ -200,8 +216,7 @@ class _BillingState extends State<Billing> {
       onKeyEvent: _handleKeyboardShortcut,
       child: Scaffold(
         appBar: AppBar(
-          title: Text("Saved Vouchers",
-              style: AppWidget.boldTextFieldStyle()),
+          title: Text("Saved Vouchers", style: AppWidget.boldTextFieldStyle()),
           actions: [
             if (MediaQuery.of(context).size.width < 600)
               IconButton(
@@ -226,14 +241,16 @@ class _BillingState extends State<Billing> {
                   controller: searchController,
                   decoration: InputDecoration(
                     hintText: 'Search vouchers',
-                      suffixIcon: searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.clear, color: Colors.grey),
-                  onPressed: _clearSearch,
-                )
-              : null,
+                    suffixIcon: searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, color: Colors.grey),
+                            onPressed: _clearSearch,
+                          )
+                        : null,
                     border: OutlineInputBorder(
-                      borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.circular(12),
+                      borderRadius: isMobile
+                          ? BorderRadius.circular(25)
+                          : BorderRadius.circular(12),
                       borderSide: const BorderSide(color: Color(0xFF8DC6FB)),
                     ),
                     filled: true,
@@ -242,12 +259,10 @@ class _BillingState extends State<Billing> {
                         horizontal: 16, vertical: 12),
                   ),
                   onChanged: (value) {
-
-                     if (mounted) {
-              setState(() => searchQuery = value.toLowerCase());
-            }
+                    if (mounted) {
+                      setState(() => searchQuery = value.toLowerCase());
+                    }
                   },
-                  
                 ),
               ),
             ),
@@ -278,7 +293,9 @@ class _BillingState extends State<Billing> {
                             color: const Color.fromARGB(255, 67, 67, 67),
                             width: 1,
                           ),
-                          borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.circular(10),
+                          borderRadius: isMobile
+                              ? BorderRadius.circular(25)
+                              : BorderRadius.circular(10),
                         ),
                         child: Text(
                           type,
@@ -296,9 +313,18 @@ class _BillingState extends State<Billing> {
                 }).toList(),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             // Search bar
-            Expanded(child: _buildBillsList()),
+            Expanded(
+                child: 
+                Container(
+                    margin: EdgeInsets.symmetric(vertical: 3, horizontal: 20),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(30),
+                    ),
+                
+                      child: 
+                     _buildBillsList())),
           ],
         ),
       ),
@@ -310,7 +336,9 @@ class _BillingState extends State<Billing> {
     final voucherNo = voucher['billNo']?.toString() ??
         voucher['reciptNo']?.toString() ??
         'N/A';
-    final clientName = voucher['clientName']?.toString() ?? 'Unknown';
+    final clientName = voucher['clientName']?.toString() ??
+        voucher['party']?.toString() ??
+        'Unknown';
 
     CustomSnackBar.show(
       context,
@@ -321,12 +349,11 @@ class _BillingState extends State<Billing> {
     if (pdfUrl.isNotEmpty) {
       try {
         // Download PDF first
-        final localPath = await _downloadPdf(pdfUrl,voucher);
+        final localPath = await _downloadPdf(pdfUrl, voucher);
         if (localPath != null) {
           await Share.shareXFiles(
             [XFile(localPath)],
-            text: 'Voucher $voucherNo - $clientName\nAkshar Depo',
-            subject: 'Invoice $voucherNo',
+            text: 'Voucher $voucherNo - $clientName',
           );
           return;
         }
@@ -341,116 +368,167 @@ class _BillingState extends State<Billing> {
     );
   }
 
-Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
-  try {
-    // Use temporary directory (works across all platforms including desktop)
-    final directory = await getTemporaryDirectory();
-    
-    // Extract original filename with .pdf extension from URL
-    final fileName = p.basename(url).toLowerCase();
-    final voucherNo= voucher['billNo']?.toString() ??
-        voucher['reciptNo']?.toString() ?? DateTime.now().millisecondsSinceEpoch;
-    final cleanFileName = fileName.endsWith('.pdf') 
-        ? fileName 
-        : 'Voucher_${voucher['clientName']}_$voucherNo.pdf';
-    
-    final file = File(p.join(directory.path, cleanFileName));
-    final response = await http.get(Uri.parse(url));
-    
-    if (response.statusCode == 200) {
-      await file.writeAsBytes(response.bodyBytes);
-      debugPrint('PDF downloaded to: ${file.path}');
-      return file.absolute.path; // Return absolute path for desktop
-    }
-  } catch (e) {
-    debugPrint('Download failed: $e');
-  }
-  return null;
-}
+  Future<String?> _downloadPdf(String url, Map<String, dynamic> voucher) async {
+    try {
+      // Use temporary directory (works across all platforms including desktop)
+      final directory = await getTemporaryDirectory();
 
-  Widget _buildBillsList() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      // Extract original filename with .pdf extension from URL
+      final fileName = p.basename(url).toLowerCase();
+      final voucherNo = voucher['billNo']?.toString() ??
+          voucher['reciptNo']?.toString() ??
+          voucher['purchaseNo']?.toString() ??
+          DateTime.now().millisecondsSinceEpoch;
+      final cleanFileName = fileName.endsWith('.pdf')
+          ? fileName
+          : 'Voucher_${voucher['clientName']}_$voucherNo.pdf';
+
+      final file = File(p.join(directory.path, cleanFileName));
+      final response = await http.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        await file.writeAsBytes(response.bodyBytes);
+        debugPrint('PDF downloaded to: ${file.path}');
+        return file.absolute.path; // Return absolute path for desktop
+      }
+    } catch (e) {
+      debugPrint('Download failed: $e');
+    }
+    return null;
+  }
+
+Widget _buildBillsList() {
+  final ScrollController scrollController = ScrollController();
+  double topOpacity = 0.0;
+  double bottomOpacity = 0.0;
+
+
+
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(30),
+    child: Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
       child: StreamBuilder<List<QuerySnapshot>>(
         stream: _getCombinedVouchersStream(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(
-                child: JumpingDots(
-              color: Colors.grey,
-              numberOfDots: 4,
-              innerPadding: 4,
-            ));
-          }
-
-          if (!snapshot.hasData) {
-            return _buildEmptyState();
-          }
-
-          final allVouchers = <Map<String, dynamic>>[];
-          for (var querySnapshot in snapshot.data!) {
-            for (var doc in querySnapshot.docs) {
-              final data = doc.data() as Map<String, dynamic>;
-              allVouchers.add({
-                ...data,
-                'docId': doc.id,
-                'collection': _getCollectionName(data['voucherType'] ?? ''),
-              });
+           if (snapshot.connectionState == ConnectionState.waiting) {
+              return Center(
+                  child: JumpingDots(
+                color: Colors.grey,
+                numberOfDots: 4,
+                innerPadding: 4,
+              ));
             }
-          }
 
-          if (allVouchers.isEmpty) return _buildEmptyState();
+            if (!snapshot.hasData) {
+              return _buildEmptyState();
+            }
 
-          // allVouchers.sort((a, b) {
-          //   final dateA = a['createdAt'] as Timestamp?;
-          //   final dateB = b['createdAt'] as Timestamp?;
-          //   if (dateA == null || dateB == null) return 0;
-          //   return dateB.compareTo(dateA);
-          // });
+            final allVouchers = <Map<String, dynamic>>[];
+            for (var querySnapshot in snapshot.data!) {
+              for (var doc in querySnapshot.docs) {
+                final data = doc.data() as Map<String, dynamic>;
+                allVouchers.add({
+                  ...data,
+                  'docId': doc.id,
+                  'collection': _getCollectionName(data['voucherType'] ?? ''),
+                });
+              }
+            }
 
-          // Apply both voucher type and search filters
-          var filtered = allVouchers;
+            if (allVouchers.isEmpty) return _buildEmptyState();
 
-          // First, filter by voucher type if not 'All'
-          if (selectedVoucherType != 'All') {
-            filtered = filtered
-                .where((voucher) =>
-                    (voucher['voucherType'] ?? '').toString() ==
-                    selectedVoucherType)
-                .toList();
-          }
+            // allVouchers.sort((a, b) {
+            //   final dateA = a['createdAt'] as Timestamp?;
+            //   final dateB = b['createdAt'] as Timestamp?;
+            //   if (dateA == null || dateB == null) return 0;
+            //   return dateB.compareTo(dateA);
+            // });
 
-          // Then, filter by search query
-          if (searchQuery.isNotEmpty) {
-            filtered = filtered.where((voucher) {
-              final voucherNo =
-                  (voucher['billNo'] ?? voucher['recieptNo'] ?? '')
-                      .toString()
-                      .toLowerCase();
-              final clientName =
-                  (voucher['clientName'] ?? '').toString().toLowerCase();
-              return voucherNo.contains(searchQuery) ||
-                  clientName.contains(searchQuery);
-            }).toList();
-          }
+            // Apply both voucher type and search filters
+            var filtered = allVouchers;
 
+            // First, filter by voucher type if not 'All'
+            if (selectedVoucherType != 'All') {
+              filtered = filtered
+                  .where((voucher) =>
+                      (voucher['voucherType'] ?? '').toString() ==
+                      selectedVoucherType)
+                  .toList();
+            }
+
+            // Then, filter by search query
+            if (searchQuery.isNotEmpty) {
+              filtered = filtered.where((voucher) {
+                final voucherNo = (voucher['billNo'] ??
+                        voucher['recieptNo'] ??
+                        voucher['purchaseNo'] ??
+                        '')
+                    .toString()
+                    .toLowerCase();
+                final clientName = voucher['clientName']?.toString() ??
+                    voucher['party']?.toString() ??
+                    'Unknown';
+                return voucherNo.contains(searchQuery) ||
+                    clientName.contains(searchQuery);
+              }).toList();
+            }
           if (filtered.isEmpty) {
             return Center(
-                child: Text('No vouchers match your search',
-                    style: TextStyle(color: Colors.grey[600])));
+              child: Text('No vouchers match your search',
+                style: TextStyle(color: Colors.grey[600])));
           }
 
-          return ListView.builder(
-            itemCount: filtered.length,
-            itemBuilder: (context, index) {
-              final voucher = filtered[index];
-              return _buildVoucherCard(voucher);
-            },
+          return Stack(
+            children: [
+              ListView.builder(
+                controller: scrollController,
+                itemCount: filtered.length,
+                itemBuilder: (context, index) {
+                  final voucher = filtered[index];
+                  return _buildVoucherCard(voucher);
+                },
+              ),
+              // Dynamic top shadow
+              AnimatedOpacity(
+                opacity: topOpacity,
+                duration: Duration(milliseconds: 200),
+                child: Container(
+                  height: 20,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.black26, Colors.transparent],
+                    ),
+                  ),
+                ),
+              ),
+              // Dynamic bottom shadow
+              AnimatedOpacity(
+                opacity: bottomOpacity,
+                duration: Duration(milliseconds: 200),
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Container(
+                    height: 20,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [Colors.transparent, Colors.black26],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
-    );
-  }
+    ),
+  );
+}
 
   Stream<List<QuerySnapshot>> _getCombinedVouchersStream() {
     return Stream.periodic(const Duration(milliseconds: 500))
@@ -458,11 +536,15 @@ Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
       final results = await Future.wait([
         _firestore
             .collection('bills')
-            .orderBy('billNo' ,descending: true)
+            .orderBy('billNo', descending: true)
             .get(),
         _firestore
             .collection('payments')
             .orderBy('recieptNo', descending: true)
+            .get(),
+        _firestore
+            .collection('purchases')
+            .orderBy('purchaseNo', descending: true)
             .get(),
       ]);
       return results;
@@ -510,19 +592,17 @@ Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
 //   child: Container(
 
 //     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-  
-    
+
 //     child: Text(
 //       isPaid ? 'Paid' : 'Unpaid',
 //       style: isPaid? AppWidget.headerTextFieldStyle().copyWith(fontSize: 11):AppWidget.lightTextFieldStyle().copyWith(fontSize: 11),
 //       ),
 //   ),
-   
+
 //   );
 // }
 
-
-  // ✅ FIXED: No overflow Row
+  //  FIXED: No overflow Row
   Widget _buildVoucherCard(Map<String, dynamic> voucher) {
     final docId = voucher['docId']?.toString() ?? '';
     final collection = voucher['collection']?.toString() ?? 'bills';
@@ -530,22 +610,24 @@ Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
     final party = voucher['party']?.toString() ?? 'Unknown';
     final voucherNo = voucher['billNo']?.toString() ??
         voucher['recieptNo']?.toString() ??
+        voucher['purchaseNo']?.toString() ??
         'N/A';
-    final clientName = voucher['clientName']?.toString() ?? 'Unknown';
+    final clientName = voucher['clientName']?.toString() ??
+        voucher['party']?.toString() ??
+        'Unknown';
     final catagory = voucher['parentFolder']?.toString() ?? 'Unknown';
     final date = voucher['date']?.toString() ?? 'N/A';
     final amount = voucher['grandTotal']?.toString() ??
         voucher['amount']?.toString() ??
         '0';
-        final paymentStatus =
-    voucher['paymentStatus']?.toString() ?? 'Unpaid';
+    final paymentStatus = voucher['paymentStatus']?.toString() ?? 'Unpaid';
 
     final isMobile = MediaQuery.of(context).size.width <= 800;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
         color: const Color.fromARGB(216, 224, 244, 251),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF8DC6FB), width: 1.5),
       ),
       child: Column(
@@ -553,243 +635,267 @@ Future<String?> _downloadPdf(String url,Map<String, dynamic> voucher) async {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   Container(
-                padding: EdgeInsets.all(6),
-                child: Text(
-                  "$voucherType on $date",
-                  style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 11),
-                ),
-              ),
-              Container(
-                padding: EdgeInsets.all(6),
-                child: Text("|",style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 11),),
-              ),
-               Container(
-                padding: EdgeInsets.all(6),
-                child: Text(
-                  party,
-                  style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 11),
-                ),
-              ),
-              // _buildStatusChip(paymentStatus),
+                    padding: EdgeInsets.all(6),
+                    child: Text(
+                      "$voucherType on $date",
+                      style: AppWidget.lightTextFieldStyle()
+                          .copyWith(fontSize: 11),
+                    ),
+                  ),
+                  Container(
+                    padding: EdgeInsets.all(6),
+                    child: Text(
+                      "|",
+                      style: AppWidget.lightTextFieldStyle()
+                          .copyWith(fontSize: 11),
+                    ),
+                  ),
+                  Container(
+                    padding: EdgeInsets.all(6),
+                    child: Text(
+                      party,
+                      style: AppWidget.lightTextFieldStyle()
+                          .copyWith(fontSize: 11),
+                    ),
+                  ),
+                  // _buildStatusChip(paymentStatus),
                 ],
               ),
-              isMobile?
-                   Row(
-                children: [
-              Container(
-                padding: EdgeInsets.all(6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    GestureDetector(
-                      onTap: () {
-                        _shareVoucher(voucher);
-                      },
-                      child: Row(
-                        children: [
-                          Icon(Icons.share,
-                              color: AppWidget.lightTextDark,
-                              size: 16),
-                          const SizedBox(
-                            width: 4,
+              isMobile
+                  ? Row(
+                      children: [
+                        Container(
+                          padding: EdgeInsets.all(6),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              GestureDetector(
+                                onTap: () {
+                                  _shareVoucher(voucher);
+                                },
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.share,
+                                        color: AppWidget.lightTextDark,
+                                        size: 16),
+                                    const SizedBox(
+                                      width: 4,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                         
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-                Container(
-                padding: EdgeInsets.all(6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    GestureDetector(
-                      onTap: () {
-                       _editVoucher(docId, voucher);
-                      },
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit,
-                              color: AppWidget.lightTextDark,
-                              size: 16),
-                          const SizedBox(
-                            width: 4,
+                        ),
+                        Container(
+                          padding: EdgeInsets.all(6),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              GestureDetector(
+                                onTap: () {
+                                  _editVoucher(docId, voucher);
+                                },
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.edit,
+                                        color: AppWidget.lightTextDark,
+                                        size: 16),
+                                    const SizedBox(
+                                      width: 4,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                        
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-             ],
-              ):    Row(
-                children: [
-              Container(
-                padding: EdgeInsets.all(6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    GestureDetector(
-                      onTap: () {
-                        _shareVoucher(voucher);
-                      },
-                      child: Row(
-                        children: [
-                          Icon(Icons.share,
-                              color: AppWidget.lightTextDark,
-                              size: 16),
-                          const SizedBox(
-                            width: 4,
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Container(
+                          padding: EdgeInsets.all(6),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              GestureDetector(
+                                onTap: () {
+                                  _shareVoucher(voucher);
+                                },
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.share,
+                                        color: AppWidget.lightTextDark,
+                                        size: 16),
+                                    const SizedBox(
+                                      width: 4,
+                                    ),
+                                    Text(
+                                      'Share',
+                                      style: AppWidget.lightTextFieldStyle()
+                                          .copyWith(fontSize: 11),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            'Share',
-                            style: AppWidget.lightTextFieldStyle()
-                                .copyWith(fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-              )
+                        ),
+                      ],
+                    )
             ],
           ),
           Material(
             elevation: 3,
+            surfaceTintColor: const Color.fromARGB(216, 224, 244, 251),
+            color: const Color.fromARGB(216, 224, 244, 251),
             borderRadius: BorderRadius.circular(12),
-            shadowColor: const Color.fromARGB(255, 29, 29, 29),
+            shadowColor: Colors.transparent,
             child: Container(
               decoration: BoxDecoration(
                 color: const Color.fromARGB(255, 255, 255, 255),
                 borderRadius: BorderRadius.circular(12),
 
-                border: Border(
-                    top: BorderSide(
-                  color: const Color.fromARGB(255, 73, 73, 73),
-                  width: 1,
-                )),
+                boxShadow: [
+                  // Top shadow
+                  BoxShadow(
+                    color: const Color.fromARGB(200, 0, 0, 0),
+                    blurRadius: 4,
+                    spreadRadius:
+                        -4, // Negative spread equal to blur hides the side shadows
+                    offset: Offset(0, -4), // Move it UP
+                  ),
+                  // Bottom shadow
+                  BoxShadow(
+                    color: const Color.fromARGB(200, 0, 0, 0),
+                    blurRadius: 4,
+                    spreadRadius:
+                        -4, // Negative spread equal to blur hides the side shadows
+                    offset: Offset(0, 4), // Move it DOWN
+                  ),
+                ],
+
+                // border: Border(
+                //     top: BorderSide(
+                //   color: const Color.fromARGB(255, 73, 73, 73),
+                //   width: 1,
+                // )),
                 // border: Border.Only(),
               ),
               child: GestureDetector(
-                          onSecondaryTap: () => _confirmDeleteVoucher(
-    context,
-    docId,
-    'Voucher #$voucherNo',
-    collection,
-  ),
+                onSecondaryTap: () => _confirmDeleteVoucher(
+                  context,
+                  docId,
+                  'Voucher #$voucherNo',
+                  collection,
+                ),
                 child: ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
-                title: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            clientName,
-                            style: AppWidget.settingTextFieldStyle().copyWith(
-                              fontSize: 18,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              clientName,
+                              style: AppWidget.settingTextFieldStyle().copyWith(
+                                fontSize: 18,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
+                          ),
+                          Text(
+                            "Voucher No.: $voucherNo",
+                            style: AppWidget.lightTextFieldStyle()
+                                .copyWith(fontSize: 13),
                             overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        Text(
-                          "Voucher No.: $voucherNo",
-                          style: AppWidget.lightTextFieldStyle()
-                              .copyWith(fontSize: 13),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
 
-                    // const SizedBox(height: 4),
-                    // Row(
-                    //   children: [
-                    //     Flexible(
-                    // ),],
-                    // ),
+                      // const SizedBox(height: 4),
+                      // Row(
+                      //   children: [
+                      //     Flexible(
+                      // ),],
+                      // ),
 
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(catagory,
-                            style: AppWidget.settingTextFieldStyle()
-                                .copyWith(fontSize: 12)),
-                        Text("₹ $amount",
-                            style: AppWidget.settingTextFieldStyle()
-                                .copyWith(fontSize: 16)),
-                      ],
-                    ),
-                  ],
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(date,
-                            style: TextStyle(
-                                fontSize: 12, color: Colors.grey[600])),
-                        Container(
-                          margin: EdgeInsets.only(
-                            top: 3,
-                          ),
-                          padding:
-                              EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            border:
-                                Border.all(color: Colors.black45, width: 0.5),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            voucherType,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(catagory,
+                              style: AppWidget.settingTextFieldStyle()
+                                  .copyWith(fontSize: 12)),
+                          Text("₹ $amount",
+                              style: AppWidget.settingTextFieldStyle()
+                                  .copyWith(fontSize: 16)),
+                        ],
+                      ),
+                    ],
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(date,
+                              style: TextStyle(
+                                  fontSize: 12, color: Colors.grey[600])),
+                          Container(
+                            margin: EdgeInsets.only(
+                              top: 3,
                             ),
-                          ),
-                        )
-                      ],
-                    ),
-                  ],
-                ),
-                onTap: () {
-                  final pdfUrl = (voucher['url'] ?? '').toString();
-                  final docId = voucher['docId']?.toString() ?? '';
-                  final voucherType =
-                      voucher['voucherType']?.toString() ?? 'Sales';
+                            padding: EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              border:
+                                  Border.all(color: Colors.black45, width: 0.5),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              voucherType,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          )
+                        ],
+                      ),
+                    ],
+                  ),
+                  onTap: () {
+                    final pdfUrl = (voucher['url'] ?? '').toString();
+                    final docId = voucher['docId']?.toString() ?? '';
+                    final voucherType =
+                        voucher['voucherType']?.toString() ?? 'Sales';
 
-                  if (pdfUrl.isNotEmpty) {
-                    // ✅ Pass ALL 4 parameters
-                    widget.onOpenPdf?.call(
-                        pdfUrl, 'Voucher $voucherNo', docId, voucherType);
-                  } else {
-                    CustomSnackBar.show(
-                      context,
-                      message: 'No PDF attached!',
-                      type: SnackBarType.warning,
-                    );
-                  }
-                },
-                
-                onLongPress: () => _confirmDeleteVoucher(
-                    context, docId, 'Voucher #$voucherNo', collection),
+                    if (pdfUrl.isNotEmpty) {
+                      //  Pass ALL 4 parameters
+                      widget.onOpenPdf?.call(
+                          pdfUrl, 'Voucher $voucherNo', docId, voucherType);
+                    } else {
+                      CustomSnackBar.show(
+                        context,
+                        message: 'No PDF attached!',
+                        type: SnackBarType.warning,
+                      );
+                    }
+                  },
+                  onLongPress: () => _confirmDeleteVoucher(
+                      context, docId, 'Voucher #$voucherNo', collection),
+                ),
               ),
             ),
-          ),
           ),
         ],
       ),

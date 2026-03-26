@@ -123,7 +123,7 @@ class _MyAppState extends State<MyApp> {
                 focusNode: _rootFocusNode,
                 autofocus: true,
                 onKey: (event) {
-                  // ✅ UNIVERSAL ESC - Works everywhere
+                  //  UNIVERSAL ESC - Works everywhere
                   if (event is RawKeyDownEvent &&
                       event.logicalKey.keyLabel == 'Escape') {
                     // Unfocus any text field

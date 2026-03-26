@@ -64,14 +64,14 @@ class _AddPaymentState extends State<AddPayment> {
       if (isEditMode && widget.paymentData != null) {
         _loadPaymentData(widget.paymentData!);
 
-        // ✅ After ledgers are loaded, re-select ledger to compute outstanding
+        //  After ledgers are loaded, re-select ledger to compute outstanding
         final ledgerId = widget.paymentData!['ledgerId']?.toString() ?? '';
         if (ledgerId.isNotEmpty) {
           final match =
               _ledgers.where((l) => l['id']?.toString() == ledgerId).toList();
           if (match.isNotEmpty) {
             await _onLedgerSelected(
-                match.first); // ✅ this loads outstanding + bills
+                match.first); //  this loads outstanding + bills
           }
         } else {
           // Fallback: match by clientName
@@ -101,7 +101,6 @@ static String formatCityPinState({
   return formatted.trim();
 }
 
-  // ✅ LOAD LEDGERS (Debtors)
   Future<void> _loadLedgers() async {
     try {
       final snapshot =
@@ -125,7 +124,7 @@ static String formatCityPinState({
         _isLoadingClients = false;
       });
     } catch (e) {
-      debugPrint('❌ Error loading ledgers: $e');
+      debugPrint(' Error loading ledgers: $e');
       setState(() => _isLoadingClients = false);
     }
   }
@@ -161,7 +160,7 @@ static String formatCityPinState({
         // billNoController.text = nextNumber.toString(); // Plain number
       });
     } catch (e) {
-      debugPrint('❌ Error getting next voucher number: $e');
+      debugPrint(' Error getting next voucher number: $e');
       // Fallback to timestamp-based number
       setState(() {
         _voucherNoController.text =
@@ -170,7 +169,7 @@ static String formatCityPinState({
     }
   }
 
-  // ✅ CHECK FOR DUPLICATE VOUCHER NUMBERS
+  //  CHECK FOR DUPLICATE VOUCHER NUMBERS
   Future<bool> _isDuplicateVoucherNumber(String recieptNo) async {
     try {
       final snapshot = await FirebaseFirestore.instance
@@ -187,12 +186,12 @@ static String formatCityPinState({
 
       return snapshot.docs.isNotEmpty;
     } catch (e) {
-      debugPrint('❌ Error checking duplicate voucher: $e');
+      debugPrint(' Error checking duplicate voucher: $e');
       return false;
     }
   }
 
-// ✅ FIXED: Auto-fetch ledger details & pending bills
+//  FIXED: Auto-fetch ledger details & pending bills
   Future<void> _onLedgerSelected(Map<String, dynamic> ledger) async {
     _clientNameController.text = ledger['name']?.toString() ?? '';
     setState(() {
@@ -270,7 +269,7 @@ static String formatCityPinState({
         _isLoadingBills = false;
       });
     } catch (e) {
-      debugPrint('❌ Error loading bills: $e');
+      debugPrint(' Error loading bills: $e');
       setState(() => _isLoadingBills = false);
     }
   }
@@ -314,7 +313,7 @@ static String formatCityPinState({
   Future<void> _savePayment() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // ✅ CHECK FOR DUPLICATE VOUCHER NUMBER
+    //  CHECK FOR DUPLICATE VOUCHER NUMBER
     final isDuplicate =
         await _isDuplicateVoucherNumber(_voucherNoController.text);
     if (isDuplicate) {
@@ -421,13 +420,13 @@ static String formatCityPinState({
           type: SnackBarType.success,
         );
 
-        // ✅ CLEAR FORM AFTER SUCCESSFUL SAVE
+        //  CLEAR FORM AFTER SUCCESSFUL SAVE
         if (!isEditMode) {
           _clearForm();
         }
       }
     } catch (e) {
-      debugPrint('❌ Error: $e');
+      debugPrint(' Error: $e');
       if (mounted) setState(() => _isGeneratingPdf = false);
       CustomSnackBar.show(
         context,
@@ -437,7 +436,7 @@ static String formatCityPinState({
     }
   }
 
-  // ✅ CLEAR FORM AFTER SUCCESSFUL SUBMISSION
+  //  CLEAR FORM AFTER SUCCESSFUL SUBMISSION
   void _clearForm() {
     _voucherNoController.clear();
     _clientNameController.clear();
@@ -563,7 +562,7 @@ static String formatCityPinState({
                       ),
                       const SizedBox(height: 16),
 
-                      // ✅ ledger AUTOCOMPLETE (Auto-fetch details)
+                      //  ledger AUTOCOMPLETE (Auto-fetch details)
                       _isLoadingClients
                           ? Center(
                               child: JumpingDots(
@@ -618,7 +617,7 @@ static String formatCityPinState({
                             ),
                       const SizedBox(height: 16),
 
-                      // ✅ AUTO-POPULATED FIELDS
+                      //  AUTO-POPULATED FIELDS
                       Row(
                         children: [
                           Expanded(
@@ -707,8 +706,8 @@ static String formatCityPinState({
                       ),
                       const SizedBox(height: 16),
 
-                      // ✅ PENDING BILLS DROPDOWN
-                      // ✅ FIXED: Pending bills dropdown with null safety
+                      //  PENDING BILLS DROPDOWN
+                      //  FIXED: Pending bills dropdown with null safety
                       if (_isLoadingBills)
                         Center(
                             child: JumpingDots(
@@ -961,7 +960,7 @@ static String formatCityPinState({
     );
   }
 
-  // ✅ HELPER: Build TextField
+  //  HELPER: Build TextField
   Widget _buildTextField({
     required TextEditingController controller,
     required String label,

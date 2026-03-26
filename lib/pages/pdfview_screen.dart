@@ -19,7 +19,7 @@ class PdfViewScreen extends StatefulWidget {
   final Map<String, dynamic>? voucherData;
   final VoidCallback? onBack;
 
-  PdfViewScreen({
+  const PdfViewScreen({
     super.key,
     required this.pdfUrl,
     required this.title,
@@ -43,8 +43,8 @@ late String _currentPdfUrl;
   }
    
   void _editVoucher(String docId, Map<String, dynamic> voucherData) async {
-    final voucherType = voucherData['voucherType']?.toString() ?? 'Sales';
-
+    final voucherType = voucherData['voucherType']?.toString() ?? '';
+    debugPrint(voucherType);
  
     await Navigator.push(
       context,
@@ -98,8 +98,6 @@ late String _currentPdfUrl;
       if (localPath != null) {
         await Share.shareXFiles(
           [XFile(localPath, mimeType: 'application/pdf')],
-          text: '${widget.title}\nShared from Akshar Depo',
-          subject: widget.title,
         );
       } else {
         CustomSnackBar.show(
@@ -133,7 +131,10 @@ Future<void> _downloadPdfToDownloads() async {
       throw Exception('Downloads folder not accessible');
     }
 
-    final fileName = '${widget.title.replaceAll(RegExp(r'[^\w\s-]'), '')}.pdf';
+    final voucherNo= _voucherData['billNo']?.toString() ??
+        _voucherData['reciptNo']?.toString() ?? DateTime.now().millisecondsSinceEpoch;
+
+    final fileName = 'Voucher_${_voucherData['clientName']}_$voucherNo.pdf';
     final filePath = p.join(downloadsPath, fileName);
     final file = File(filePath);
     
@@ -149,7 +150,7 @@ Future<void> _downloadPdfToDownloads() async {
       
       CustomSnackBar.show(
         context,
-        message: '✅ Saved to Downloads:\n$fileName',
+        message: ' Saved to Downloads:\n$fileName',
         type: SnackBarType.success,
       );
     } else {
@@ -164,7 +165,7 @@ Future<void> _downloadPdfToDownloads() async {
   }
 }
 
-// ✅ NEW: Get proper Downloads folder
+//  NEW: Get proper Downloads folder
 Future<String?> _getDownloadsDirectory() async {
   try {
     if (Platform.isAndroid) {
@@ -198,23 +199,25 @@ Future<String?> _getDownloadsDirectory() async {
 Future<String?> _downloadPdf(String url) async {
   try {
     final directory = await getTemporaryDirectory();
-    final fileName = p.basename(url).toLowerCase();
     final voucherNo= _voucherData['billNo']?.toString() ??
         _voucherData['reciptNo']?.toString() ?? DateTime.now().millisecondsSinceEpoch;
+    final fileName = 'Voucher_${_voucherData['clientName']}_$voucherNo.pdf';
     final cleanFileName = fileName.endsWith('.pdf') 
         ? fileName 
         : 'Voucher_${_voucherData['clientName']}_$voucherNo.pdf';
+
+        debugPrint(cleanFileName);
     
     final file = File(p.join(directory.path, cleanFileName));
     final response = await http.get(Uri.parse(url));
     
     if (response.statusCode == 200) {
       await file.writeAsBytes(response.bodyBytes);
-      debugPrint('✅ PDF downloaded: ${file.absolute.path}');
-      return file.absolute.path; // ✅ Absolute path for desktop
+      debugPrint('PDF downloaded: ${file.absolute.path}');
+      return file.absolute.path; //  Absolute path for desktop
     }
   } catch (e) {
-    debugPrint('❌ Download failed: $e');
+    debugPrint(' Download failed: $e');
   }
   return null;
 }
@@ -223,7 +226,7 @@ Future<String?> _downloadPdf(String url) async {
       if (widget.pdfUrl == null) {
         CustomSnackBar.show(
           context,
-          message: 'No PDF available to print',
+          message: 'No PDF available to debugPrint',
           type: SnackBarType.error,
         );
         return;
@@ -384,11 +387,14 @@ Future<String?> _downloadPdf(String url) async {
 
         ],
       ),
-      body: SfPdfViewer.network(
+      body:
+      SfPdfViewer.network(
+        
         _currentPdfUrl,
         key: _pdfViewerKey,
         canShowScrollHead: false,
         canShowScrollStatus: false,
+        
         onDocumentLoadFailed: (PdfDocumentLoadFailedDetails details) {
           CustomSnackBar.show(
             context,

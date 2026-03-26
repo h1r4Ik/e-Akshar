@@ -100,7 +100,7 @@ class PdfDownloadService {
 
       return file.path;
     } catch (e) {
-      debugPrint('❌ PDF download error: $e');
+      debugPrint(' PDF download error: $e');
       return null;
     }
   }

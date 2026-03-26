@@ -23,7 +23,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
   final bool _showPasskey = false;
   final LocalAuthentication _localAuth = LocalAuthentication();
   bool _isBiometricAvailable = false;
-  List<BiometricType> _availableBiometrics = [];
+  final List<BiometricType> _availableBiometrics = [];
 
   @override
   void initState() {
@@ -35,7 +35,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
    WidgetsBinding.instance.addPostFrameCallback((_) => _focusPasskeyField());
   }
 
-// ✅ New method: Focus + show keyboard
+
 void _focusPasskeyField() {
   if (mounted) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -47,7 +47,7 @@ void _focusPasskeyField() {
   }
 }
 
-// ✅ Platform guard
+
 bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   Future<void> _autoAttemptBiometric() async {
@@ -63,7 +63,6 @@ bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
     }
   }
 
-  // ✅ FIXED: Proper availability check
   Future<void> _checkBiometricAvailability() async {
       if (!_isMobile) {
     debugPrint('🖥️ Windows/Desktop - skipping biometrics');
@@ -76,8 +75,7 @@ bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
         return;
       }
 
-      // ✅ Get available types
-      _availableBiometrics = await _localAuth.getAvailableBiometrics();
+      //  Get available types _availableBiometrics = await _localAuth.getAvailableBiometrics();
       _isBiometricAvailable = _availableBiometrics.isNotEmpty;
       
       setState(() {});
@@ -91,7 +89,7 @@ bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 Future<void> _attemptBiometricUnlock() async {
  if (!_isMobile || _availableBiometrics.isEmpty) {
     debugPrint('🖥️ Not mobile or no biometrics - skipping auto');
-    _focusPasskeyField();  // ✅ Focus passkey on desktop
+    _focusPasskeyField();  
     return;
   }
 
@@ -121,7 +119,7 @@ Future<void> _attemptBiometricUnlock() async {
     switch (e.code) {
       case 'userCanceled':
       case 'authInterrupted':
-        // ✅ CANCEL: No error, just focus passkey
+        
         errorMsg = '';
         break;
       case 'notEnrolled':
@@ -143,7 +141,7 @@ Future<void> _attemptBiometricUnlock() async {
         _isLoading = false;
       });
       if (errorMsg.isEmpty) {
-        _focusPasskeyField();  // ✅ Auto-focus on cancel
+        _focusPasskeyField();  
       }
     }
   } catch (e) {
@@ -153,7 +151,7 @@ Future<void> _attemptBiometricUnlock() async {
         _errorMessage = '';
         _isLoading = false;
       });
-      _focusPasskeyField();  // ✅ Focus passkey
+      _focusPasskeyField(); 
     }
   }
 }
@@ -315,10 +313,12 @@ Future<void> _attemptBiometricUnlock() async {
                             height: 14,
                             width: 14,
                             child: JumpingDots(
-                              color: Colors.grey,
-                              numberOfDots: 4,
-                              innerPadding: 4,
-                            ),
+                            color: Color(0xFF1A2D90),
+                            radius: 5,
+                            numberOfDots: 4,
+                            animationDuration:
+                                const Duration(milliseconds: 600),
+                          )
                           )
                         : const Text(
                             'Unlock',
@@ -331,7 +331,7 @@ Future<void> _attemptBiometricUnlock() async {
                   ),
                 ),
 
-                // ✅ Only show if actually available + enrolled
+                //  Only show if actually available + enrolled
                 if (_availableBiometrics.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 16),

@@ -86,7 +86,7 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
 
     // Example: index 7 = "Display" → show Billing list
     //          index 100 = internal "PDF view" page
-    // ✅ DEFAULT: Vouchers screen on startup (index 7)
+    //  DEFAULT: Vouchers screen on startup (index 7)
     if (navProvider.currentIndex == 7 || navProvider.currentIndex == 0) {
 // In DesktopHome _DesktopHomeShellState build method
       content = Billing(
@@ -117,7 +117,7 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
             pdfUrl: _selectedPdfUrl!,
             title: _selectedPdfTitle ?? 'PDF View',
             docId: _selectedDocId,
-            voucherData: snapshot.data, // ✅ Pass fetched data
+            voucherData: snapshot.data, //  Pass fetched data
             onBack: () => navProvider.setIndex(7),
           );
         },

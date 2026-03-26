@@ -11,7 +11,7 @@ class NavProvider extends ChangeNotifier {
   
     notifyListeners();
   }
-// ✅ Add this method to NavProvider
+//  Add this method to NavProvider
   void closeAllDropdowns() {
     _expandedDropdowns.clear(); // Clear all expanded dropdown states
     notifyListeners();
