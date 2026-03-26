@@ -10,7 +10,9 @@ class AddVoucher extends StatefulWidget {
   final String? voucherType; //  Type of voucher (Sales, Payment, etc.)
   final String? voucherId; //  For editing existing voucher
    final bool startWithPayment;
+   final bool startWithPurchase;
   final Map<String, dynamic>? voucherData;
+  final VoidCallback? onBack;
 //  Existing voucher data
 
   const AddVoucher({
@@ -19,6 +21,8 @@ class AddVoucher extends StatefulWidget {
     this.voucherId,
     this.voucherData,
     this.startWithPayment = false,
+    this.startWithPurchase = false,
+    this.onBack,
   });
 
   @override
@@ -41,6 +45,9 @@ class _AddVoucherState extends State<AddVoucher> {
      if(widget.startWithPayment){
       _currentVoucherType = 'Payment';
     }
+    if(widget.startWithPurchase){
+      _currentVoucherType = 'Purchase';
+    }
   }
 
   @override
@@ -55,6 +62,12 @@ class _AddVoucherState extends State<AddVoucher> {
       autofocus: true,
       child: Scaffold(
         appBar: AppBar(
+          leading: widget.onBack != null
+              ? IconButton(
+                  icon: const Icon(Icons.arrow_back_ios),
+                  onPressed: widget.onBack,
+                )
+              : null,
           title: isMobile
               ? Text(
                   _getVoucherTitleMobile(),

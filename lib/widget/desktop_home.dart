@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' hide Settings;
 import 'package:e_akshar/providers/nav_provider.dart';
 import 'package:e_akshar/widget/sidebar.dart';
 import 'package:e_akshar/pages/vouchers.dart';
@@ -10,7 +10,7 @@ import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
 import 'package:e_akshar/pages/accountledger.dart';
 import 'package:e_akshar/pages/single_ledger.dart';
-
+import 'package:e_akshar/pages/settings.dart';
 import 'package:e_akshar/pages/profile.dart';
 
 import 'package:e_akshar/pages/single_group.dart';
@@ -77,6 +77,11 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
   String? _selectedPdfTitle;
   String? _selectedDocId;
   String? _selectedVoucherType;
+  String? ledgerId;
+  String? ledgerName;
+
+
+
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +127,8 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
           );
         },
       );
-    } else if(navProvider.currentIndex == 12) {
+    }
+    else if(navProvider.currentIndex == 12) {
       content = AccountBook(
         onLedgerTap: (ledgerId, ledgerName, openingBalance) {
           // Navigate to AccountLedger with data
@@ -143,6 +149,18 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
         openingBalance: 0.0, 
                     onBack: () => navProvider.setIndex(12),// You can pass actual opening balance if needed
       );}
+      else if(navProvider.currentIndex == 13){
+        content = Profile(
+         onTap: () => navProvider.setIndex(102),
+        );
+       
+      }
+
+      else if(navProvider.currentIndex == 102){
+        content = Settings(
+          onBack: () =>navProvider.setIndex(13),
+        );
+      }
     else 
     {
       // Other screens based on sidebar selection
@@ -155,7 +173,18 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
             case 5:
               return MultipleGroup();
             case 6:
-              return AddVoucher();
+              final params = Provider.of<NavProvider>(context).params;
+              final voucherData = params != null ? params['voucherData'] as Map<String, dynamic>? : null;
+              final voucherId = params != null ? params['voucherId'] as String? : null;
+              final voucherType = voucherData != null ? voucherData['voucherType']?.toString() ?? '' : '';
+              return AddVoucher(
+                voucherType: voucherType,
+                voucherId: voucherId,
+                voucherData: voucherData,
+                onBack: params != null
+                    ? () => Provider.of<NavProvider>(context, listen: false).setIndex(100)
+                    : null,
+              );
             case 7:
               return Billing();
             case 8:

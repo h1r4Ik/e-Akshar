@@ -36,6 +36,8 @@ class _HomeState extends State<Home> {
     {'name': 'Transactions', 'page': null, 'icon': Icons.money},
     {'name': 'Billing', 'page': null, 'icon': Icons.receipt},
     {'name': 'Account Book', 'page': null, 'icon': Icons.book},
+    {'name': 'Scan Voucher', 'page': null, 'icon': Icons.scanner},
+    {'name': 'Recent Transactions', 'page': null, 'icon': Icons.history},
   ];
 
   void _openSearchDialog() {
@@ -89,6 +91,20 @@ class _HomeState extends State<Home> {
           MaterialPageRoute(builder: (context) => const MobileAccountPage()),
         );
         break;
+
+        case 'Scan Voucher':
+         Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const ScanAndUploadPdf()),
+        );
+        break;
+
+        case 'Recent Transactions':
+         Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const Transactions()),
+         );
+         break;
     }
   }
 
@@ -663,50 +679,9 @@ class _HomeState extends State<Home> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                               Container(
-                          margin: EdgeInsets.only(left: 20,right: 4),
-                          padding:
-                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: const Color.fromARGB(255, 255, 255, 255),
-                            borderRadius: BorderRadius.circular(20.0),
-                          ),
-                          child: GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const ScanAndUploadPdf(),
-                                ),
-                              );
-                            },
-                            child: Column(
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Icon(
-                                      Iconsax.receipt_edit,
-                                      color: Color.fromARGB(255, 141, 198, 251),
-                                      size: 20.0,
-                                    ),
-                                    SizedBox(
-                                      width: 5,
-                                    ),
-                                    Text(
-                                      "Scan Voucher",
-                                      style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                  
+             
                         Container(
-                          margin: EdgeInsets.symmetric(horizontal: 4),
+                          margin: EdgeInsets.only(left: 20, right: 4),
                           padding:
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
@@ -746,48 +721,7 @@ class _HomeState extends State<Home> {
                             ),
                           ),
                         ),
-                             Container(
-                          margin: EdgeInsets.symmetric(horizontal: 4),
-                          padding:
-                              EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: const Color.fromARGB(255, 255, 255, 255),
-                            borderRadius: BorderRadius.circular(20.0),
-                          ),
-                          child: GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>  AddVoucher(startWithPayment: true,),
-                                ),
-                              );
-                            },
-                            child: Column(
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Icon(
-                                      Iconsax.receipt_edit,
-                                      color: Color.fromARGB(255, 141, 198, 251),
-                                      size: 20.0,
-                                    ),
-                                    SizedBox(
-                                      width: 5,
-                                    ),
-                                    Text(
-                                      "Add Payment",
-                                      style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                   
+                
                         Container(
                           margin: EdgeInsets.symmetric(horizontal: 4),
                           padding:
@@ -919,6 +853,170 @@ class _HomeState extends State<Home> {
               ),
             ),
 
+    Container(
+              // 1. Style the main background container
+              margin: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 20.0,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20.0),
+              ),
+              // 2. Place your grid of icons inside it
+              child: Column(
+                children: [
+                  // First Row
+                  Row(
+                    children: [
+                      Text(
+                        "Quick Actions",
+                        style: AppWidget.subTextFieldStyle().copyWith(fontSize: 15,fontFamily: 'Poppins', fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 20.0),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // 3. The icon and text, now without their own Material background
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const SingleGroup(),
+                            ),
+                          );
+                        },
+                        child: Column(
+                          
+                          children: [
+                            const Icon(
+                              Iconsax.scan,
+                              color: Color.fromARGB(255, 141, 198, 251),
+                              size: 32.0,
+                            ),
+                            SizedBox(
+                              height: 8,
+                            ),
+                           
+                          ],
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AddVoucher(),
+                            ),
+                          );
+                        },
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Iconsax.receipt,
+                              color: Color.fromARGB(255, 141, 198, 251),
+                              size: 32.0,
+                            ),
+                            SizedBox(
+                              height: 8,
+                            ),
+                          
+                            
+                          ],
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const AddVoucher(startWithPurchase: true,),
+                            ),
+                          );
+                        },
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Iconsax.wallet,
+                              color: Color.fromARGB(255, 141, 198, 251),
+                              size: 32.0,
+                            ),
+                            SizedBox(
+                              height: 8,
+                            ),
+                            
+                           
+                          ],
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AddVoucher(startWithPayment: true,),
+                            ),
+                          );
+                        },
+                        child: Column(
+                          children: [
+                            const Icon(
+                              Iconsax.money_send,
+                              color: Color.fromARGB(255, 141, 198, 251),
+                              size: 32.0,
+                            ),
+                            SizedBox(
+                              height: 8,
+                            ),
+                            
+                           
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                Row(
+                  children: [
+                     SizedBox(
+                              width: 30,
+                            ),
+                     Text(
+                              "Scan",
+                              style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
+                            ),
+                            SizedBox(
+                              width: 50,
+                            ),
+                            Text(
+                              "Voucher",
+                              style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
+                            ),
+                            SizedBox(
+                              width: 30,
+                            ),
+                            Text(
+                              "Purchase",
+                              style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
+                            ),
+                            SizedBox(
+                              width: 35,
+                            ),
+                            Text(
+                              "Payment",
+                              style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
+                            ),
+                  ],
+                )
+                ],
+              ),
+            ),
+          
             Container(
               margin: const EdgeInsets.symmetric(
                 horizontal: 20.0,
@@ -1006,6 +1104,8 @@ class _HomeState extends State<Home> {
                 ],
               ),
             ),
+          
+         
           ],
         ),
       ),
@@ -1083,20 +1183,19 @@ class _SearchScreenState extends State<SearchScreen> {
               controller: searchController,
               autofocus: true,
               decoration: InputDecoration(
-                hintText: 'Search features...',
-                prefixIcon: const Icon(Icons.search, color: Color(0xFF4F5056)),
+                hintText: 'Search features',
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(25),
                   borderSide:
                       const BorderSide(color: Color.fromARGB(255, 92, 92, 92)),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(25),
                   borderSide: const BorderSide(
                       color: Color.fromARGB(255, 94, 94, 94), width: 1.5),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(25),
                   borderSide: const BorderSide(
                       color: Color.fromARGB(255, 42, 42, 42), width: 2),
                 ),

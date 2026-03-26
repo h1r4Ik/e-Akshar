@@ -2,8 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/nav_provider.dart';
 import 'package:e_akshar/services/pdf_download_service.dart';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
 // import 'package:whatsapp_share/whatsapp_share.dart';
 import 'package:e_akshar/widget/snackbar.dart';
@@ -45,8 +48,11 @@ late String _currentPdfUrl;
   void _editVoucher(String docId, Map<String, dynamic> voucherData) async {
     final voucherType = voucherData['voucherType']?.toString() ?? '';
     debugPrint(voucherType);
- 
-    await Navigator.push(
+    final isMobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+    debugPrint('isMobile=$isMobile, width=${MediaQuery.of(context).size.width}');
+    if (isMobile) {
+      await 
+      Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => AddVoucher(
@@ -56,7 +62,30 @@ late String _currentPdfUrl;
         ),
       ),
     );
-    if (mounted) setState(() {}); // Refresh if needed
+    }
+    else {
+      // Desktop: open AddVoucher in the main pane via NavProvider with params
+      try {
+        Provider.of<NavProvider>(context, listen: false).setIndexWithParams(6, {
+          'voucherId': docId,
+          'voucherData': voucherData,
+        });
+        return;
+      } catch (e) {
+        debugPrint('Failed to set nav index: $e');
+      }
+    }
+    
+    if (!mounted) return;
+    if (widget.docId == null || widget.voucherData == null) {
+      CustomSnackBar.show(
+        context,
+        message: 'Edit not available: missing voucher data',
+        type: SnackBarType.warning,
+      );
+      return;
+    }
+    setState(() {}); // Refresh if needed
     debugPrint('Edit navigated: $voucherType / $docId');
   }
 

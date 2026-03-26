@@ -256,13 +256,14 @@ Future<void> _savePurchase() async {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width <= 600;
     return Scaffold(
       backgroundColor: const Color(0xFFf9fdff),
-      appBar: AppBar(
+      appBar: !isMobile? AppBar(
         title: const Text('New Purchase Voucher', style: TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: Colors.white,
         elevation: 0,
-      ),
+      ):null,
       body: Stack(
         children: [
           SingleChildScrollView(

@@ -269,6 +269,7 @@ class _BillingState extends State<Billing> {
             // Filter tabs by voucher type
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -313,14 +314,14 @@ class _BillingState extends State<Billing> {
                 }).toList(),
               ),
             ),
-            const SizedBox(height: 10),
             // Search bar
             Expanded(
                 child: 
                 Container(
-                    margin: EdgeInsets.symmetric(vertical: 3, horizontal: 20),
+                    margin: EdgeInsets.symmetric(vertical: 3, horizontal: 16),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(30),
+                      borderRadius: isMobile? BorderRadius.circular(15): BorderRadius.circular(30),
+                      
                     ),
                 
                       child: 
@@ -402,12 +403,12 @@ Widget _buildBillsList() {
   double topOpacity = 0.0;
   double bottomOpacity = 0.0;
 
-
+  final isMobile = MediaQuery.of(context).size.width <= 600;
 
   return ClipRRect(
-    borderRadius: BorderRadius.circular(30),
+    borderRadius: isMobile? BorderRadius.circular(15): BorderRadius.circular(30),
     child: Container(
-      margin: const EdgeInsets.symmetric(vertical: 3),
+   
       child: StreamBuilder<List<QuerySnapshot>>(
         stream: _getCombinedVouchersStream(),
         builder: (context, snapshot) {
@@ -481,6 +482,7 @@ Widget _buildBillsList() {
 
           return Stack(
             children: [
+              
               ListView.builder(
                 controller: scrollController,
                 itemCount: filtered.length,
@@ -489,34 +491,39 @@ Widget _buildBillsList() {
                   return _buildVoucherCard(voucher);
                 },
               ),
-              // Dynamic top shadow
-              AnimatedOpacity(
-                opacity: topOpacity,
-                duration: Duration(milliseconds: 200),
-                child: Container(
-                  height: 20,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.black26, Colors.transparent],
+             
+              Positioned(
+                top: -10,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Container(
+                    height: 28,
+
+                    decoration:  BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.black12, Colors.transparent],
+                      ),
                     ),
                   ),
                 ),
               ),
-              // Dynamic bottom shadow
-              AnimatedOpacity(
-                opacity: bottomOpacity,
-                duration: Duration(milliseconds: 200),
-                child: Align(
-                  alignment: Alignment.bottomCenter,
+
+              // Dynamic bottom shadow (inset overlay)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
                   child: Container(
-                    height: 20,
-                    decoration: BoxDecoration(
+                    height: 28,
+                    decoration: const BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.bottomCenter,
                         end: Alignment.topCenter,
-                        colors: [Colors.transparent, Colors.black26],
+                        colors: [Colors.black12, Colors.transparent],
                       ),
                     ),
                   ),
@@ -628,9 +635,11 @@ Widget _buildBillsList() {
       decoration: BoxDecoration(
         color: const Color.fromARGB(216, 224, 244, 251),
         borderRadius: BorderRadius.circular(14),
+        
         border: Border.all(color: const Color(0xFF8DC6FB), width: 1.5),
       ),
       child: Column(
+    
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -873,26 +882,52 @@ Widget _buildBillsList() {
                       ),
                     ],
                   ),
-                  onTap: () {
-                    final pdfUrl = (voucher['url'] ?? '').toString();
-                    final docId = voucher['docId']?.toString() ?? '';
-                    final voucherType =
-                        voucher['voucherType']?.toString() ?? 'Sales';
+                    onTap: () {
+                      final pdfUrl = (voucher['url'] ?? '').toString();
+                      final docId = voucher['docId']?.toString();
+                      final voucherType =
+                          voucher['voucherType']?.toString() ?? 'Sales';
 
-                    if (pdfUrl.isNotEmpty) {
-                      //  Pass ALL 4 parameters
-                      widget.onOpenPdf?.call(
-                          pdfUrl, 'Voucher $voucherNo', docId, voucherType);
+                      if (pdfUrl.isNotEmpty) {
+                        if (widget.onOpenPdf != null) {
+                          // Desktop path: delegate to parent to handle showing in pane
+                          widget.onOpenPdf!(
+                            pdfUrl,
+                            'Voucher $voucherNo',
+                            docId,
+                            voucherType,
+                          );
+                        } else {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => PdfViewScreen(
+                                pdfUrl: pdfUrl,
+                                title: 'Voucher $voucherNo',
+                                docId: docId,
+                                voucherData: Map<String, dynamic>.from(voucher),
+                              ),
+                            ),
+                          );
+                        }
+                      } else {
+                        CustomSnackBar.show(
+                          context,
+                          message: 'No PDF attached!',
+                          type: SnackBarType.warning,
+                        );
+                      }
+                    },
+                  onLongPress: () {
+                    if (docId != null && docId.isNotEmpty) {
+                      _confirmDeleteVoucher(context, docId, 'Voucher #$voucherNo', collection);
                     } else {
                       CustomSnackBar.show(
                         context,
-                        message: 'No PDF attached!',
+                        message: 'Cannot delete: missing document id',
                         type: SnackBarType.warning,
                       );
                     }
                   },
-                  onLongPress: () => _confirmDeleteVoucher(
-                      context, docId, 'Voucher #$voucherNo', collection),
                 ),
               ),
             ),

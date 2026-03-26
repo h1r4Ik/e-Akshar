@@ -6,7 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/settings.dart';
 
 class Profile extends StatefulWidget {
-  const Profile({super.key});
+  
+  final VoidCallback? onTap;
+  const Profile({super.key, this.onTap});
 
   @override
   State<Profile> createState() => _ProfileState();
@@ -164,13 +166,16 @@ class _ProfileState extends State<Profile> {
           if (isLogout) {
             await _confirmDeleteClient(context, '', '');
           } else if (entry.key == 'Settings') {
-            if(isMobile){
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => const Settings(), // 👈 your settings page
-              ),
-            );
+       
+            if (isMobile) {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const Settings(), 
+                ),
+              );
+            } else {
+              if (widget.onTap != null) widget.onTap!();
             }
           }
         },

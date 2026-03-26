@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
 
 class Settings extends StatefulWidget {
-  const Settings({super.key});
+    final VoidCallback? onBack;
+  const Settings({super.key,this.onBack});
+
 
   @override
   State<Settings> createState() => _Settingstate();
@@ -40,18 +42,18 @@ class _Settingstate extends State<Settings> {
     return Scaffold(
       appBar: AppBar(
         title: Text("Settings", style: AppWidget.boldTextFieldStyle(context: context)),
+        leading: widget.onBack != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back_ios),
+                onPressed: widget.onBack,
+              )
+            : null,
       ),
       body: SingleChildScrollView(
         child: Container(
           decoration: BoxDecoration(
             color: Theme.of(context).scaffoldBackgroundColor,
-            image: DecorationImage(
-              image: const AssetImage('assets/security.jpeg'),
-              alignment: Alignment.bottomLeft,
-              fit: BoxFit.none,
-              scale: 2,
-              opacity: 0.6,
-            ),
+            
           ),
           child: Column(
             children: [

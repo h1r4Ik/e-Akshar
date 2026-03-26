@@ -2508,28 +2508,15 @@ for (var p in jsonProducts) {
           autofocus: true,
           child: Scaffold(
             backgroundColor: Colors.white,
-            appBar: isEditMode
-                ? AppBar(
-                    title: Column(
-                      children: [
-                        if (widget.showAppBar == true)
-                          Text(
-                            "Edit Bill",
-                            style: AppWidget.boldTextFieldStyle(),
-                          ),
-                      ],
-                    ),
-                    backgroundColor: const Color.fromARGB(255, 255, 255, 255),
-                    foregroundColor: Colors.white,
-                  )
-                : null,
+         
             body: Stack(
               children: [
                 Form(
                   key: _formKey,
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.all(10),
+                    padding: EdgeInsets.all(10),  
                     child: Column(
+                      
                       children: [
                         Center(
                           child: Container(

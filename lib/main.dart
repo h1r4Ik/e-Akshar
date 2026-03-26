@@ -41,9 +41,12 @@ class MyApp extends StatefulWidget {
   State<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> {
+class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   bool _isUnlocked = false;
   late FocusNode _rootFocusNode;
+  DateTime? _pausedAt;
+  // Adjust lock delay as needed
+  final Duration _lockDelay = const Duration(seconds: 30);
 
   void _handleUnlock() {
     setState(() {
@@ -54,13 +57,34 @@ class _MyAppState extends State<MyApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _rootFocusNode = FocusNode();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _rootFocusNode.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      // Record when app went away
+      _pausedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      // Lock if been away longer than configured delay
+      if (_pausedAt != null) {
+        final elapsed = DateTime.now().difference(_pausedAt!);
+        if (elapsed >= _lockDelay) {
+          setState(() {
+            _isUnlocked = false;
+          });
+        }
+      }
+    }
   }
 
   @override
@@ -135,13 +159,46 @@ class _MyAppState extends State<MyApp> {
                 child: child ?? const SizedBox.shrink(),
               );
             },
-            home: widget.isLoggedIn
-                ? (!_isUnlocked? PasskeyLock(onUnlock: _handleUnlock) : const ResponsiveHome())
-                : const LogIn()
+            home: WillPopScope(
+              onWillPop: () async {
+                // Show confirmation dialog when user attempts to exit (back button / system pop)
+                return await _confirmExit(context);
+              },
+              child: widget.isLoggedIn
+                  ? (!_isUnlocked ? PasskeyLock(onUnlock: _handleUnlock) : const ResponsiveHome())
+                  : const LogIn(),
+            ),
           );
         },
       ),
     );
+  }
+
+  Future<bool> _confirmExit(BuildContext context) async {
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) => AlertDialog(
+        title: const Text('Exit e-Akshar'),
+        content: const Text('Are you sure you want to exit the app?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Exit'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldExit == true) {
+      SystemNavigator.pop();
+      return true;
+    }
+    return false;
   }
 }
 

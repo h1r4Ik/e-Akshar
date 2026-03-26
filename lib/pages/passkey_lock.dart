@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
-import 'package:jumping_dot/jumping_dot.dart';
+import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 
@@ -312,22 +312,20 @@ Future<void> _attemptBiometricUnlock() async {
                         ?  SizedBox(
                             height: 14,
                             width: 14,
-                            child: JumpingDots(
-                            color: Color(0xFF1A2D90),
-                            radius: 5,
-                            numberOfDots: 4,
-                            animationDuration:
-                                const Duration(milliseconds: 600),
+                            child:  LoadingAnimationWidget.progressiveDots(
+                              color: Colors.white,
+                              size: 40,
+                            ),
                           )
-                          )
-                        : const Text(
+                            : const Text(
                             'Unlock',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: Color.fromARGB(255, 206, 206, 206),
+                              color: Color.fromARGB(255, 255, 255, 255),
                             ),
                           ),
+                      
                   ),
                 ),
 
