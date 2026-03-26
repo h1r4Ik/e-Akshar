@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:jumping_dot/jumping_dot.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
@@ -24,15 +25,13 @@ class _PasskeyLockState extends State<PasskeyLock> {
   final LocalAuthentication _localAuth = LocalAuthentication();
   bool _isBiometricAvailable = false;
   final List<BiometricType> _availableBiometrics = [];
+  bool _autoAttempted = false;
 
   @override
   void initState() {
     super.initState();
     _checkBiometricAvailability();
-    
     _passkeyController.addListener(() => _onPasskeyChanged());
-     _checkBiometricAvailability().then((_) => _autoAttemptBiometric());
-   WidgetsBinding.instance.addPostFrameCallback((_) => _focusPasskeyField());
   }
 
 
@@ -72,14 +71,24 @@ bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
       final canCheck = await _localAuth.canCheckBiometrics;
       if (!canCheck) {
         _isBiometricAvailable = false;
+        // No biometrics available -> focus passkey
+        _focusPasskeyField();
         return;
       }
 
-      //  Get available types _availableBiometrics = await _localAuth.getAvailableBiometrics();
+      // Get available biometric types
+      final available = await _localAuth.getAvailableBiometrics();
+      _availableBiometrics.clear();
+      _availableBiometrics.addAll(available);
       _isBiometricAvailable = _availableBiometrics.isNotEmpty;
-      
+
       setState(() {});
       debugPrint('Available biometrics: $_availableBiometrics');
+      // Attempt biometric automatically once after availability is known
+      if (!_autoAttempted) {
+        _autoAttempted = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _autoAttemptBiometric());
+      }
     } catch (e) {
       debugPrint('Biometric check failed: $e');
       _isBiometricAvailable = false;
@@ -92,14 +101,14 @@ Future<void> _attemptBiometricUnlock() async {
     _focusPasskeyField();  
     return;
   }
-
   setState(() {
     _isLoading = true;
     _errorMessage = '';
   });
 
   try {
-    final bool didAuthenticate = await _localAuth.authenticate(
+    // Race biometric auth with a timeout so the user can still fallback to passkey
+    final authFuture = _localAuth.authenticate(
       localizedReason: 'Unlock e-Akshar (or use passkey)',
       options: const AuthenticationOptions(
         stickyAuth: true,
@@ -107,6 +116,22 @@ Future<void> _attemptBiometricUnlock() async {
         useErrorDialogs: true,
       ),
     );
+
+    final result = await Future.any([authFuture, Future.delayed(const Duration(seconds: 10), () => null)]);
+
+    if (result == null) {
+      // timed out; allow passkey entry
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Biometric timed out. Use passkey to unlock.';
+        });
+        _focusPasskeyField();
+      }
+      return;
+    }
+
+    final bool didAuthenticate = result as bool;
 
     if (didAuthenticate && mounted) {
       final prefs = await SharedPreferences.getInstance();

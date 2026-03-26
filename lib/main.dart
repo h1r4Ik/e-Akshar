@@ -22,6 +22,7 @@ import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:e_akshar/services/temp_file_helper.dart';
+import 'dart:async';
 // or correct path
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,11 +48,15 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   DateTime? _pausedAt;
   // Adjust lock delay as needed
   final Duration _lockDelay = const Duration(seconds: 30);
+  // Foreground inactivity timer (locks when app is idle in foreground)
+  Timer? _inactivityTimer;
+  final Duration _inactivityDelay = const Duration(seconds: 30);
 
   void _handleUnlock() {
     setState(() {
       _isUnlocked = true;
     });
+    _startInactivityTimer();
   }
 
   @override
@@ -64,6 +69,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _cancelInactivityTimer();
     _rootFocusNode.dispose();
     super.dispose();
   }
@@ -81,10 +87,36 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         if (elapsed >= _lockDelay) {
           setState(() {
             _isUnlocked = false;
+            _cancelInactivityTimer();
           });
+        }
+        else {
+          // resumed quickly; restart inactivity timer if already unlocked
+          if (_isUnlocked) _resetInactivityTimer();
         }
       }
     }
+  }
+
+  void _startInactivityTimer() {
+    _cancelInactivityTimer();
+    _inactivityTimer = Timer(_inactivityDelay, () {
+      if (mounted) {
+        setState(() {
+          _isUnlocked = false;
+        });
+      }
+    });
+  }
+
+  void _resetInactivityTimer() {
+    if (!_isUnlocked) return;
+    _startInactivityTimer();
+  }
+
+  void _cancelInactivityTimer() {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = null;
   }
 
   @override
@@ -143,20 +175,23 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             ),
             themeMode: themeProvider.isDarkMode ? ThemeMode.light : ThemeMode.light,
             builder: (context, child) {
-              return RawKeyboardListener(
-                focusNode: _rootFocusNode,
-                autofocus: true,
-                onKey: (event) {
-                  //  UNIVERSAL ESC - Works everywhere
-                  if (event is RawKeyDownEvent &&
-                      event.logicalKey.keyLabel == 'Escape') {
-                    // Unfocus any text field
-                    FocusScope.of(context).unfocus();
-                    // Clear any overlays (snackbars, tooltips)
-                    ScaffoldMessenger.of(context).clearSnackBars();
-                  }
-                },
-                child: child ?? const SizedBox.shrink(),
+              return Listener(
+                onPointerDown: (_) => _resetInactivityTimer(),
+                child: RawKeyboardListener(
+                  focusNode: _rootFocusNode,
+                  autofocus: true,
+                  onKey: (event) {
+                    //  UNIVERSAL ESC - Works everywhere
+                    if (event is RawKeyDownEvent &&
+                        event.logicalKey.keyLabel == 'Escape') {
+                      // Unfocus any text field
+                      FocusScope.of(context).unfocus();
+                      // Clear any overlays (snackbars, tooltips)
+                      ScaffoldMessenger.of(context).clearSnackBars();
+                    }
+                  },
+                  child: child ?? const SizedBox.shrink(),
+                ),
               );
             },
             home: WillPopScope(
