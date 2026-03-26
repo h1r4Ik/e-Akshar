@@ -887,7 +887,7 @@ class _HomeState extends State<Home> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const SingleGroup(),
+                              builder: (context) => const ScanAndUploadPdf(),
                             ),
                           );
                         },
@@ -984,14 +984,14 @@ class _HomeState extends State<Home> {
                 Row(
                   children: [
                      SizedBox(
-                              width: 30,
+                              width: 20,
                             ),
                      Text(
                               "Scan",
                               style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
                             ),
                             SizedBox(
-                              width: 50,
+                              width: 45,
                             ),
                             Text(
                               "Voucher",
@@ -1005,7 +1005,7 @@ class _HomeState extends State<Home> {
                               style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
                             ),
                             SizedBox(
-                              width: 35,
+                              width: 30,
                             ),
                             Text(
                               "Payment",
