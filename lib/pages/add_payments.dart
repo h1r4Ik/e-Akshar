@@ -89,6 +89,43 @@ class _AddPaymentState extends State<AddPayment> {
     });
   }
 
+  String _formatUpdatedAt() {
+    try {
+      final dt = updatedAt.toDate();
+      return DateFormat('dd/MM/yyyy HH:mm').format(dt);
+    } catch (e) {
+      return DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
+    }
+  }
+
+  Future<void> _selectUpdatedAt() async {
+    final initial = updatedAt.toDate();
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (pickedDate == null) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (pickedTime == null) return;
+
+    final combined = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+    setState(() {
+      updatedAt = Timestamp.fromDate(combined);
+    });
+  }
+
 static String formatCityPinState({
   String city = '',
   String pin = '',
@@ -559,6 +596,38 @@ static String formatCityPinState({
                             ),
                           ),
                         ],
+                          const SizedBox(height: 8),
+                          // Editable Receipt generated at (date + time) used for PDF
+                          Row(
+                            children: [
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: _selectUpdatedAt,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFEFEF),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: const Color(0xFF8DC6FB), width: 1.0),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text('Receipt generated at', style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 13)),
+                                        Row(
+                                          children: [
+                                            Text(_formatUpdatedAt(), style: AppWidget.boldTextFieldStyle().copyWith(fontSize: 13)),
+                                            const SizedBox(width: 8),
+                                            Icon(Icons.edit, size: 18, color: Colors.grey[700]),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                       ),
                       const SizedBox(height: 16),
 
@@ -717,8 +786,9 @@ static String formatCityPinState({
                         ))
                       else if (_pendingBills.isNotEmpty) ...[
                         DropdownButtonFormField<String>(
-                          initialValue:
-                              _selectedBillId.isEmpty ? null : _selectedBillId,
+                          initialValue: _pendingBills.any((b) => (b['id']?.toString() ?? '') == _selectedBillId)
+                            ? _selectedBillId
+                            : '',
                           borderRadius: BorderRadius.circular(25),
                           decoration: InputDecoration(
                             labelText: 'Against Bill (Optional)',

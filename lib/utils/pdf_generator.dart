@@ -526,7 +526,7 @@ static Future<void> generateAndOpenPdf({
                         child: pw.Text(
                           clientName,
                           maxLines: 1,
-                          style:pw.TextStyle(fontSize: FontWidget.getNameSize(clientName, 10, 8)),
+                          style:pw.TextStyle(fontSize: FontWidget.getNameSize(clientName, 10, 8),fontWeight: pw.FontWeight.bold),
                         ),
                       ),
                     ],

@@ -897,7 +897,7 @@ class _HomeState extends State<Home> {
                             const Icon(
                               Iconsax.scan,
                               color: Color.fromARGB(255, 141, 198, 251),
-                              size: 32.0,
+                              size: 30.0,
                             ),
                             SizedBox(
                               height: 8,
@@ -920,7 +920,7 @@ class _HomeState extends State<Home> {
                             const Icon(
                               Iconsax.receipt,
                               color: Color.fromARGB(255, 141, 198, 251),
-                              size: 32.0,
+                              size: 30.0,
                             ),
                             SizedBox(
                               height: 8,
@@ -936,7 +936,7 @@ class _HomeState extends State<Home> {
                             context,
                             MaterialPageRoute(
                               builder: (context) =>
-                                  const AddVoucher(),
+                                  const AddVoucher(startWithPurchase: true,),
                             ),
                           );
                         },
@@ -945,7 +945,7 @@ class _HomeState extends State<Home> {
                             const Icon(
                               Iconsax.wallet,
                               color: Color.fromARGB(255, 141, 198, 251),
-                              size: 32.0,
+                              size: 30.0,
                             ),
                             SizedBox(
                               height: 8,
@@ -969,7 +969,7 @@ class _HomeState extends State<Home> {
                             const Icon(
                               Iconsax.money_send,
                               color: Color.fromARGB(255, 141, 198, 251),
-                              size: 32.0,
+                              size: 30.0,
                             ),
                             SizedBox(
                               height: 8,
@@ -994,7 +994,7 @@ class _HomeState extends State<Home> {
                               width: 45,
                             ),
                             Text(
-                              "Voucher",
+                              "Sales",
                               style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
                             ),
                             SizedBox(

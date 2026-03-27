@@ -923,7 +923,7 @@ class _AddBillsState extends State<AddBills> {
           readOnly: false, //  MUST be false to allow typing
           style: TextStyle(
               fontSize:
-                  FontWidget.getNameSize(_clientNameController.text, 13, 9)),
+                  FontWidget.getNameSize(_clientNameController.text, 13, 9),fontWeight: FontWeight.bold),
           decoration: const InputDecoration(
             border: InputBorder.none,
             isDense: true,

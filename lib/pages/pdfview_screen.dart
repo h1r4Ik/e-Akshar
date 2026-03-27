@@ -48,23 +48,25 @@ late String _currentPdfUrl;
   void _editVoucher(String docId, Map<String, dynamic> voucherData) async {
     final voucherType = voucherData['voucherType']?.toString() ?? '';
     debugPrint(voucherType);
+    final width = MediaQuery.of(context).size.width;
     final isMobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
-    debugPrint('isMobile=$isMobile, width=${MediaQuery.of(context).size.width}');
+    final isDesktopLayout = width > 1024; // match ResponsiveScaffold breakpoint
+
     if (isMobile) {
-      await 
-      Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AddVoucher(
-          voucherType: voucherType,
-          voucherId: docId,
-          voucherData: voucherData,
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => AddVoucher(
+            voucherType: voucherType,
+            voucherId: docId,
+            voucherData: voucherData,
+          ),
         ),
-      ),
-    );
+      );
+      return;
     }
-    else {
-      // Desktop: open AddVoucher in the main pane via NavProvider with params
+
+    if (isDesktopLayout) {
       try {
         Provider.of<NavProvider>(context, listen: false).setIndexWithParams(6, {
           'voucherId': docId,
@@ -72,19 +74,26 @@ late String _currentPdfUrl;
         });
         return;
       } catch (e) {
-        debugPrint('Failed to set nav index: $e');
+        debugPrint('NavProvider not available here: $e');
+        // fall through to fallback below
       }
     }
-    
+
+    // Fallback: open AddVoucher in a new route so Edit still works when NavProvider
+    // isn't in scope (small window, mobile-like layouts, or provider scoping differences)
+    final dataToUse = widget.voucherData ?? voucherData;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddVoucher(
+          voucherType: voucherType,
+          voucherId: docId,
+          voucherData: dataToUse,
+        ),
+      ),
+    );
+
     if (!mounted) return;
-    if (widget.docId == null || widget.voucherData == null) {
-      CustomSnackBar.show(
-        context,
-        message: 'Edit not available: missing voucher data',
-        type: SnackBarType.warning,
-      );
-      return;
-    }
     setState(() {}); // Refresh if needed
     debugPrint('Edit navigated: $voucherType / $docId');
   }
@@ -370,50 +379,119 @@ Future<String?> _downloadPdf(String url) async {
               )
             : null,
         actions: [
-          // Edit Button (only if voucher data available)
-          IconButton(
-            icon: const Icon(Icons.edit,
-                color: Color.fromARGB(255, 0, 0, 0), size: 20),
-            tooltip: 'Edit Voucher',
-            onPressed: widget.docId != null && widget.voucherData != null
-                ? () => _editVoucher(widget.docId!, widget.voucherData!)
-                : null, 
-          ),
+          Builder(builder: (context) {
+            final isNarrow = MediaQuery.of(context).size.width < 600;
+            if (isNarrow) {
+              return PopupMenuButton<String>(
+                borderRadius: BorderRadius.circular(30),
+                icon: const Icon(Icons.more_vert, color: Colors.grey),
+                tooltip: 'Options',
+                onSelected: (value) async {
+                  switch (value) {
+                    case 'edit':
+                      if (widget.docId != null && widget.voucherData != null) {
+                        _editVoucher(widget.docId!, widget.voucherData!);
+                      } else {
+                        CustomSnackBar.show(
+                          context,
+                          message: 'Edit not available: missing voucher data',
+                          type: SnackBarType.warning,
+                        );
+                      }
+                      break;
+                    case 'download':
+                      await _downloadPdfToDownloads();
+                      break;
+                    case 'share':
+                      await _sharePdf();
+                      break;
+                    case 'print':
+                      await _printPdf();
+                      break;
+                    case 'reload':
+                      setState(() {
+                        _currentPdfUrl = '${widget.pdfUrl}?t=${DateTime.now().millisecondsSinceEpoch}';
+                      });
+                      break;
+                  }
+                },
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: 'edit',
+                    child: ListTile(
+                      leading: const Icon(Icons.edit,color: Colors.grey, size: 20),
+                      title: const Text('Edit'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'download',
+                    child: ListTile(
+                      leading: const Icon(Icons.download,color: Colors.grey, size: 20),
+                      title: const Text('Download'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'share',
+                    child: ListTile(
+                      leading: const Icon(Icons.share,color: Colors.grey, size: 20),
+                      title: const Text('Share'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'print',
+                    child: ListTile(
+                      leading: const Icon(Icons.print,color: Colors.grey, size: 20),
+                      title: const Text('Print'),
+                    ),
+                  ),
+                  const PopupMenuDivider(color: Colors.grey,height: 0.5),
+                  PopupMenuItem(
+                    value: 'reload',
+                    child: ListTile(
+                      leading: const Icon(Icons.refresh,color: Colors.grey, size: 20),
+                      title: const Text('Reload'),
+                    ),
+                  ),
+                ],
+              );
+            }
 
-            // Download Button
-            IconButton(
-              icon: const Icon(Icons.download, color: Colors.grey, size: 20),
-              tooltip: 'Download PDF',
-             onPressed: _downloadPdfToDownloads,  // Calls when button is actually pressed
-  
-            ),
-
-          // Share Button
-          IconButton(
-            icon: const Icon(Icons.share, color: Colors.grey, size: 20),
-            tooltip: 'Share PDF',
-            onPressed: _sharePdf,
-          ),
-
-           // Print Button
-          IconButton(
-            icon: const Icon(Icons.print, color: Colors.grey, size: 20),
-            tooltip: 'Print PDF',
-            onPressed: _printPdf,
-          ),
-
-          // Refresh Button (CORRECTED - no refresh method exists)
-         IconButton(
-  icon: const Icon(Icons.refresh, color: Colors.grey, size: 20),
-  tooltip: 'Reload PDF',
- onPressed: () {
-  setState(() {
-    _currentPdfUrl = '${widget.pdfUrl}?t=${DateTime.now().millisecondsSinceEpoch}';
-  });
-},
-
-),
-
+            // Wide screens: keep individual buttons
+            return Row(children: [
+              IconButton(
+                icon: const Icon(Icons.edit,
+                    color: Color.fromARGB(255, 0, 0, 0), size: 20),
+                tooltip: 'Edit Voucher',
+                onPressed: widget.docId != null && widget.voucherData != null
+                    ? () => _editVoucher(widget.docId!, widget.voucherData!)
+                    : null,
+              ),
+              IconButton(
+                icon: const Icon(Icons.download, color: Colors.grey, size: 20),
+                tooltip: 'Download PDF',
+                onPressed: _downloadPdfToDownloads,
+              ),
+              IconButton(
+                icon: const Icon(Icons.share, color: Colors.grey, size: 20),
+                tooltip: 'Share PDF',
+                onPressed: _sharePdf,
+              ),
+              IconButton(
+                icon: const Icon(Icons.print, color: Colors.grey, size: 20),
+                tooltip: 'Print PDF',
+                onPressed: _printPdf,
+              ),
+              IconButton(
+                icon: const Icon(Icons.refresh, color: Colors.grey, size: 20),
+                tooltip: 'Reload PDF',
+                onPressed: () {
+                  setState(() {
+                    _currentPdfUrl = '${widget.pdfUrl}?t=${DateTime.now().millisecondsSinceEpoch}';
+                  });
+                },
+              ),
+            ]);
+          }),
         ],
       ),
       body:

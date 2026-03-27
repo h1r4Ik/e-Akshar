@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'package:e_akshar/widget/widget_support.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:firebase_storage/firebase_storage.dart';
@@ -217,7 +218,7 @@ class PaymentPdfService {
                               fontSize: 11, fontWeight: pw.FontWeight.bold)),
                       pw.SizedBox(width: 6),
                       pw.Text(clientName,
-                          style: const pw.TextStyle(fontSize: 10)),
+                          style: pw.TextStyle(fontSize: FontWidget.getNameSize(clientName, 10, 8),fontWeight: pw.FontWeight.bold)),
                     ],
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
@@ -227,7 +228,7 @@ class PaymentPdfService {
                     child: pw.Text(
                       clientAddress,
                       maxLines: 1,
-                      style: const pw.TextStyle(fontSize: 9),
+                      style: pw.TextStyle(fontSize: FontWidget.getAddressSize(clientAddress, 10, 6)),
                     ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
@@ -240,7 +241,7 @@ class PaymentPdfService {
                     child: pw.Text(
                       clientCPS, 
                       maxLines: 1,
-                      style: const pw.TextStyle(fontSize: 9),
+                      style: pw.TextStyle(fontSize: FontWidget.getCitySize(clientCPS, 10, 8)),
                     ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
@@ -286,7 +287,7 @@ class PaymentPdfService {
                       pw.Text('Date :',
                           style: const pw.TextStyle(fontSize: 11)),
                       pw.Text(
-                          '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                          "${date}",
                           style: const pw.TextStyle(fontSize: 11)),
                     ],
                   ),
@@ -338,7 +339,7 @@ class PaymentPdfService {
           child: pw.Text(
             value,
             textAlign: pw.TextAlign.right,
-            style: pw.TextStyle(fontSize: 12),
+            style: pw.TextStyle(fontSize: FontWidget.getProductDescriptSize(value, 11, 8)),
           ),
         ),
       ],
