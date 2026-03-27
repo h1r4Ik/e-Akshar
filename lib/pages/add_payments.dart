@@ -551,7 +551,7 @@ static String formatCityPinState({
                             child: _buildTextField(
                               controller: _dateController,
                               label: 'Date',
-                              readOnly: true,
+                              readOnly: false,
                               suffixIcon: const Icon(Icons.calendar_today),
                               onTap: _selectDate,
                               validator: (v) =>

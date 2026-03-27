@@ -171,7 +171,7 @@ class _ProfileState extends State<Profile> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const Settings(), 
+                  builder: (context) => const SettingsScreen(), 
                 ),
               );
             } else {

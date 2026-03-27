@@ -292,7 +292,7 @@ Future<void> _savePurchase() async {
                       Expanded(
                         child: TextFormField(
                           controller: dateController,
-                          readOnly: true,
+                          readOnly: false,
                           decoration: const InputDecoration(
                             labelText: 'Date',
                             suffixIcon: Icon(Icons.calendar_today),

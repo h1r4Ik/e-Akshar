@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+ import 'package:flutter/material.dart';
 import 'package:e_akshar/pages/add_sales.dart';
 import 'package:e_akshar/pages/add_payments.dart';
 import 'package:e_akshar/widget/widget_support.dart';
@@ -40,7 +40,10 @@ class _AddVoucherState extends State<AddVoucher> {
     //  Default to Sales if no type specified
     //  Auto-focus on load
 
-    _currentVoucherType = widget.voucherType ?? 'Sales';
+    // Ensure voucher type is valid; fall back to 'Sales' if unknown/empty
+    const allowedTypes = ['Sales', 'Payment', 'Purchase', 'Receipt', 'Journal', 'Contra', 'Credit Note', 'Debit Note'];
+    final incomingType = (widget.voucherType ?? '').toString();
+    _currentVoucherType = allowedTypes.contains(incomingType) && incomingType.isNotEmpty ? incomingType : 'Sales';
     _keyboardFocusNode = FocusNode();
      if(widget.startWithPayment){
       _currentVoucherType = 'Payment';

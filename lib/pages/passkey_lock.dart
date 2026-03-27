@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:jumping_dot/jumping_dot.dart';
-import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 
@@ -24,17 +23,19 @@ class _PasskeyLockState extends State<PasskeyLock> {
   final bool _showPasskey = false;
   final LocalAuthentication _localAuth = LocalAuthentication();
   bool _isBiometricAvailable = false;
-  final List<BiometricType> _availableBiometrics = [];
-  bool _autoAttempted = false;
+  List<BiometricType> _availableBiometrics = [];
 
   @override
   void initState() {
     super.initState();
     _checkBiometricAvailability();
+    
     _passkeyController.addListener(() => _onPasskeyChanged());
+     _checkBiometricAvailability().then((_) => _autoAttemptBiometric());
+   WidgetsBinding.instance.addPostFrameCallback((_) => _focusPasskeyField());
   }
 
-
+// ✅ New method: Focus + show keyboard
 void _focusPasskeyField() {
   if (mounted) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -46,7 +47,7 @@ void _focusPasskeyField() {
   }
 }
 
-
+// ✅ Platform guard
 bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   Future<void> _autoAttemptBiometric() async {
@@ -62,6 +63,7 @@ bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
     }
   }
 
+  // ✅ FIXED: Proper availability check
   Future<void> _checkBiometricAvailability() async {
       if (!_isMobile) {
     debugPrint('🖥️ Windows/Desktop - skipping biometrics');
@@ -71,24 +73,15 @@ bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
       final canCheck = await _localAuth.canCheckBiometrics;
       if (!canCheck) {
         _isBiometricAvailable = false;
-        // No biometrics available -> focus passkey
-        _focusPasskeyField();
         return;
       }
 
-      // Get available biometric types
-      final available = await _localAuth.getAvailableBiometrics();
-      _availableBiometrics.clear();
-      _availableBiometrics.addAll(available);
+      // ✅ Get available types
+      _availableBiometrics = await _localAuth.getAvailableBiometrics();
       _isBiometricAvailable = _availableBiometrics.isNotEmpty;
-
+      
       setState(() {});
       debugPrint('Available biometrics: $_availableBiometrics');
-      // Attempt biometric automatically once after availability is known
-      if (!_autoAttempted) {
-        _autoAttempted = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) => _autoAttemptBiometric());
-      }
     } catch (e) {
       debugPrint('Biometric check failed: $e');
       _isBiometricAvailable = false;
@@ -98,17 +91,17 @@ bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 Future<void> _attemptBiometricUnlock() async {
  if (!_isMobile || _availableBiometrics.isEmpty) {
     debugPrint('🖥️ Not mobile or no biometrics - skipping auto');
-    _focusPasskeyField();  
+    _focusPasskeyField();  // ✅ Focus passkey on desktop
     return;
   }
+
   setState(() {
     _isLoading = true;
     _errorMessage = '';
   });
 
   try {
-    // Race biometric auth with a timeout so the user can still fallback to passkey
-    final authFuture = _localAuth.authenticate(
+    final bool didAuthenticate = await _localAuth.authenticate(
       localizedReason: 'Unlock e-Akshar (or use passkey)',
       options: const AuthenticationOptions(
         stickyAuth: true,
@@ -116,22 +109,6 @@ Future<void> _attemptBiometricUnlock() async {
         useErrorDialogs: true,
       ),
     );
-
-    final result = await Future.any([authFuture, Future.delayed(const Duration(seconds: 10), () => null)]);
-
-    if (result == null) {
-      // timed out; allow passkey entry
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-          _errorMessage = 'Biometric timed out. Use passkey to unlock.';
-        });
-        _focusPasskeyField();
-      }
-      return;
-    }
-
-    final bool didAuthenticate = result as bool;
 
     if (didAuthenticate && mounted) {
       final prefs = await SharedPreferences.getInstance();
@@ -144,7 +121,7 @@ Future<void> _attemptBiometricUnlock() async {
     switch (e.code) {
       case 'userCanceled':
       case 'authInterrupted':
-        
+        // ✅ CANCEL: No error, just focus passkey
         errorMsg = '';
         break;
       case 'notEnrolled':
@@ -166,7 +143,7 @@ Future<void> _attemptBiometricUnlock() async {
         _isLoading = false;
       });
       if (errorMsg.isEmpty) {
-        _focusPasskeyField();  
+        _focusPasskeyField();  // ✅ Auto-focus on cancel
       }
     }
   } catch (e) {
@@ -176,7 +153,7 @@ Future<void> _attemptBiometricUnlock() async {
         _errorMessage = '';
         _isLoading = false;
       });
-      _focusPasskeyField(); 
+      _focusPasskeyField();  // ✅ Focus passkey
     }
   }
 }
@@ -337,24 +314,24 @@ Future<void> _attemptBiometricUnlock() async {
                         ?  SizedBox(
                             height: 14,
                             width: 14,
-                            child:  LoadingAnimationWidget.progressiveDots(
-                              color: Colors.white,
-                              size: 40,
+                            child: JumpingDots(
+                              color: Colors.grey,
+                              numberOfDots: 4,
+                              innerPadding: 4,
                             ),
                           )
-                            : const Text(
+                        : const Text(
                             'Unlock',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: Color.fromARGB(255, 255, 255, 255),
+                              color: Color.fromARGB(255, 206, 206, 206),
                             ),
                           ),
-                      
                   ),
                 ),
 
-                //  Only show if actually available + enrolled
+                // ✅ Only show if actually available + enrolled
                 if (_availableBiometrics.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 16),

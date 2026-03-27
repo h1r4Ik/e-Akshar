@@ -40,13 +40,12 @@ class _AccountBookState extends State<AccountBook> {
       _ledgerSearchQuery = '';
       ledgerSearchController.clear();
     });
+    
   }
 
   Stream<QuerySnapshot> _getLedgersStream() {
-    return _firestore
-        .collection('ledgers')
-        .orderBy('createdAt', descending: true)
-        .snapshots();
+    // Return ledgers without server-side ordering; we'll sort client-side by name A→Z
+    return _firestore.collection('ledgers').snapshots();
   }
 
   @override
@@ -160,10 +159,11 @@ class _AccountBookState extends State<AccountBook> {
           };
         }).toList();
 
+        // Sort ledgers alphabetically by name (A → Z), case-insensitive
         allLedgers.sort((a, b) {
-          final dateA = a['createdAt'] as Timestamp?;
-          final dateB = b['createdAt'] as Timestamp?;
-          return dateB?.compareTo(dateA ?? Timestamp.now()) ?? 0;
+          final nameA = (a['name'] ?? '').toString().toLowerCase();
+          final nameB = (b['name'] ?? '').toString().toLowerCase();
+          return nameA.compareTo(nameB);
         });
 
         final filteredLedgers = snapshot.data!.docs.where((doc) {
@@ -180,6 +180,13 @@ class _AccountBookState extends State<AccountBook> {
             'createdAt': data['createdAt'] as Timestamp?,
           };
         }).toList();
+
+        // Sort filtered results alphabetically by name as well
+        filteredLedgers.sort((a, b) {
+          final nameA = (a['name'] ?? '').toString().toLowerCase();
+          final nameB = (b['name'] ?? '').toString().toLowerCase();
+          return nameA.compareTo(nameB);
+        });
 
         if (_ledgerSearchQuery.isNotEmpty && filteredLedgers.isEmpty) {
           return Center(

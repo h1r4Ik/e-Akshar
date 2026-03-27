@@ -315,6 +315,7 @@ class _BillingState extends State<Billing> {
               ),
             ),
             // Search bar
+            
             Expanded(
                 child: 
                 Container(
@@ -561,10 +562,11 @@ Widget _buildBillsList() {
   String _getCollectionName(String voucherType) {
     switch (voucherType) {
       case 'Sales':
+      return 'bills';
       case 'Purchase':
-      case 'Credit Note':
-      case 'Debit Note':
-        return 'bills';
+      return 'purchases';
+      
+        
       case 'Payment':
       case 'Receipt':
         return 'payments';
@@ -918,7 +920,7 @@ Widget _buildBillsList() {
                       }
                     },
                   onLongPress: () {
-                    if (docId != null && docId.isNotEmpty) {
+                    if (docId.isNotEmpty) {
                       _confirmDeleteVoucher(context, docId, 'Voucher #$voucherNo', collection);
                     } else {
                       CustomSnackBar.show(

@@ -4,16 +4,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
 
-class Settings extends StatefulWidget {
+class SettingsScreen extends StatefulWidget {
     final VoidCallback? onBack;
-  const Settings({super.key,this.onBack});
+  const SettingsScreen({super.key,this.onBack});
 
 
   @override
-  State<Settings> createState() => _Settingstate();
+  State<SettingsScreen> createState() => _SettingsState();
 }
 
-class _Settingstate extends State<Settings> {
+class _SettingsState extends State<SettingsScreen> {
   bool _isEnabled = false; // in your State class
   bool _isAllowed = false; // in your State class
   bool _isMasked = false; // in your State class

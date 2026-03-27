@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:cloud_firestore/cloud_firestore.dart' hide Settings;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/providers/nav_provider.dart';
 import 'package:e_akshar/widget/sidebar.dart';
 import 'package:e_akshar/pages/vouchers.dart';
@@ -12,7 +12,6 @@ import 'package:e_akshar/pages/accountledger.dart';
 import 'package:e_akshar/pages/single_ledger.dart';
 import 'package:e_akshar/pages/settings.dart';
 import 'package:e_akshar/pages/profile.dart';
-
 import 'package:e_akshar/pages/single_group.dart';
 import 'package:e_akshar/pages/multiple_group.dart';
 import 'package:e_akshar/pages/multiple_ledger.dart';
@@ -60,10 +59,13 @@ Future<Map<String, dynamic>?> _fetchVoucherData(
 String _getCollectionName(String voucherType) {
   switch (voucherType) {
     case 'Sales':
-    case 'Purchase':
+    
     case 'Credit Note':
     case 'Debit Note':
       return 'bills';
+
+    case 'Purchase':
+      return 'purchases';
     case 'Payment':
     case 'Receipt':
       return 'payments';
@@ -77,11 +79,8 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
   String? _selectedPdfTitle;
   String? _selectedDocId;
   String? _selectedVoucherType;
-  String? ledgerId;
+   String? ledgerId;
   String? ledgerName;
-
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +90,7 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
 
     // Example: index 7 = "Display" → show Billing list
     //          index 100 = internal "PDF view" page
-    //  DEFAULT: Vouchers screen on startup (index 7)
+    // ✅ DEFAULT: Vouchers screen on startup (index 7)
     if (navProvider.currentIndex == 7 || navProvider.currentIndex == 0) {
 // In DesktopHome _DesktopHomeShellState build method
       content = Billing(
@@ -122,13 +121,12 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
             pdfUrl: _selectedPdfUrl!,
             title: _selectedPdfTitle ?? 'PDF View',
             docId: _selectedDocId,
-            voucherData: snapshot.data, //  Pass fetched data
+            voucherData: snapshot.data, // ✅ Pass fetched data
             onBack: () => navProvider.setIndex(7),
           );
         },
       );
-    }
-    else if(navProvider.currentIndex == 12) {
+    } else if(navProvider.currentIndex == 12) {
       content = AccountBook(
         onLedgerTap: (ledgerId, ledgerName, openingBalance) {
           // Navigate to AccountLedger with data
@@ -149,6 +147,7 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
         openingBalance: 0.0, 
                     onBack: () => navProvider.setIndex(12),// You can pass actual opening balance if needed
       );}
+
       else if(navProvider.currentIndex == 13){
         content = Profile(
          onTap: () => navProvider.setIndex(102),
@@ -157,7 +156,7 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
       }
 
       else if(navProvider.currentIndex == 102){
-        content = Settings(
+        content = SettingsScreen(
           onBack: () =>navProvider.setIndex(13),
         );
       }
@@ -173,7 +172,7 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
             case 5:
               return MultipleGroup();
             case 6:
-              final params = Provider.of<NavProvider>(context).params;
+               final params = Provider.of<NavProvider>(context).params;
               final voucherData = params != null ? params['voucherData'] as Map<String, dynamic>? : null;
               final voucherId = params != null ? params['voucherId'] as String? : null;
               final voucherType = voucherData != null ? voucherData['voucherType']?.toString() ?? '' : '';
@@ -181,9 +180,9 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
                 voucherType: voucherType,
                 voucherId: voucherId,
                 voucherData: voucherData,
-                onBack: params != null
+                   onBack: params != null
                     ? () => Provider.of<NavProvider>(context, listen: false).setIndex(100)
-                    : null,
+                    : null, 
               );
             case 7:
               return Billing();

@@ -47,10 +47,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late FocusNode _rootFocusNode;
   DateTime? _pausedAt;
   // Adjust lock delay as needed
-  final Duration _lockDelay = const Duration(seconds: 30);
+  final Duration _lockDelay = const Duration(seconds: 60);
   // Foreground inactivity timer (locks when app is idle in foreground)
   Timer? _inactivityTimer;
-  final Duration _inactivityDelay = const Duration(seconds: 30);
+  final Duration _inactivityDelay = const Duration(seconds: 120);
 
   void _handleUnlock() {
     setState(() {
@@ -200,7 +200,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 return await _confirmExit(context);
               },
               child: widget.isLoggedIn
-                  ? (!_isUnlocked ? PasskeyLock(onUnlock: _handleUnlock) : const ResponsiveHome())
+                  ? Stack(
+                      children: [
+                        const ResponsiveHome(),
+                        // Show PasskeyLock as an overlay when locked so the underlying
+                        // app state (navigation, scroll, forms) remains intact.
+                        if (!_isUnlocked) PasskeyLock(onUnlock: _handleUnlock),
+                      ],
+                    )
                   : const LogIn(),
             ),
           );

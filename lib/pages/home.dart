@@ -936,7 +936,7 @@ class _HomeState extends State<Home> {
                             context,
                             MaterialPageRoute(
                               builder: (context) =>
-                                  const AddVoucher(startWithPurchase: true,),
+                                  const AddVoucher(),
                             ),
                           );
                         },
