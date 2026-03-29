@@ -44,6 +44,8 @@ class _AddPaymentState extends State<AddPayment> {
   String _selectedBillId = '';
   Timestamp updatedAt = Timestamp.now();
 
+  late TextEditingController _updatedAtController;
+
   List<Map<String, dynamic>> _ledgers = [];
   List<Map<String, dynamic>> _pendingBills = [];
   bool _isLoadingClients = true;
@@ -59,6 +61,8 @@ class _AddPaymentState extends State<AddPayment> {
     super.initState();
 
     _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
+
+    _updatedAtController = TextEditingController(text: _formatUpdatedAt());
 
     _loadLedgers().then((_) async {
       if (isEditMode && widget.paymentData != null) {
@@ -123,6 +127,7 @@ class _AddPaymentState extends State<AddPayment> {
     );
     setState(() {
       updatedAt = Timestamp.fromDate(combined);
+      _updatedAtController.text = _formatUpdatedAt();
     });
   }
 
@@ -329,6 +334,8 @@ static String formatCityPinState({
     _remarksController.text = data['remarks'] ?? '';
     _selectedPaymentMode = data['paymentMode'] ?? 'Cash';
     updatedAt = data['updatedAt'] ?? Timestamp.now();
+    // Keep the editable controller in sync when loading existing data
+    _updatedAtController.text = _formatUpdatedAt();
     _selectedParentFolder = data['parentFolder'] ?? 'Uncategorized';
     _selectedBillId = data['billId'] ?? '';
   }
@@ -398,7 +405,7 @@ static String formatCityPinState({
         'remarks': _remarksController.text,
         'voucherType': 'Payment',
         'parentFolder': _selectedParentFolder,
-        'updatedAt': DateTime.now(),
+        'updatedAt': updatedAt,
       };
 
       String paymentDocId;
@@ -505,6 +512,7 @@ static String formatCityPinState({
     _remarksController.dispose();
     _clientGstinController.dispose();
     _clientAddressController.dispose();
+    _updatedAtController.dispose();
     super.dispose();
   }
 
@@ -596,39 +604,45 @@ static String formatCityPinState({
                             ),
                           ),
                         ],
-                          const SizedBox(height: 8),
-                          // Editable Receipt generated at (date + time) used for PDF
-                          Row(
-                            children: [
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: _selectUpdatedAt,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEFEFEF),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: const Color(0xFF8DC6FB), width: 1.0),
-                                    ),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text('Receipt generated at', style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 13)),
-                                        Row(
-                                          children: [
-                                            Text(_formatUpdatedAt(), style: AppWidget.boldTextFieldStyle().copyWith(fontSize: 13)),
-                                            const SizedBox(width: 8),
-                                            Icon(Icons.edit, size: 18, color: Colors.grey[700]),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
+                      ),
+                          const SizedBox(height: 16),
+                      // Editable Receipt generated at (date + time) used for PDF
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _updatedAtController,
+                              decoration: InputDecoration(
+                                labelText: 'Receipt Generation time',
+                                filled: true,
+                                fillColor: const Color(0xFFEFEFEF),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFF8DC6FB),
+                                    width: 1.0,
                                   ),
                                 ),
+                                suffixIcon: IconButton(
+                                  icon: const Icon(Icons.calendar_today),
+                                  onPressed: _selectUpdatedAt,
+                                ),
                               ),
-                            ],
+                              onFieldSubmitted: (value) {
+                                try {
+                                  final dt = DateFormat('dd/MM/yyyy HH:mm').parseStrict(value);
+                                  setState(() {
+                                    updatedAt = Timestamp.fromDate(dt);
+                                  });
+                                } catch (e) {
+                                  // ignore parse errors; keep previous value
+                                }
+                              },
+                            ),
                           ),
+                        ],
                       ),
+                    
                       const SizedBox(height: 16),
 
                       //  ledger AUTOCOMPLETE (Auto-fetch details)

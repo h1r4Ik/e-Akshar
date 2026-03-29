@@ -123,8 +123,9 @@ Future<void> _loadAndEditPurchase() async {
           .get();
       int nextNumber = 1;
       if (snapshot.docs.isNotEmpty) {
-        final lastNo = snapshot.docs.first.data()['purchaseNo']?.toString() ?? '0';
-        nextNumber = int.tryParse(lastNo) ?? 0 + 1;
+        final lastNoStr = snapshot.docs.first.data()['purchaseNo']?.toString() ?? '0';
+        final lastNo = int.tryParse(lastNoStr) ?? 0;
+        nextNumber = lastNo + 1;
       }
       voucherNoController.text = nextNumber.toString().padLeft(3, '0');
     } catch (e) {
@@ -152,12 +153,13 @@ Future<void> _loadAndEditPurchase() async {
   }
 
 Future<void> _savePurchase() async {
-  if (!_formKey.currentState!.validate() || pdfNameController.text.isEmpty) {
-       CustomSnackBar.show(
-                                  context,
-                                  message: 'Please fill required fields',
-                                  type: SnackBarType.info,
-                                );
+  if (!_formKey.currentState!.validate() ||
+      (_selectedFile != null && pdfNameController.text.isEmpty)) {
+    CustomSnackBar.show(
+      context,
+      message: 'Please fill required fields',
+      type: SnackBarType.info,
+    );
     return;
   }
 
@@ -214,7 +216,26 @@ Future<void> _savePurchase() async {
 
     // Optionally navigate back if you are on a page that opens this form
     if (mounted) {
-      Navigator.of(context).maybePop(); // or Navigator.pop(context);
+      // Clear the form so the user can add another purchase without
+      // navigating back to the previous screen.
+      setState(() {
+        _isEditing = false;
+        _purchaseId = null;
+        voucherNoController.clear();
+        dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
+        supplierNameController.clear();
+        amountController.clear();
+        remarksController.clear();
+        pdfNameController.clear();
+        _selectedFile = null;
+        _previewPath = null;
+        _showPreview = false;
+        selectedLedgerId = '';
+        parentFolder = '';
+      });
+
+      // Prepare next voucher number for a new entry
+      await _getNextVoucherNumber();
     }
   } catch (e) {
     if (mounted) {
@@ -380,7 +401,7 @@ Future<void> _savePurchase() async {
                     label: Text(_selectedFile == null ? 'Upload Invoice' : _selectedFile!.path.split('/').last),
                     style: OutlinedButton.styleFrom(padding: const EdgeInsets.all(16)),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 16),
                   if (_selectedFile != null)
                     TextFormField(
                       controller: pdfNameController,

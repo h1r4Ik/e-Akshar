@@ -79,14 +79,22 @@ class Product {
   }
 
   Map<String, String> toMap() {
+    final desc = descriptionController.text.trim();
+    final hsn = hsnController.text.trim();
+    final qty = qtyController.text.trim();
+    final box = boxController.text.trim();
+    final discount = discountIntController.text.trim();
+    final rate = rateController.text.trim();
+    final amount = amountController.text.trim();
+
     return {
-      'description': descriptionController.text,
-      'hsn': hsnController.text,
-      'qty': qtyController.text,
-      'box': boxController.text,
-      'discountInt': discountIntController.text,
-      'rate': rateController.text,
-      'amount': amountController.text,
+      'description': desc,
+      'hsn': hsn,
+      'qty': qty.isNotEmpty ? qty : '0',
+      'box': box,
+      'discountInt': discount.isNotEmpty ? discount : '0',
+      'rate': rate.isNotEmpty ? rate : '0',
+      'amount': amount.isNotEmpty ? amount : '0',
     };
   }
 }
@@ -669,6 +677,7 @@ class _AddBillsState extends State<AddBills> {
     _lrNoController.text = (data['lrNo'] ?? '').toString();
     _dateController.text = (data['date'] ?? '').toString();
     _partyController.text = (data['party'] ?? '').toString();
+    _selectedFormat = data['billFormat'] ?? 1;
 
     _clientNameController.text = (data['clientName'] ??
             data['partyName'] ??
@@ -806,6 +815,7 @@ class _AddBillsState extends State<AddBills> {
           (p) =>
               p.descriptionController.text.trim().isNotEmpty ||
               p.qtyController.text.trim().isNotEmpty ||
+              p.discountIntController.text.trim().isNotEmpty ||
               p.rateController.text.trim().isNotEmpty,
         )
         .toList();
@@ -1430,7 +1440,7 @@ class _AddBillsState extends State<AddBills> {
 
   //   try {
   //     // Save bytes to temp file (required for v1.1.0 API)
-  //     final tempDir = await getTemporaryDirectory();
+  //     final tempDir = await Directory.systemTemp.createTemp('pdf_ocr');
   //     final tempPdf = File('${tempDir.path}/temp_invoice.pdf');
   //     await tempPdf.writeAsBytes(pdfBytes);
 
@@ -1448,6 +1458,87 @@ class _AddBillsState extends State<AddBills> {
   //     return '';
   //   }
   // }
+
+    /// OCR PDF pages using on-device Google ML Kit text recognizer as a fallback
+    // Future<String> _ocrPdfWithMlKit(File pdfFile) async {
+    //   try {
+    //     final doc = await pdf_render.PdfDocument.openFile(pdfFile.path);
+    //     final buffer = StringBuffer();
+    //     final tempDir = Directory.systemTemp;
+
+    //     final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
+
+    //     for (int i = 1; i <= doc.pageCount; i++) {
+    //       final page = await doc.getPage(i);
+
+    //       // Render page as image bytes
+    //       final pageImage = await page.render(
+    //         width: (page.width is int) ? page.width as int : (page.width?.toInt() ?? 0),
+    //         height: (page.height is int) ? page.height as int : (page.height?.toInt() ?? 0),
+    //       );
+
+    //       if (pageImage == null) {
+    //         try {
+    //           await page.dispose();
+    //         } catch (_) {}
+    //         continue;
+    //       }
+
+    //       // Convert rendered page to PNG bytes via ui.Image
+    //       try {
+    //         final uiImage = await pageImage.createImage();
+    //         final byteData = await uiImage.toByteData(format: ui.ImageByteFormat.png);
+    //         final imgBytes = byteData?.buffer.asUint8List() ?? Uint8List(0);
+
+    //         if (imgBytes.isEmpty) {
+    //           try {
+    //             uiImage.dispose();
+    //           } catch (_) {}
+    //           try {
+    //             await page.dispose();
+    //           } catch (_) {}
+    //           continue;
+    //         }
+
+    //         final tmpFile = File(
+    //             '${tempDir.path}/ocr_page_${DateTime.now().millisecondsSinceEpoch}_$i.png');
+    //         await tmpFile.writeAsBytes(imgBytes, flush: true);
+
+    //         final inputImage = InputImage.fromFilePath(tmpFile.path);
+    //         final recognized = await textRecognizer.processImage(inputImage);
+    //         buffer.writeln('\n--- OCR PAGE $i ---\n');
+    //         buffer.writeln(recognized.text);
+
+    //         // cleanup
+    //         try {
+    //           await tmpFile.delete();
+    //         } catch (_) {}
+    //         try {
+    //           uiImage.dispose();
+    //         } catch (_) {}
+    //         try {
+    //           await page.dispose();
+    //         } catch (_) {}
+    //       } catch (e) {
+    //         try {
+    //           await page.dispose();
+    //         } catch (_) {}
+    //         debugPrint('Image conversion error on page $i: $e');
+    //         continue;
+    //       }
+    //     }
+
+    //     await textRecognizer.close();
+    //     try {
+    //       await doc.dispose();
+    //     } catch (_) {}
+
+    //     return buffer.toString();
+    //   } catch (e) {
+    //     debugPrint('ML Kit OCR error: $e');
+    //     return '';
+    //   }
+    // }
 
 Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
   try {

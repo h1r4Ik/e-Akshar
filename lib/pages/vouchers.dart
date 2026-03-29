@@ -260,7 +260,7 @@ class _BillingState extends State<Billing> {
                   ),
                   onChanged: (value) {
                     if (mounted) {
-                      setState(() => searchQuery = value.toLowerCase());
+                      setState(() => searchQuery = value.trim().toLowerCase());
                     }
                   },
                 ),
@@ -468,9 +468,10 @@ Widget _buildBillsList() {
                         '')
                     .toString()
                     .toLowerCase();
-                final clientName = voucher['clientName']?.toString() ??
-                    voucher['party']?.toString() ??
-                    'Unknown';
+                final clientName = (voucher['clientName']?.toString() ??
+                        voucher['party']?.toString() ??
+                        'Unknown')
+                    .toLowerCase();
                 return voucherNo.contains(searchQuery) ||
                     clientName.contains(searchQuery);
               }).toList();

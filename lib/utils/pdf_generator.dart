@@ -205,6 +205,7 @@ static Future<void> generateAndOpenPdf({
               billFormat: billFormat,
               startingIndex: isForcedLastPage ? products.length : startingIndex,
               minHeight: 260,
+              
             ),
 
             if (!isLastPage)
@@ -816,8 +817,8 @@ final displayProducts = [
                   height: 30,
                   alignment: pw.Alignment.center,
                   child: pw.Text(
-                    product['rate'] ?? '',
-                    style: pw.TextStyle(fontSize: FontWidget.getRateSize(product['rate'] ?? '', 11, 7)),
+                    (product['rate'] ?? '').toString(),
+                    style: pw.TextStyle(fontSize: FontWidget.getRateSize((product['rate'] ?? '').toString(), 11, 7)),
                   ),
                 );
               }),
@@ -838,8 +839,8 @@ final displayProducts = [
                   height: 30,
                   alignment: pw.Alignment.center,
                   child: pw.Text(
-                    product['discount'] ?? '',
-                    style: pw.TextStyle(fontSize: FontWidget.getRateSize(product['disocunt'] ?? '', 11, 7)),
+                    (product['discountInt'] ?? '').toString(),
+                    style: pw.TextStyle(fontSize: FontWidget.getRateSize((product['discountInt'] ?? '').toString(), 11, 7)),
                   ),
                 );
               }),
