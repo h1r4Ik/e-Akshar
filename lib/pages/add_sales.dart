@@ -17,7 +17,6 @@ import 'dart:math' as math;
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:ui';
-// import 'package:pdf_ocr/pdf_ocr.dart';
 
 class ApiKeyManager {
   static final ApiKeyManager _instance = ApiKeyManager._internal();
@@ -1540,6 +1539,138 @@ class _AddBillsState extends State<AddBills> {
     //   }
     // }
 
+// Future<String> _ocrPdfStrong(File pdfFile) async {
+//   try {
+//     final doc = await pdf_render.PdfDocument.openFile(pdfFile.path);
+//     final buffer = StringBuffer();
+//     final tempDir = Directory.systemTemp;
+
+//     for (int i = 1; i <= doc.pageCount; i++) {
+//       final page = await doc.getPage(i);
+//       try {
+//         final pageImage = await page.render(
+//           width: 2480,
+//           height: (page.height?.toInt() ?? 3508),
+//           format: pdf_render.PdfPageImageFormat.png,
+//         );
+
+//         if (pageImage == null) {
+//           try {
+//             await page.dispose();
+//           } catch (_) {}
+//           continue;
+//         }
+
+//         final bytes = pageImage.bytes;
+//         if (bytes == null || bytes.isEmpty) {
+//           try {
+//             await page.dispose();
+//           } catch (_) {}
+//           continue;
+//         }
+
+//         final tmpFile = File('${tempDir.path}/ocr_page_${DateTime.now().millisecondsSinceEpoch}_$i.png');
+//         await tmpFile.writeAsBytes(bytes, flush: true);
+
+//         // On desktop try local tesseract CLI first
+//         if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+//           try {
+//             final proc = await Process.start('tesseract', [tmpFile.path, 'stdout', '-l', 'eng']);
+//             final out = await proc.stdout.transform(const Utf8Decoder()).join();
+//             final err = await proc.stderr.transform(const Utf8Decoder()).join();
+//             final exit = await proc.exitCode;
+//             if (exit == 0 && out.trim().isNotEmpty) {
+//               buffer.writeln('\n--- OCR PAGE $i (tesseract) ---\n');
+//               buffer.writeln(out);
+//               try {
+//                 await tmpFile.delete();
+//               } catch (_) {}
+//               try {
+//                 await page.dispose();
+//               } catch (_) {}
+//               continue;
+//             } else {
+//               debugPrint('Tesseract returned exit $exit; err=$err');
+//             }
+//           } catch (e) {
+//             debugPrint('Tesseract call failed: $e');
+//           }
+//         }
+
+//         // Fallback: Google Cloud Vision OCR via REST (cross-platform)
+//         String? visionText;
+//         for (int attempt = 0; attempt < ApiKeyManager()._apiKeys.length; attempt++) {
+//           try {
+//             final apiKey = ApiKeyManager().getNextKey();
+//             final imgBase64 = base64Encode(bytes);
+//             final body = {
+//               'requests': [
+//                 {
+//                   'image': {'content': imgBase64},
+//                   'features': [
+//                     {'type': 'DOCUMENT_TEXT_DETECTION', 'maxResults': 1}
+//                   ]
+//                 }
+//               ]
+//             };
+
+//             final resp = await http.post(
+//               Uri.parse('https://vision.googleapis.com/v1/images:annotate?key=$apiKey'),
+//               headers: {'Content-Type': 'application/json'},
+//               body: jsonEncode(body),
+//             );
+
+//             if (resp.statusCode == 200) {
+//               final Map<String, dynamic> j = jsonDecode(resp.body);
+//               final r = j['responses']?[0];
+//               final text = r?['fullTextAnnotation']?['text'] as String? ??
+//                   (r?['textAnnotations'] != null && r['textAnnotations'].isNotEmpty ? r['textAnnotations'][0]['description'] as String? : null);
+//               if (text != null && text.trim().isNotEmpty) {
+//                 visionText = text;
+//                 break;
+//               }
+//             } else if (resp.statusCode == 429) {
+//               ApiKeyManager().markExhausted(apiKey);
+//               continue;
+//             } else {
+//               debugPrint('Vision API error ${resp.statusCode}: ${resp.body}');
+//             }
+//           } catch (e) {
+//             debugPrint('Vision attempt failed: $e');
+//           }
+//         }
+
+//         if (visionText != null && visionText.trim().isNotEmpty) {
+//           buffer.writeln('\n--- OCR PAGE $i (vision) ---\n');
+//           buffer.writeln(visionText);
+//         }
+
+//         try {
+//           await tmpFile.delete();
+//         } catch (_) {}
+//         try {
+//           await page.dispose();
+//         } catch (_) {}
+//       } catch (e) {
+//         try {
+//           await page.dispose();
+//         } catch (_) {}
+//         debugPrint('Page render / OCR error on page $i: $e');
+//         continue;
+//       }
+//     }
+
+//     try {
+//       await doc.dispose();
+//     } catch (_) {}
+
+//     return buffer.toString();
+//   } catch (e) {
+//     debugPrint('Strong OCR error: $e');
+//     return '';
+//   }
+// }
+
 Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
   try {
     // Extract text from PDF - ALL PAGES
@@ -1567,6 +1698,23 @@ Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
     debugPrint('📝 Total extracted text length: ${pdfText.length} chars');
     debugPrint(
         '📝 First 500 chars: ${pdfText.substring(0, pdfText.length > 500 ? 500 : pdfText.length)}');
+
+    // If text extraction returned very little or empty text, run strong OCR fallback
+    final cleaned = pdfText.replaceAll(RegExp(r"\s+"), '');
+    // if (cleaned.length < 120) {
+    //   debugPrint('⚠️ PDF text appears empty or too short — running strong OCR fallback');
+    //   try {
+    //     final ocrText = await _ocrPdfStrong(pdfFile);
+    //     if (ocrText.trim().isNotEmpty) {
+    //       pdfText = '$pdfText\n--- OCR Fallback ---\n$ocrText';
+    //       debugPrint('✅ OCR fallback added ${ocrText.length} chars');
+    //     } else {
+    //       debugPrint('⚠️ OCR fallback produced no text');
+    //     }
+    //   } catch (e) {
+    //     debugPrint('OCR fallback error: $e');
+    //   }
+    // }
 
     Map<String, dynamic>? aiResult;
     int maxRetries = 5;
@@ -1674,20 +1822,24 @@ for (var p in jsonProducts) {
     firstDiscountInt = discountInt;
   } else if (discountInt != firstDiscountInt) {
     allDiscountsSame = false;
+    _selectedFormat = 2; // Switch to format 2 if discounts differ
     break;  
   }
 }
+
+        // If all products share the same per-item discount (and it's non-zero),
+        // treat that as the overall invoice discount and zero out per-item discounts.
+        if (allDiscountsSame && firstDiscountInt != null && firstDiscountInt != '0') {
+          extractedDiscount = firstDiscountInt;
+          _selectedFormat = 1;
+        }
 
         for (var p in jsonProducts) {
 
           final description = (p['description'] ?? '').toString().trim();
           final qty = (p['qty'] ?? '0').toString().trim();
           final rate = (p['rate'] ?? '0').toString().trim();
-          final discountInt =  (p['discountInt']?? '0').toString().trim();
-
-          if(discountInt != '0'){
-            extractedDiscount = '0';
-          }
+          final discountInt = (p['discountInt'] ?? '0').toString().trim();
 
           // Check if product is valid (non-empty description and non-zero values)
           if (description.isEmpty ||
@@ -1749,7 +1901,7 @@ for (var p in jsonProducts) {
             'qty': qty,
             'box': (p['box'] ?? '').toString(),
             'rate': rate,
-            'discountInt': discountInt,
+            'discountInt': (allDiscountsSame && firstDiscountInt != null && firstDiscountInt != '0') ? '0' : discountInt,
             'amount': (p['amount'] ?? '0').toString(),
           });
         }
