@@ -43,3 +43,10 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+lib/pages/passkey_lock.dart
+lib/main.dart
+android/build/reports/problems/problems-report.html
+android/app/src/main/kotlin/com/example/e_akshar/MainActivity.kt
+android/app/build.gradle.kts
+pubspec.yaml
+pubspec.lock
