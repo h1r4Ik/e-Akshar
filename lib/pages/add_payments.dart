@@ -44,6 +44,8 @@ class _AddPaymentState extends State<AddPayment> {
   String _selectedBillId = '';
   Timestamp updatedAt = Timestamp.now();
 
+  late TextEditingController _updatedAtController;
+
   List<Map<String, dynamic>> _ledgers = [];
   List<Map<String, dynamic>> _pendingBills = [];
   bool _isLoadingClients = true;
@@ -59,6 +61,8 @@ class _AddPaymentState extends State<AddPayment> {
     super.initState();
 
     _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
+
+    _updatedAtController = TextEditingController(text: _formatUpdatedAt());
 
     _loadLedgers().then((_) async {
       if (isEditMode && widget.paymentData != null) {
@@ -86,6 +90,44 @@ class _AddPaymentState extends State<AddPayment> {
       } else {
         _getNextVoucherNumber();
       }
+    });
+  }
+
+  String _formatUpdatedAt() {
+    try {
+      final dt = updatedAt.toDate();
+      return DateFormat('dd/MM/yyyy HH:mm').format(dt);
+    } catch (e) {
+      return DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
+    }
+  }
+
+  Future<void> _selectUpdatedAt() async {
+    final initial = updatedAt.toDate();
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (pickedDate == null) return;
+
+    final pickedTime = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (pickedTime == null) return;
+
+    final combined = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+    setState(() {
+      updatedAt = Timestamp.fromDate(combined);
+      _updatedAtController.text = _formatUpdatedAt();
     });
   }
 
@@ -292,6 +334,8 @@ static String formatCityPinState({
     _remarksController.text = data['remarks'] ?? '';
     _selectedPaymentMode = data['paymentMode'] ?? 'Cash';
     updatedAt = data['updatedAt'] ?? Timestamp.now();
+    // Keep the editable controller in sync when loading existing data
+    _updatedAtController.text = _formatUpdatedAt();
     _selectedParentFolder = data['parentFolder'] ?? 'Uncategorized';
     _selectedBillId = data['billId'] ?? '';
   }
@@ -361,7 +405,7 @@ static String formatCityPinState({
         'remarks': _remarksController.text,
         'voucherType': 'Payment',
         'parentFolder': _selectedParentFolder,
-        'updatedAt': DateTime.now(),
+        'updatedAt': updatedAt,
       };
 
       String paymentDocId;
@@ -468,6 +512,7 @@ static String formatCityPinState({
     _remarksController.dispose();
     _clientGstinController.dispose();
     _clientAddressController.dispose();
+    _updatedAtController.dispose();
     super.dispose();
   }
 
@@ -560,6 +605,44 @@ static String formatCityPinState({
                           ),
                         ],
                       ),
+                          const SizedBox(height: 16),
+                      // Editable Receipt generated at (date + time) used for PDF
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _updatedAtController,
+                              decoration: InputDecoration(
+                                labelText: 'Receipt Generation time',
+                                filled: true,
+                                fillColor: const Color(0xFFEFEFEF),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFF8DC6FB),
+                                    width: 1.0,
+                                  ),
+                                ),
+                                suffixIcon: IconButton(
+                                  icon: const Icon(Icons.calendar_today),
+                                  onPressed: _selectUpdatedAt,
+                                ),
+                              ),
+                              onFieldSubmitted: (value) {
+                                try {
+                                  final dt = DateFormat('dd/MM/yyyy HH:mm').parseStrict(value);
+                                  setState(() {
+                                    updatedAt = Timestamp.fromDate(dt);
+                                  });
+                                } catch (e) {
+                                  // ignore parse errors; keep previous value
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    
                       const SizedBox(height: 16),
 
                       //  ledger AUTOCOMPLETE (Auto-fetch details)
@@ -717,8 +800,9 @@ static String formatCityPinState({
                         ))
                       else if (_pendingBills.isNotEmpty) ...[
                         DropdownButtonFormField<String>(
-                          initialValue:
-                              _selectedBillId.isEmpty ? null : _selectedBillId,
+                          initialValue: _pendingBills.any((b) => (b['id']?.toString() ?? '') == _selectedBillId)
+                            ? _selectedBillId
+                            : '',
                           borderRadius: BorderRadius.circular(25),
                           decoration: InputDecoration(
                             labelText: 'Against Bill (Optional)',

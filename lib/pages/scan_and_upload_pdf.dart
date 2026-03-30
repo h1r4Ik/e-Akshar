@@ -7,6 +7,7 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
+import 'package:image/image.dart' as img_pkg;
 import 'package:device_info_plus/device_info_plus.dart';
 
 class ScanAndUploadPdf extends StatefulWidget {
@@ -107,10 +108,31 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
     try {
       final pdf = pw.Document();
       for (var imagePath in imagePaths) {
-        final image = pw.MemoryImage(File(imagePath).readAsBytesSync());
-        pdf.addPage(pw.Page(
-            pageFormat: PdfPageFormat.a4,
-            build: (pw.Context context) => pw.Image(image)));
+        try {
+          final raw = File(imagePath).readAsBytesSync();
+          final decoded = img_pkg.decodeImage(raw);
+          if (decoded == null) continue;
+
+          // Convert to grayscale to match MS365 scanning output
+          final gray = img_pkg.grayscale(decoded);
+
+          // Resize to A4 @ 300 DPI for better OCR: A4 ~ 2480 x 3508 px
+          final resized = img_pkg.copyResize(gray, width: 2480);
+
+          final pngBytes = img_pkg.encodePng(resized);
+          final image = pw.MemoryImage(pngBytes);
+
+          pdf.addPage(pw.Page(
+              pageFormat: PdfPageFormat.a4,
+              build: (pw.Context context) => pw.Center(
+                  child: pw.Image(image, fit: pw.BoxFit.contain))));
+        } catch (e) {
+          // Fallback: embed original if processing fails
+          final image = pw.MemoryImage(File(imagePath).readAsBytesSync());
+          pdf.addPage(pw.Page(
+              pageFormat: PdfPageFormat.a4,
+              build: (pw.Context context) => pw.Image(image)));
+        }
       }
 
       final pdfBytes = await pdf.save();

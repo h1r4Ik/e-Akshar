@@ -765,9 +765,9 @@ class _AccountLedgerState extends State<AccountLedger> {
         allEntries.add({
           'date': data['date']?.toString() ?? '',
           'sortDate': _parseDate(data['date']?.toString() ?? ''),
-          'voucherNo': data['voucherNo']?.toString() ?? 'N/A',
+          'voucherNo': data['recieptNo']?.toString() ?? 'N/A',
           'description': _getVoucherDescription(
-              voucherType, data['voucherNo']?.toString()),
+              voucherType, data['recieptNo']?.toString()),
           'voucherType': voucherType,
           'debit': isCredit ? 0.0 : amount,
           'credit': isCredit ? amount : 0.0,
