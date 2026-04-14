@@ -1,14 +1,15 @@
 name: Windows Build
+
 on:
   push:
     branches: [ master ] # Runs every time you push to the main branch
 
 jobs:
-  build:
+  build-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      
+
       - name: Install Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -23,8 +24,30 @@ jobs:
       - name: Build Windows
         run: flutter build windows --release
 
-      - name: Upload Build
+      - name: Upload Windows Build
         uses: actions/upload-artifact@v4
         with:
           name: windows-exe
           path: build/windows/x64/runner/Release/
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Build Android APK
+        run: flutter build apk --release
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
