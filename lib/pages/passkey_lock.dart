@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:local_auth/local_auth.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 
@@ -17,21 +17,23 @@ class PasskeyLock extends StatefulWidget {
 class _PasskeyLockState extends State<PasskeyLock> {
   final TextEditingController _passkeyController = TextEditingController();
   final FocusNode _passkeyFocusNode = FocusNode();
-    final bool _hasUserInteracted = false; 
   String _errorMessage = '';
   bool _isLoading = false;
   final bool _showPasskey = false;
   final LocalAuthentication _localAuth = LocalAuthentication();
   bool _isBiometricAvailable = false;
   List<BiometricType> _availableBiometrics = [];
+  bool _prefsBiometricEnabled = false;
 
   @override
   void initState() {
     super.initState();
-    _checkBiometricAvailability();
-    
     _passkeyController.addListener(() => _onPasskeyChanged());
-     _checkBiometricAvailability().then((_) => _autoAttemptBiometric());
+    _checkBiometricAvailability().then((_) {
+      if (mounted) {
+        _autoAttemptBiometric();
+      }
+    });
    WidgetsBinding.instance.addPostFrameCallback((_) => _focusPasskeyField());
   }
 
@@ -54,6 +56,7 @@ bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
     try {
       final prefs = await SharedPreferences.getInstance();
       final biometricEnabled = prefs.getBool('biometricEnabled') ?? false;
+      if (mounted) setState(() => _prefsBiometricEnabled = biometricEnabled);
       
       if (biometricEnabled && _availableBiometrics.isNotEmpty) {
         if (mounted) await _attemptBiometricUnlock();
@@ -121,7 +124,6 @@ Future<void> _attemptBiometricUnlock() async {
     switch (e.code) {
       case 'userCanceled':
       case 'authInterrupted':
-        // ✅ CANCEL: No error, just focus passkey
         errorMsg = '';
         break;
       case 'notEnrolled':
@@ -134,15 +136,17 @@ Future<void> _attemptBiometricUnlock() async {
         errorMsg = 'Set device passcode first';
         break;
       default:
-        errorMsg = 'Biometrics unavailable';
+        errorMsg = '';
     }
     
     if (mounted) {
       setState(() {
         _errorMessage = errorMsg;
         _isLoading = false;
+         _focusPasskeyField(); 
       });
       if (errorMsg.isEmpty) {
+        _isLoading = false;
         _focusPasskeyField();  // ✅ Auto-focus on cancel
       }
     }
@@ -151,6 +155,7 @@ Future<void> _attemptBiometricUnlock() async {
     if (mounted) {
       setState(() {
         _errorMessage = '';
+        
         _isLoading = false;
       });
       _focusPasskeyField();  // ✅ Focus passkey
@@ -298,6 +303,9 @@ Future<void> _attemptBiometricUnlock() async {
                     ),
                   ),
 
+                // Debug info to diagnose biometric availability
+               
+
                 const SizedBox(height: 20),
 
                 SizedBox(
@@ -311,21 +319,13 @@ Future<void> _attemptBiometricUnlock() async {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     child: _isLoading
-                        ?  SizedBox(
-                            height: 14,
-                            width: 14,
-                            child: JumpingDots(
-                              color: Colors.grey,
-                              numberOfDots: 4,
-                              innerPadding: 4,
-                            ),
-                          )
+                        ?  LoadingAnimationWidget.progressiveDots(color:const Color.fromARGB(255, 30, 45, 95), size: 35)
                         : const Text(
                             'Unlock',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color: Color.fromARGB(255, 206, 206, 206),
+                              color: Color.fromARGB(255, 255, 255, 255),
                             ),
                           ),
                   ),

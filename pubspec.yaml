@@ -1,7 +1,7 @@
 name: e_akshar
 description: "A project for efficient data management of an small business enterprise"
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.1.11
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -29,7 +29,6 @@ dependencies:
   syncfusion_flutter_pdfviewer: ^32.1.25
   flutter_doc_scanner: ^0.0.18
   syncfusion_flutter_pdf: 32.1.25
-  pdf_render: ^1.4.5
   excel: ^4.0.6
   dio: ^5.5.0+1
   url_launcher: ^6.3.1

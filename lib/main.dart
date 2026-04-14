@@ -1,5 +1,6 @@
 import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/pages/vouchers.dart';
 import 'package:e_akshar/pages/single_ledger.dart';
@@ -23,10 +24,10 @@ import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:e_akshar/services/temp_file_helper.dart';
 import 'dart:async';
-// or correct path
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-    await cleanupOldTempPdfs();
+  await cleanupOldTempPdfs();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 
   SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -46,17 +47,28 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   bool _isUnlocked = false;
   late FocusNode _rootFocusNode;
   DateTime? _pausedAt;
-  // Adjust lock delay as needed
-  final Duration _lockDelay = const Duration(seconds: 60);
-  // Foreground inactivity timer (locks when app is idle in foreground)
+  final Duration _pauseLockDelay = const Duration(seconds: 180);
+  Timer? _pauseLockTimer;
   Timer? _inactivityTimer;
-  final Duration _inactivityDelay = const Duration(seconds: 120);
+  final Duration _inactivityDelay = const Duration(seconds: 500);
+  DateTime _lastActivity = DateTime.now();
+  Timer? _debugTimer;
 
   void _handleUnlock() {
-    setState(() {
-      _isUnlocked = true;
-    });
-    _startInactivityTimer();
+    if (!_isUnlocked) {
+      if (kDebugMode) {
+        debugPrint('[Lock] Unlocking app and starting inactivity timer');
+      }
+      setState(() {
+        _isUnlocked = true;
+      });
+      _lastActivity = DateTime.now();
+      _startInactivityTimer();
+    } else {
+      if (kDebugMode) {
+        debugPrint('[Lock] Unlock called but app already unlocked; skipping');
+      }
+    }
   }
 
   @override
@@ -64,12 +76,29 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _rootFocusNode = FocusNode();
+    if (widget.isLoggedIn) {
+      _isUnlocked = false;
+    } else {
+      _isUnlocked = true;
+    }
+
+    if (kDebugMode) {
+      _debugTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (_isUnlocked) {
+          final elapsed = DateTime.now().difference(_lastActivity);
+          debugPrint(
+              '[Timer] periodic check: ${elapsed.inSeconds}s since last activity');
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _cancelInactivityTimer();
+    _pauseLockTimer?.cancel();
+    _debugTimer?.cancel();
     _rootFocusNode.dispose();
     super.dispose();
   }
@@ -77,31 +106,55 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
-      // Record when app went away
+
+    if (!widget.isLoggedIn) return;
+
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
       _pausedAt = DateTime.now();
+      if (_isUnlocked) {
+        if (kDebugMode) {
+          debugPrint(
+              '[Lock] App paused/inactive. Starting ${_pauseLockDelay.inMilliseconds}ms lock timer.');
+        }
+        _pauseLockTimer = Timer(_pauseLockDelay, () {
+          if (mounted && _isUnlocked) {
+            if (kDebugMode) {
+              debugPrint('[Lock] Pause-lock timer fired. Locking app.');
+            }
+            setState(() {
+              _isUnlocked = false;
+            });
+          }
+        });
+      }
+      _cancelInactivityTimer();
     } else if (state == AppLifecycleState.resumed) {
-      // Lock if been away longer than configured delay
-      if (_pausedAt != null) {
-        final elapsed = DateTime.now().difference(_pausedAt!);
-        if (elapsed >= _lockDelay) {
-          setState(() {
-            _isUnlocked = false;
-            _cancelInactivityTimer();
-          });
+      if (_pauseLockTimer?.isActive ?? false) {
+        _pauseLockTimer!.cancel();
+        if (kDebugMode) {
+          debugPrint('[Lock] App resumed within delay. Lock cancelled.');
         }
-        else {
-          // resumed quickly; restart inactivity timer if already unlocked
-          if (_isUnlocked) _resetInactivityTimer();
-        }
+      }
+
+      if (_isUnlocked) {
+        _lastActivity = DateTime.now();
+        _resetInactivityTimer();
       }
     }
   }
 
   void _startInactivityTimer() {
     _cancelInactivityTimer();
+    if (kDebugMode) {
+      debugPrint(
+          '[Lock] Starting inactivity timer: ${_inactivityDelay.inSeconds}s');
+    }
     _inactivityTimer = Timer(_inactivityDelay, () {
-      if (mounted) {
+      if (mounted && _isUnlocked) {
+        if (kDebugMode) {
+          debugPrint('[Lock] Inactivity timer fired. Locking app.');
+        }
         setState(() {
           _isUnlocked = false;
         });
@@ -111,6 +164,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   void _resetInactivityTimer() {
     if (!_isUnlocked) return;
+    if (kDebugMode) {
+      debugPrint('[Lock] User activity detected. Resetting timer.');
+    }
+    _lastActivity = DateTime.now();
     _startInactivityTimer();
   }
 
@@ -173,7 +230,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 surface: Color(0xFF1E1E1E),
               ),
             ),
-            themeMode: themeProvider.isDarkMode ? ThemeMode.light : ThemeMode.light,
+            themeMode:
+                themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
             builder: (context, child) {
               return Listener(
                 onPointerDown: (_) => _resetInactivityTimer(),
@@ -181,34 +239,56 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   focusNode: _rootFocusNode,
                   autofocus: true,
                   onKey: (event) {
-                    //  UNIVERSAL ESC - Works everywhere
                     if (event is RawKeyDownEvent &&
                         event.logicalKey.keyLabel == 'Escape') {
-                      // Unfocus any text field
                       FocusScope.of(context).unfocus();
-                      // Clear any overlays (snackbars, tooltips)
                       ScaffoldMessenger.of(context).clearSnackBars();
                     }
                   },
-                  child: child ?? const SizedBox.shrink(),
+                  child: Stack(
+                    children: [
+                      child ?? const SizedBox.shrink(),
+                      if (widget.isLoggedIn && !_isUnlocked)
+                        PasskeyLock(onUnlock: _handleUnlock),
+                    ],
+                  ),
                 ),
               );
             },
-            home: WillPopScope(
-              onWillPop: () async {
-                // Show confirmation dialog when user attempts to exit (back button / system pop)
-                return await _confirmExit(context);
+            home: Builder(
+              builder: (context) {
+                return WillPopScope(
+                  onWillPop: () async {
+                    // Use the Builder's context (inside MaterialApp) so showDialog can find a Navigator
+                    return await _confirmExit(context);
+                  },
+                  child: widget.isLoggedIn
+                      ? Stack(
+                          children: [
+                            const ResponsiveHome(),
+                            if (!_isUnlocked)
+                              // Strict lock: block all interactions and back button
+                              Positioned.fill(
+                                child: Stack(
+                                  children: [
+                                    // Modal barrier blocks touch and back button
+                                    ModalBarrier(
+                                      dismissible: false,
+                                      color: Colors.black.withOpacity(0.2),
+                                    ),
+                                    AbsorbPointer(
+                                      absorbing: true,
+                                      child:
+                                          PasskeyLock(onUnlock: _handleUnlock),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        )
+                      : const LogIn(),
+                );
               },
-              child: widget.isLoggedIn
-                  ? Stack(
-                      children: [
-                        const ResponsiveHome(),
-                        // Show PasskeyLock as an overlay when locked so the underlying
-                        // app state (navigation, scroll, forms) remains intact.
-                        if (!_isUnlocked) PasskeyLock(onUnlock: _handleUnlock),
-                      ],
-                    )
-                  : const LogIn(),
             ),
           );
         },
@@ -250,7 +330,6 @@ class ResponsiveScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      // Wrap with Provider
       create: (_) => NavProvider(),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -258,12 +337,11 @@ class ResponsiveScaffold extends StatelessWidget {
             return Row(
               children: [
                 Material(
-                  color: Color(0xFF1E3A5F),
+                  color: const Color(0xFF1E3A5F),
                   child: DesktopSidebar(),
                 ),
                 Expanded(
                   child: Consumer<NavProvider>(
-                    // Listen to changes
                     builder: (context, navProvider, child) {
                       switch (navProvider.currentIndex) {
                         case 4:
@@ -286,7 +364,7 @@ class ResponsiveScaffold extends StatelessWidget {
                           return AccountBook();
                         case 13:
                           return Profile();
-                      
+
                         default:
                           return Billing();
                       }
@@ -296,7 +374,7 @@ class ResponsiveScaffold extends StatelessWidget {
               ],
             );
           } else {
-            return Home(); // Your mobile screen
+            return Home();
           }
         },
       ),
