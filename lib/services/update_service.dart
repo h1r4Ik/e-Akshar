@@ -8,8 +8,8 @@ import 'package:flutter/foundation.dart';
 
 class UpdateService {
   // Replace with your GitHub repo owner and name
-  static const String githubOwner = 'YOUR_GITHUB_USERNAME';
-  static const String githubRepo = 'e-akshar';
+  static const String githubOwner = 'hardikm1410';
+  static const String githubRepo = 'e-Akshar';
   
   // GitHub API endpoint for latest release
   static const String _githubApiUrl =

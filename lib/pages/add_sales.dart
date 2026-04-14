@@ -55,6 +55,60 @@ class ApiKeyManager {
   void resetExhausted() => _exhaustedIndices.clear();
 }
 
+class ModelManager {
+  static final ModelManager _instance = ModelManager._internal();
+  factory ModelManager() => _instance;
+  ModelManager._internal();
+
+  final List<String> _models = [
+    'gemini-2.5-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-3.0-flash',
+    'gemini-2.5-pro',
+  ];
+  
+  int _currentIndex = 0;
+  final Set<int> _exhaustedIndices = <int>{};
+
+  String getCurrentModel() => _models[_currentIndex];
+
+  String getNextModel() {
+    // Skip exhausted models, cycle through available ones
+    int start = _currentIndex;
+    do {
+      if (!_exhaustedIndices.contains(_currentIndex)) {
+        String model = _models[_currentIndex];
+        _currentIndex = (_currentIndex + 1) % _models.length;
+        return model;
+      }
+      _currentIndex = (_currentIndex + 1) % _models.length;
+    } while (_currentIndex != start);
+
+    // All exhausted - reset and try again
+    _exhaustedIndices.clear();
+    String model = _models[_currentIndex];
+    _currentIndex = (_currentIndex + 1) % _models.length;
+    return model;
+  }
+
+  void markExhausted(String failedModel) {
+    int index = _models.indexOf(failedModel);
+    if (index != -1) {
+      _exhaustedIndices.add(index);
+      debugPrint('❌ Model $failedModel marked as exhausted');
+    }
+  }
+
+  void resetExhausted() {
+    _exhaustedIndices.clear();
+    _currentIndex = 0;
+    debugPrint('♻️ Model cache reset');
+  }
+
+  List<String> getAvailableModels() =>
+      _models.where((m) => !_exhaustedIndices.contains(_models.indexOf(m))).toList();
+}
+
 class Product {
   final String id = DateTime.now().microsecondsSinceEpoch.toString() +
       (math.Random().nextInt(10000)).toString();
@@ -141,8 +195,9 @@ class _AddBillsState extends State<AddBills> {
   final _igstAmountController = TextEditingController();
   final _cgstController = TextEditingController(text: '2.5');
   final _igstController = TextEditingController(text: '0');
-  final _roundoffController = TextEditingController(text: '0');
+  final _roundoffController = TextEditingController(text: '0.00');
   final _grandTotalController = TextEditingController(text: '0');
+  final _taxableAmountController = TextEditingController(text: '0');
 
   String _selectedParentFolder = 'Uncategorized';
   String _selectedVoucherType = 'Sales';
@@ -632,10 +687,12 @@ class _AddBillsState extends State<AddBills> {
 
     final discountedAllAmount = (discount / 100) * total;
     _discountedAmountController.text = discountedAllAmount.toStringAsFixed(2);
+  
     final sgst = double.tryParse(_sgstController.text) ?? 0;
     final cgst = double.tryParse(_cgstController.text) ?? 0;
     final igst = double.tryParse(_igstController.text) ?? 0;
     final discountedTotal = total - discountedAllAmount;
+    _taxableAmountController.text = discountedTotal.toStringAsFixed(2);
     final sgstAmount = (sgst / 100) * discountedTotal;
     final cgstAmount = (cgst / 100) * discountedTotal;
     final igstAmount = (igst / 100) * discountedTotal;
@@ -650,7 +707,7 @@ class _AddBillsState extends State<AddBills> {
     _cgstAmountController.text = cgstAmount.toStringAsFixed(2);
     _igstAmountController.text = igstAmount.toStringAsFixed(2);
     _grandTotalController.text = rounded.toStringAsFixed(2);
-    _roundoffController.text = roundOff.toStringAsFixed(2);
+    _roundoffController.text = _formatRoundoff(roundOff);
   }
 
   Future<void> _selectDate() async {
@@ -704,6 +761,7 @@ class _AddBillsState extends State<AddBills> {
     _discountAllController.text = (data['discount'] ?? '0').toString();
     _discountedAmountController.text =
         (data['discountAmount'] ?? '0').toString();
+        _taxableAmountController.text = (data['taxableAmount'] ?? '0').toString();
     _sgstAmountController.text = (data['sgstAmount'] ?? '2.5').toString();
     _cgstAmountController.text = (data['cgstAmount'] ?? '2.5').toString();
     _igstAmountController.text = (data['igstAmount'] ?? '2.5').toString();
@@ -712,7 +770,8 @@ class _AddBillsState extends State<AddBills> {
     _igstController.text = (data['igst'] ?? '0').toString();
 
     _totalController.text = (data['total'] ?? '0').toString();
-    _roundoffController.text = (data['roundOff'] ?? '0').toString();
+    final roundoffValue = double.tryParse((data['roundOff'] ?? '0').toString()) ?? 0;
+    _roundoffController.text = _formatRoundoff(roundoffValue);
     _grandTotalController.text = (data['grandTotal'] ?? '0').toString();
 
     // Products
@@ -844,6 +903,7 @@ class _AddBillsState extends State<AddBills> {
         products: productList,
         discount: _discountAllController.text,
         discountAmount: _discountedAmountController.text,
+        taxableAmount: _taxableAmountController.text,
         total: _totalController.text,
         sgstAmount: _sgstAmountController.text,
         cgstAmount: _cgstAmountController.text,
@@ -1068,6 +1128,7 @@ class _AddBillsState extends State<AddBills> {
     _clientPinController.dispose();
     _clientStateController.dispose();
     _discountAllController.dispose();
+    _taxableAmountController.dispose();
     _discountedAmountController.dispose();
     _totalController.dispose();
     _sgstAmountController.dispose();
@@ -1719,17 +1780,17 @@ Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
     Map<String, dynamic>? aiResult;
     int maxRetries = 5;
     String? lastError;
-    //  TRY AI FIRST (if you have API key)
+    //  TRY AI FIRST (if you have API key) - with automatic model fallback
     for (int attempt = 0; attempt < maxRetries; attempt++) {
       try {
         String apiKey = ApiKeyManager().getNextKey();
+        String model = ModelManager().getNextModel();
         debugPrint('🔑 Using key index ${ApiKeyManager()._currentIndex - 1}');
-
-        debugPrint('🤖 Trying Gemini AI...');
+        debugPrint('🤖 Trying model: $model');
 
         final response = await http.post(
           Uri.parse(
-              'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=$apiKey'),
+              'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey'),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({
             'contents': [
@@ -1764,7 +1825,10 @@ $pdfText'''
           ApiKeyManager().resetExhausted();
           break; // Success, exit retry loop
         } else if (response.statusCode == 429) {
-          // Parse retry delay from Gemini error details [page:0]
+          // Handle quota exceeded - try next model first
+          debugPrint('⚠️ 429 Quota exceeded on model: $model');
+          ModelManager().markExhausted(model);
+          
           try {
             final body = jsonDecode(response.body);
             final details = body['error']?['details'] as List?;
@@ -1779,7 +1843,7 @@ $pdfText'''
             }
             int delaySeconds = int.tryParse(delayStr) ?? 30;
             debugPrint(
-                '⏳ 429 detected, waiting ${delaySeconds}s before next key...');
+                '⏳ 429 detected, waiting ${delaySeconds}s before next attempt...');
             await Future.delayed(Duration(seconds: delaySeconds));
           } catch (_) {
             await Future.delayed(Duration(seconds: 30));
@@ -1787,7 +1851,19 @@ $pdfText'''
 
           ApiKeyManager().markExhausted(apiKey);
           lastError = '429 quota exceeded';
-          continue; // Try next key
+          continue; // Try next key or model
+        } else if (response.statusCode == 400) {
+          // Model not available - try next model
+          debugPrint('⚠️ 400 Bad Request - model $model may be unavailable');
+          ModelManager().markExhausted(model);
+          lastError = 'Model $model unavailable (400)';
+          continue;
+        } else if (response.statusCode == 401) {
+          // Invalid API key - try next key
+          debugPrint('⚠️ 401 Unauthorized - API key may be invalid');
+          ApiKeyManager().markExhausted(apiKey);
+          lastError = 'Invalid API key (401)';
+          continue;
         } else {
           throw Exception('API error: ${response.statusCode}');
         }
@@ -2504,6 +2580,18 @@ for (var p in jsonProducts) {
     );
   }
 
+  /// Formats roundoff value with + or - sign
+  String _formatRoundoff(double value) {
+    final formatted = value.toStringAsFixed(2);
+    if (value > 0) {
+      return '+$formatted';
+    } else if (value < 0) {
+      return formatted; // Already has minus sign
+    } else {
+      return '0.00';
+    }
+  }
+
   static TableRow _taxRow(
       String label, String rightSmall, TextEditingController controller) {
     final bool isDiscount = label == 'Discount';
@@ -2628,6 +2716,7 @@ for (var p in jsonProducts) {
     _clientPinController.clear();
     _clientStateController.clear();
     _discountAllController.text = '0';
+    _taxableAmountController.text = '0';
     _discountedAmountController.text = '0';
     _totalController.text = '0';
     _sgstAmountController.text = '0';
@@ -2636,7 +2725,7 @@ for (var p in jsonProducts) {
     _sgstController.text = '2.5';
     _cgstController.text = '2.5';
     _igstController.text = '0';
-    _roundoffController.text = '0';
+    _roundoffController.text = '0.00';
     _grandTotalController.text = '0';
     _selectedParentFolder = 'Uncategorized';
     _selectedVoucherType = 'Sales';
@@ -3511,7 +3600,7 @@ for (var p in jsonProducts) {
                                                   },
                                                   children: [
                                                     _taxRow('TOTAL', '',
-                                                        _totalController),
+                                                        _taxableAmountController),
                                                     // _taxDiscRow('Discount',_discountIntController,
                                                     //     _discountedAmountController),
 
@@ -3703,6 +3792,9 @@ for (var p in jsonProducts) {
                                                         'Discount',
                                                         _discountAllController,
                                                         _discountedAmountController),
+                                                              _taxDiscRow(
+                                                        'Taxable Amt.',
+                                                        _taxableAmountController,),
                                                     _taxDiscRow(
                                                         'SGST',
                                                         _sgstController,

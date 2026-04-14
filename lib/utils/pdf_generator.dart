@@ -115,6 +115,7 @@ static Future<void> generateAndOpenPdf({
   required String discount,
   required String discountAmount,
   required String total,
+  required String taxableAmount,
   required String sgstAmount,
   required String cgstAmount,
   required String igstAmount,
@@ -204,7 +205,7 @@ static Future<void> generateAndOpenPdf({
               products: pageProducts,
               billFormat: billFormat,
               startingIndex: isForcedLastPage ? products.length : startingIndex,
-              minHeight: 260,
+              minHeight: 242,
               
             ),
 
@@ -232,6 +233,8 @@ static Future<void> generateAndOpenPdf({
                     total: total,
                     sgst: sgst,
                     cgst: cgst,
+                    
+                     taxableAmount: taxableAmount,
                     sgstAmount: sgstAmount,
                     cgstAmount: cgstAmount,
                     igst: igst,
@@ -320,6 +323,7 @@ static Future<void> generateAndOpenPdf({
         'products': products,
         'discount': discount,
         'discountAmount': discountAmount,
+        'taxableAmount': taxableAmount,
         'total': total,
         'sgst': sgst,
         'cgst': cgst,
@@ -679,7 +683,7 @@ static pw.Widget _buildItemsGrid({
   required List<Map<String, String>> products,
   required int billFormat,
   int startingIndex = 0,
-  double minHeight = 260,
+  double minHeight = 242,
 }) {
   // 1️⃣ Decide how many rows this page can show
 
@@ -882,6 +886,7 @@ final displayProducts = [
     required String discountAmount,
     required int billFormat,
     required String total,
+    required String taxableAmount,
     required String sgst,
     required String sgstAmount,
     required String cgstAmount,
@@ -892,7 +897,7 @@ final displayProducts = [
     required String grandTotal,
   }) {
     return pw.Container(
-      height: billFormat==2 ? 138 : 160,
+      height: billFormat==2 ? 156 : 178,
       // decoration: const pw.BoxDecoration(
       //   border: pw.Border(
       //     bottom: pw.BorderSide(width: 1, color: PdfColors.black),
@@ -973,6 +978,7 @@ final displayProducts = [
               children: [
                 _taxRow('TOTAL', '', total),
                 if(billFormat != 2)_taxDiscRow('Discount', discount, discountAmount),
+                _taxRow('Taxable Amt.','', taxableAmount),
                 _taxDiscRow('SGST', sgst, sgstAmount),
                 _taxDiscRow('CGST',cgst , cgstAmount),
                 _taxDiscRow('IGST',igst, igstAmount),

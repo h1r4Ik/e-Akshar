@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
 import 'package:e_akshar/services/update_service.dart';
 import 'package:e_akshar/widget/update_dialog.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 
 class SettingsScreen extends StatefulWidget {
     final VoidCallback? onBack;
@@ -61,15 +62,19 @@ class _SettingsState extends State<SettingsScreen> {
           builder: (context) => UpdateDialog(updateInfo: updateInfo),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Your app is up to date!')),
+         CustomSnackBar.show(
+          context,
+          message: 'Your App is Up to Date!',
+          type: SnackBarType.success,
         );
       }
     } catch (e) {
       if (mounted) {
         Navigator.of(context).pop(); // Close loading dialog
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Update check failed: $e')),
+          CustomSnackBar.show(
+          context,
+          message: 'Update check failed: $e',
+          type: SnackBarType.error,
         );
       }
     }
