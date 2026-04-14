@@ -23,6 +23,8 @@ import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:e_akshar/services/temp_file_helper.dart';
+import 'package:e_akshar/services/update_service.dart';
+import 'package:e_akshar/widget/update_dialog.dart';
 import 'dart:async';
 
 void main() async {
@@ -71,6 +73,34 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
+  /// Check for app updates and show notification if available
+  Future<void> _checkForUpdatesOnStartup() async {
+    if (!widget.isLoggedIn) return; // Don't check on login screen
+
+    // Wait a bit before checking to not block initial UI
+    await Future.delayed(const Duration(seconds: 2));
+
+    if (!mounted) return;
+
+    try {
+      final updateInfo = await UpdateService.checkForUpdates();
+      if (updateInfo != null && mounted) {
+        _showUpdateDialog(updateInfo);
+      }
+    } catch (e) {
+      if (kDebugMode) print('Error checking for updates: $e');
+    }
+  }
+
+  /// Show update dialog with option to download
+  void _showUpdateDialog(UpdateInfo updateInfo) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => UpdateDialog(updateInfo: updateInfo),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -81,6 +111,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     } else {
       _isUnlocked = true;
     }
+
+    // Check for updates on startup
+    _checkForUpdatesOnStartup();
 
     if (kDebugMode) {
       _debugTimer = Timer.periodic(const Duration(seconds: 1), (timer) {

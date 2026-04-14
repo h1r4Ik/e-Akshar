@@ -3,6 +3,8 @@ import 'package:e_akshar/widget/widget_support.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
+import 'package:e_akshar/services/update_service.dart';
+import 'package:e_akshar/widget/update_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
     final VoidCallback? onBack;
@@ -35,6 +37,42 @@ class _SettingsState extends State<SettingsScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('biometric_enabled', value);
     setState(() => _isEnabled = value);
+  }
+
+  /// Check for app updates manually
+  Future<void> _checkForUpdates() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(
+        child: CircularProgressIndicator(),
+      ),
+    );
+
+    try {
+      final updateInfo = await UpdateService.checkForUpdates();
+      if (!mounted) return;
+      Navigator.of(context).pop(); // Close loading dialog
+
+      if (updateInfo != null) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => UpdateDialog(updateInfo: updateInfo),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your app is up to date!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.of(context).pop(); // Close loading dialog
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Update check failed: $e')),
+        );
+      }
+    }
   }
 
   @override
@@ -344,6 +382,90 @@ class _SettingsState extends State<SettingsScreen> {
                       ],
                     ),
                   ],
+                ),
+              ),
+              Container(
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 20.0,
+                  vertical: 30.0,
+                ),
+                padding: const EdgeInsets.all(16.0),
+                decoration: BoxDecoration(
+                  color: const Color.fromARGB(0, 255, 255, 255),
+                  borderRadius: BorderRadius.circular(12.0),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.grey.withAlpha(25),
+                      spreadRadius: 3,
+                      blurRadius: 8,
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                margin: const EdgeInsets.only(left: 40.0, top: 20.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [
+                    Text(
+                      'About & Updates',
+                      style: AppWidget.boldTextFieldStyle(context: context),
+                      textAlign: TextAlign.left,
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 20.0,
+                  vertical: 10.0,
+                ),
+                padding: const EdgeInsets.all(16.0),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(12.0),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.grey.withAlpha(25),
+                      spreadRadius: 3,
+                      blurRadius: 8,
+                    ),
+                  ],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: _checkForUpdates,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Check for Updates',
+                                style: AppWidget.settingTextFieldStyle(
+                                  context: context,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Download and install the latest version',
+                                style: AppWidget.settingsubTextFieldStyle(
+                                  context: context,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.update,
+                          color: Theme.of(context).primaryColor,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               Container(

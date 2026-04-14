@@ -45,6 +45,7 @@ dependencies:
   cunning_document_scanner: ^1.4.0
   flutter_pdfview: ^1.4.4
   flutter_scroll_shadow: ^1.2.6
+  package_info_plus: ^8.0.0
 
 
 dev_dependencies:
