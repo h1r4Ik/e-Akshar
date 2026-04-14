@@ -287,7 +287,7 @@ class PaymentPdfService {
                       pw.Text('Date :',
                           style: const pw.TextStyle(fontSize: 11)),
                       pw.Text(
-                          "${date}",
+                          date,
                           style: const pw.TextStyle(fontSize: 11)),
                     ],
                   ),
