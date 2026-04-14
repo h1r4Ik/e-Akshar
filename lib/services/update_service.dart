@@ -11,7 +11,6 @@ class UpdateService {
   static const String githubOwner = 'hardikm1410';
   static const String githubRepo = 'e-Akshar';
 
-
   // GitHub API endpoint for latest release
   static const String _githubApiUrl =
       'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
@@ -27,7 +26,8 @@ class UpdateService {
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
         final tagName = json['tag_name'] ?? '';
-        final latestVersion = tagName.replaceFirst('v', '').replaceFirst('V', '');
+        final latestVersion =
+            tagName.replaceFirst('v', '').replaceFirst('V', '');
 
         debugPrint('🔍 GitHub tag_name: "$tagName"');
         debugPrint('🔍 Parsed latest version: "$latestVersion"');
@@ -68,7 +68,7 @@ class UpdateService {
     } catch (e) {
       debugPrint('❌ Update check failed: $e');
       if (kDebugMode) print('Failed to get package info: $e');
-      return '0.0.0';
+
     }
   }
 
@@ -78,7 +78,7 @@ class UpdateService {
       // Clean versions - remove any leading 'v' or 'V'
       final cleanLatest = latest.replaceFirst(RegExp(r'^[vV]'), '');
       final cleanCurrent = current.replaceFirst(RegExp(r'^[vV]'), '');
-      
+
       debugPrint('📊 Comparing: "$cleanLatest" vs "$cleanCurrent"');
 
       final latestParts = cleanLatest.split('.').map(int.parse).toList();
@@ -92,11 +92,13 @@ class UpdateService {
         final currentPart = i < currentParts.length ? currentParts[i] : 0;
 
         if (latestPart > currentPart) {
-          debugPrint('✅ Latest is newer at position $i: $latestPart > $currentPart');
+          debugPrint(
+              '✅ Latest is newer at position $i: $latestPart > $currentPart');
           return true;
         }
         if (latestPart < currentPart) {
-          debugPrint('ℹ️ Current is newer at position $i: $latestPart < $currentPart');
+          debugPrint(
+              'ℹ️ Current is newer at position $i: $latestPart < $currentPart');
           return false;
         }
       }
@@ -126,8 +128,8 @@ class UpdateService {
       if (Platform.isAndroid) {
         debugPrint('🤖 Looking for APK file...');
         try {
-          final apkAsset = assets.firstWhere((a) =>
-              a['name'].toString().toLowerCase().endsWith('.apk'));
+          final apkAsset = assets.firstWhere(
+              (a) => a['name'].toString().toLowerCase().endsWith('.apk'));
           downloadUrl = apkAsset['browser_download_url'];
           debugPrint('✅ Found APK: ${apkAsset['name']}');
         } catch (e) {
@@ -136,8 +138,8 @@ class UpdateService {
       } else if (Platform.isWindows) {
         debugPrint('🪟 Looking for EXE file...');
         try {
-          final exeAsset = assets.firstWhere((a) =>
-              a['name'].toString().toLowerCase().endsWith('.exe'));
+          final exeAsset = assets.firstWhere(
+              (a) => a['name'].toString().toLowerCase().endsWith('.exe'));
           downloadUrl = exeAsset['browser_download_url'];
           debugPrint('✅ Found EXE: ${exeAsset['name']}');
         } catch (e) {
