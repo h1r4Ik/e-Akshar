@@ -205,6 +205,17 @@ class UpdateService {
       rethrow;
     }
   }
+
+  /// Gets the current app version from package info
+  static Future<String> _getCurrentAppVersion() async {
+    try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      return packageInfo.version;
+    } catch (e) {
+      debugPrint('❌ Failed to get app version: $e');
+      return '0.0.0';
+    }
+  }
 }
 
 class UpdateInfo {
