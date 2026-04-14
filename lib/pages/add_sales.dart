@@ -3792,9 +3792,9 @@ for (var p in jsonProducts) {
                                                         'Discount',
                                                         _discountAllController,
                                                         _discountedAmountController),
-                                                              _taxDiscRow(
-                                                        'Taxable Amt.',
-                                                        _taxableAmountController,),
+                                                              _taxRow(
+                                                        'Taxable Amt.','',
+                                                        _taxableAmountController),
                                                     _taxDiscRow(
                                                         'SGST',
                                                         _sgstController,
