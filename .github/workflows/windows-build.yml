@@ -1,7 +1,7 @@
 name: Windows Build
 on:
   push:
-    branches: [master ] # Runs every time you push to the main branch
+    branches: [ master ] # Runs every time you push to the main branch
 
 jobs:
   build:
