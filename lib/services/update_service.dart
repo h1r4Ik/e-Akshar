@@ -26,38 +26,47 @@ class UpdateService {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
-        final latestVersion = json['tag_name']?.replaceFirst('v', '') ?? '';
+        final tagName = json['tag_name'] ?? '';
+        final latestVersion = tagName.replaceFirst('v', '').replaceFirst('V', '');
 
-        if (latestVersion.isEmpty) return null;
+        debugPrint('🔍 GitHub tag_name: "$tagName"');
+        debugPrint('🔍 Parsed latest version: "$latestVersion"');
+
+        if (latestVersion.isEmpty) {
+          debugPrint('⚠️ Latest version is empty!');
+          return null;
+        }
 
         final currentVersion = await _getCurrentAppVersion();
+        debugPrint('🔍 Current app version: "$currentVersion"');
 
-        if (_isNewerVersion(latestVersion, currentVersion)) {
+        final isNewer = _isNewerVersion(latestVersion, currentVersion);
+        debugPrint('🔍 Is newer? $isNewer');
+
+        if (isNewer) {
           // Find the correct asset for current platform
           final downloadUrl = _getDownloadUrl(json);
-          if (downloadUrl == null) return null;
+          if (downloadUrl == null) {
+            debugPrint('⚠️ No download URL found for platform');
+            return null;
+          }
 
+          debugPrint('✅ Update available: $latestVersion > $currentVersion');
           return UpdateInfo(
             currentVersion: currentVersion,
             latestVersion: latestVersion,
             downloadUrl: downloadUrl,
             releaseNotes: json['body'] ?? 'New version available',
           );
+        } else {
+          debugPrint('ℹ️ No update needed: $latestVersion <= $currentVersion');
         }
+      } else {
+        debugPrint('⚠️ GitHub API error: ${response.statusCode}');
       }
       return null;
     } catch (e) {
-      if (kDebugMode) print('Update check failed: $e');
-      return null;
-    }
-  }
-
-  /// Gets the current app version from package info
-  static Future<String> _getCurrentAppVersion() async {
-    try {
-      final packageInfo = await PackageInfo.fromPlatform();
-      return packageInfo.version;
-    } catch (e) {
+      debugPrint('❌ Update check failed: $e');
       if (kDebugMode) print('Failed to get package info: $e');
       return '0.0.0';
     }
@@ -66,18 +75,35 @@ class UpdateService {
   /// Compares version strings (e.g., "2.1.11" vs "2.1.12")
   static bool _isNewerVersion(String latest, String current) {
     try {
-      final latestParts = latest.split('.').map(int.parse).toList();
-      final currentParts = current.split('.').map(int.parse).toList();
+      // Clean versions - remove any leading 'v' or 'V'
+      final cleanLatest = latest.replaceFirst(RegExp(r'^[vV]'), '');
+      final cleanCurrent = current.replaceFirst(RegExp(r'^[vV]'), '');
+      
+      debugPrint('📊 Comparing: "$cleanLatest" vs "$cleanCurrent"');
+
+      final latestParts = cleanLatest.split('.').map(int.parse).toList();
+      final currentParts = cleanCurrent.split('.').map(int.parse).toList();
+
+      debugPrint('📊 Latest parts: $latestParts');
+      debugPrint('📊 Current parts: $currentParts');
 
       for (int i = 0; i < 3; i++) {
         final latestPart = i < latestParts.length ? latestParts[i] : 0;
         final currentPart = i < currentParts.length ? currentParts[i] : 0;
 
-        if (latestPart > currentPart) return true;
-        if (latestPart < currentPart) return false;
+        if (latestPart > currentPart) {
+          debugPrint('✅ Latest is newer at position $i: $latestPart > $currentPart');
+          return true;
+        }
+        if (latestPart < currentPart) {
+          debugPrint('ℹ️ Current is newer at position $i: $latestPart < $currentPart');
+          return false;
+        }
       }
+      debugPrint('ℹ️ Versions are equal');
       return false;
     } catch (e) {
+      debugPrint('❌ Version comparison error: $e');
       return false;
     }
   }
@@ -86,22 +112,44 @@ class UpdateService {
   static String? _getDownloadUrl(Map<String, dynamic> releaseJson) {
     try {
       final assets = releaseJson['assets'] as List<dynamic>?;
-      if (assets == null || assets.isEmpty) return null;
-
-      String assetName = '';
-      if (Platform.isAndroid) {
-        // Look for APK file
-        assetName = assets.firstWhere((a) =>
-            a['name'].toString().endsWith('.apk'))['browser_download_url'];
-      } else if (Platform.isWindows) {
-        // Look for EXE file
-        assetName = assets.firstWhere((a) =>
-            a['name'].toString().endsWith('.exe'))['browser_download_url'];
+      if (assets == null || assets.isEmpty) {
+        debugPrint('⚠️ No assets found in release');
+        return null;
       }
 
-      return assetName;
+      debugPrint('📦 Found ${assets.length} assets:');
+      for (var asset in assets) {
+        debugPrint('  - ${asset['name']}');
+      }
+
+      String? downloadUrl;
+      if (Platform.isAndroid) {
+        debugPrint('🤖 Looking for APK file...');
+        try {
+          final apkAsset = assets.firstWhere((a) =>
+              a['name'].toString().toLowerCase().endsWith('.apk'));
+          downloadUrl = apkAsset['browser_download_url'];
+          debugPrint('✅ Found APK: ${apkAsset['name']}');
+        } catch (e) {
+          debugPrint('⚠️ No APK found: $e');
+        }
+      } else if (Platform.isWindows) {
+        debugPrint('🪟 Looking for EXE file...');
+        try {
+          final exeAsset = assets.firstWhere((a) =>
+              a['name'].toString().toLowerCase().endsWith('.exe'));
+          downloadUrl = exeAsset['browser_download_url'];
+          debugPrint('✅ Found EXE: ${exeAsset['name']}');
+        } catch (e) {
+          debugPrint('⚠️ No EXE found: $e');
+        }
+      } else {
+        debugPrint('⚠️ Unsupported platform: ${Platform.operatingSystem}');
+      }
+
+      return downloadUrl;
     } catch (e) {
-      if (kDebugMode) print('Failed to extract download URL: $e');
+      debugPrint('❌ Failed to extract download URL: $e');
       return null;
     }
   }
