@@ -10,7 +10,8 @@ class UpdateService {
   // Replace with your GitHub repo owner and name
   static const String githubOwner = 'hardikm1410';
   static const String githubRepo = 'e-Akshar';
-  
+
+
   // GitHub API endpoint for latest release
   static const String _githubApiUrl =
       'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
@@ -26,14 +27,14 @@ class UpdateService {
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
         final latestVersion = json['tag_name']?.replaceFirst('v', '') ?? '';
-        
+
         if (latestVersion.isEmpty) return null;
 
         final currentVersion = await _getCurrentAppVersion();
 
         if (_isNewerVersion(latestVersion, currentVersion)) {
           // Find the correct asset for current platform
-          final downloadUrl = _getDownloadUrl(json)
+          final downloadUrl = _getDownloadUrl(json);
           if (downloadUrl == null) return null;
 
           return UpdateInfo(
@@ -90,12 +91,12 @@ class UpdateService {
       String assetName = '';
       if (Platform.isAndroid) {
         // Look for APK file
-        assetName =
-            assets.firstWhere((a) => a['name'].toString().endsWith('.apk'))['browser_download_url'];
+        assetName = assets.firstWhere((a) =>
+            a['name'].toString().endsWith('.apk'))['browser_download_url'];
       } else if (Platform.isWindows) {
         // Look for EXE file
-        assetName =
-            assets.firstWhere((a) => a['name'].toString().endsWith('.exe'))['browser_download_url'];
+        assetName = assets.firstWhere((a) =>
+            a['name'].toString().endsWith('.exe'))['browser_download_url'];
       }
 
       return assetName;
