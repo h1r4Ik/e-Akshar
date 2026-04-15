@@ -1,7 +1,7 @@
 name: e_akshar
 description: "A project for efficient data management of an small business enterprise"
 publish_to: 'none'
-version: 2.2.31
+version: 2.2.35
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -46,6 +46,7 @@ dependencies:
   flutter_pdfview: ^1.4.4
   flutter_scroll_shadow: ^1.2.6
   package_info_plus: ^8.0.0
+  google_ml_kit: ^0.17.0
 
 
 dev_dependencies:

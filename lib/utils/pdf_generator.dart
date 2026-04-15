@@ -270,15 +270,13 @@ static Future<void> generateAndOpenPdf({
         dir = await getApplicationDocumentsDirectory();
       }
 
-      if (dir != null) {
-        final safeClientName =
-            clientName.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
-        final fileName = 'Voucher_${safeClientName}_$billNo.pdf';
-        savedFile = File('${dir.path}/$fileName');
-        await savedFile.writeAsBytes(bytes);
-        savedPath = savedFile.path;
-      }
-    } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+      final safeClientName =
+          clientName.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
+      final fileName = 'Voucher_${safeClientName}_$billNo.pdf';
+      savedFile = File('${dir!.path}/$fileName');
+      await savedFile.writeAsBytes(bytes);
+      savedPath = savedFile.path;
+        } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
       //  DESKTOP: Save to custom folder
       final billsFolder = Directory(
           r'D:\OneDrive\Desktop\AksharDepo\Bills\' + clientName);
