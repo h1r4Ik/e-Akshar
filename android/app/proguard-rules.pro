@@ -20,7 +20,7 @@
 -keepclassmembers class io.flutter.** { *; }
 
 # Keep all enums
--keepclasses enum * { *; }
+-keep enum * { *; }
 
 # Keep model-related classes
 -keep class * extends java.lang.Throwable
