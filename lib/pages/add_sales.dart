@@ -27,6 +27,7 @@ class ApiKeyManager {
   final List<String> _apiKeys = [
     'AIzaSyB0Bax4QFnj6J9S5uDRAbp3e00jJ253zYk',
     'AIzaSyC67wfwPKJ0UT51unqwqEUPM7KG9nMlIQo',
+    'AIzaSyAkBwPITgLEKulzE0nj4dk_T4GujnzmvVk',
   ];
   int _currentIndex = 0;
   final Set<int> _exhaustedIndices = <int>{};
