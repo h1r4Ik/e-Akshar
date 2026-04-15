@@ -3490,7 +3490,7 @@ for (var p in jsonProducts) {
                                 const SizedBox(height: 20),
                                 if (_selectedFormat == 2)
                                   SizedBox(
-                                    height: 195,
+                                    height: 213,
                                     child: Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
@@ -3677,7 +3677,7 @@ for (var p in jsonProducts) {
                                   ),
                                 if (_selectedFormat != 2)
                                   SizedBox(
-                                    height: 230,
+                                    height: 248,
                                     child: Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
