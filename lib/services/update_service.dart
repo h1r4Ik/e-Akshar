@@ -72,6 +72,7 @@ class UpdateService {
       if (kDebugMode) print('Failed to get package info: $e');
 
     }
+    return null;
   }
 
   /// Compares version strings (e.g., "2.1.11" vs "2.1.12")
@@ -106,8 +107,17 @@ class UpdateService {
       debugPrint('📊 Current parts: $currentParts');
 
       // Pad with zeros if needed
+<<<<<<< HEAD
       while (latestParts.length < 3) latestParts.add(0);
       while (currentParts.length < 3) currentParts.add(0);
+=======
+      while (latestParts.length < 3) {
+        latestParts.add(0);
+      }
+      while (currentParts.length < 3) {
+        currentParts.add(0);
+      }
+>>>>>>> c61c76805b0c9d23747d9f81005d57e99c83472a
 
       for (int i = 0; i < 3; i++) {
         final latestPart = latestParts[i];
