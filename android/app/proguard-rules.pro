@@ -1,36 +1,58 @@
-# Google ML Kit - Text Recognition ProGuard Rules
-# Keep ML Kit text recognition classes
--keep class com.google.mlkit.** { *; }
--keep interface com.google.mlkit.** { *; }
--keepclassmembers class com.google.mlkit.** { *; }
-
-# Keep Google ML Kit common classes
--keep class com.google_mlkit_** { *; }
--keep interface com.google_mlkit_** { *; }
--keepclassmembers class com.google_mlkit_** { *; }
-
-# Google Play Core Library - Split install
+# Google Play Core Library - Split install (CRITICAL FOR FLUTTER DEFERRED COMPONENTS)
 -keep class com.google.android.play.core.** { *; }
 -keep interface com.google.android.play.core.** { *; }
+-keep enum com.google.android.play.core.** { *; }
+-keep class com.google.android.play.core.**$* { *; }
+-keep interface com.google.android.play.core.**$* { *; }
 -keepclassmembers class com.google.android.play.core.** { *; }
+-keepclassmembers interface com.google.android.play.core.** { *; }
+-dontwarn com.google.android.play.core.**
 
-# Flutter plugin classes
+# Google ML Kit - Text Recognition and Language Options
+-keep class com.google.mlkit.vision.text.** { *; }
+-keep class com.google.mlkit.vision.text.***.** { *; }
+-keep interface com.google.mlkit.vision.text.** { *; }
+-keep enum com.google.mlkit.vision.text.** { *; }
+-keep class com.google.mlkit.vision.text.**$* { *; }
+-keep class com.google.mlkit.vision.text.**$**$* { *; }
+-keepclassmembers class com.google.mlkit.vision.text.** { *; }
+-dontwarn com.google.mlkit.vision.text.**
+
+# Keep Google ML Kit common classes
+-keep class com.google.mlkit.** { *; }
+-keep class com.google_mlkit_** { *; }
+-keep interface com.google.mlkit.** { *; }
+-keep interface com.google_mlkit_** { *; }
+-keep enum com.google.mlkit.** { *; }
+-keep class com.google.mlkit.**$* { *; }
+-keep class com.google_mlkit_**$* { *; }
+-keepclassmembers class com.google.mlkit.** { *; }
+-keepclassmembers class com.google_mlkit_** { *; }
+-dontwarn com.google.mlkit.**
+-dontwarn com.google_mlkit_**
+
+# Flutter plugin classes and deferred components
+-keep class io.flutter.embedding.engine.deferredcomponents.** { *; }
 -keep class io.flutter.** { *; }
 -keep interface io.flutter.** { *; }
+-keep enum io.flutter.** { *; }
+-keep class io.flutter.**$* { *; }
 -keepclassmembers class io.flutter.** { *; }
 
 # Keep all enums
 -keep enum * { *; }
-
-# Keep model-related classes
--keep class * extends java.lang.Throwable
--keepclassmembers class * extends java.lang.Throwable { *; }
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
 # Firebase
 -keep class com.firebase.** { *; }
 -keep class com.google.firebase.** { *; }
 -keep interface com.firebase.** { *; }
 -keep interface com.google.firebase.** { *; }
+-keep class com.firebase.**$* { *; }
+-keep class com.google.firebase.**$* { *; }
 -keepclassmembers class com.firebase.** { *; }
 -keepclassmembers class com.google.firebase.** { *; }
 
@@ -47,6 +69,15 @@
 -keep class * implements android.os.Parcelable {
     public static final android.os.Parcelable$Creator *;
 }
+
+# Throwable classes
+-keep class * extends java.lang.Throwable { *; }
+-keepclassmembers class * extends java.lang.Throwable { *; }
+
+# Keep attributes for reflection
+-keepattributes *Annotation*
+-keepattributes Signature
+-keepattributes InnerClasses
 
 # Keep Serializable classes
 -keepclassmembers class * implements java.io.Serializable {
