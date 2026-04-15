@@ -31,6 +31,7 @@ class UpdateService {
 
         debugPrint('🔍 GitHub tag_name: "$tagName"');
         debugPrint('🔍 Parsed latest version: "$latestVersion"');
+        debugPrint('📊 Full release data: tag=$tagName, isDraft=${json['draft']}, isPrerelease=${json['prerelease']}');
 
         if (latestVersion.isEmpty) {
           debugPrint('⚠️ Latest version is empty!');
@@ -39,6 +40,7 @@ class UpdateService {
 
         final currentVersion = await _getCurrentAppVersion();
         debugPrint('🔍 Current app version: "$currentVersion"');
+        debugPrint('📊 Version comparison: GitHub="$latestVersion" vs App="$currentVersion"');
 
         final isNewer = _isNewerVersion(latestVersion, currentVersion);
         debugPrint('🔍 Is newer? $isNewer');
@@ -76,20 +78,42 @@ class UpdateService {
   static bool _isNewerVersion(String latest, String current) {
     try {
       // Clean versions - remove any leading 'v' or 'V'
-      final cleanLatest = latest.replaceFirst(RegExp(r'^[vV]'), '');
-      final cleanCurrent = current.replaceFirst(RegExp(r'^[vV]'), '');
+      final cleanLatest = latest.replaceFirst(RegExp(r'^[vV]'), '').trim();
+      final cleanCurrent = current.replaceFirst(RegExp(r'^[vV]'), '').trim();
 
-      debugPrint('📊 Comparing: "$cleanLatest" vs "$cleanCurrent"');
+      debugPrint('📊 Version strings: latest="$cleanLatest" current="$cleanCurrent"');
 
-      final latestParts = cleanLatest.split('.').map(int.parse).toList();
-      final currentParts = cleanCurrent.split('.').map(int.parse).toList();
+      // Split by dots and parse
+      final latestParts = cleanLatest.split('.').map((p) {
+        try {
+          return int.parse(p.trim());
+        } catch (e) {
+          debugPrint('⚠️ Failed to parse latest part "$p": $e');
+          return 0;
+        }
+      }).toList();
+      
+      final currentParts = cleanCurrent.split('.').map((p) {
+        try {
+          return int.parse(p.trim());
+        } catch (e) {
+          debugPrint('⚠️ Failed to parse current part "$p": $e');
+          return 0;
+        }
+      }).toList();
 
       debugPrint('📊 Latest parts: $latestParts');
       debugPrint('📊 Current parts: $currentParts');
 
+      // Pad with zeros if needed
+      while (latestParts.length < 3) latestParts.add(0);
+      while (currentParts.length < 3) currentParts.add(0);
+
       for (int i = 0; i < 3; i++) {
-        final latestPart = i < latestParts.length ? latestParts[i] : 0;
-        final currentPart = i < currentParts.length ? currentParts[i] : 0;
+        final latestPart = latestParts[i];
+        final currentPart = currentParts[i];
+
+        debugPrint('  Position $i: latest=$latestPart vs current=$currentPart');
 
         if (latestPart > currentPart) {
           debugPrint(

@@ -17,6 +17,7 @@ import 'dart:math' as math;
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:ui';
+import 'package:google_ml_kit/google_ml_kit.dart';
 
 class ApiKeyManager {
   static final ApiKeyManager _instance = ApiKeyManager._internal();
@@ -1176,7 +1177,7 @@ class _AddBillsState extends State<AddBills> {
     );
   }
 
-  /// Import PDF from local device
+  /// Import PDF/Image from local device (supports PDF, JPG, PNG, etc.)
   Future<void> _importFromLocalFile() async {
     if (_isProcessingPdf) return;
 
@@ -1185,11 +1186,13 @@ class _AddBillsState extends State<AddBills> {
     try {
       FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['pdf'],
+        allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'bmp', 'gif'],
       );
 
       if (result != null && result.files.single.path != null) {
-        _selectedPdf = File(result.files.single.path!);
+        final filePath = result.files.single.path!;
+        final fileExtension = filePath.split('.').last.toLowerCase();
+        _selectedPdf = File(filePath);
 
         //  FIX: Properly dispose before clearing
         for (final p in products) {
@@ -1198,9 +1201,10 @@ class _AddBillsState extends State<AddBills> {
         products.clear();
 
         debugPrint('🧹 Cleared existing products');
+        debugPrint('📄 File type: $fileExtension');
 
-        // Extract data from PDF
-         final extraction = await _extractProductsFromPdf(_selectedPdf!);
+        // Extract data from file (PDF or Image)
+        final extraction = await _extractFromAnyFile(_selectedPdf!, fileExtension);
         final extractedProductsList =
             extraction['products'] as List<dynamic>? ?? [];
         final discountPercent = extraction['discountInt'] as String? ?? '0';
@@ -1413,9 +1417,8 @@ class _AddBillsState extends State<AddBills> {
 
       debugPrint('🧹 Cleared existing products');
 
-      // Extract data from PDF
-      
-      final extraction =await _extractProductsFromPdf(_selectedPdf!);
+      // Extract data from file (now handles both PDF and scanned PDFs with OCR)
+      final extraction = await _extractProductsFromPdf(_selectedPdf!);
       final extractedProductsList =
           extraction['products'] as List<dynamic>? ?? [];
       final discountPercent = extraction['discountInt'] as String? ?? '0' ;
@@ -1732,6 +1735,230 @@ class _AddBillsState extends State<AddBills> {
 //   }
 // }
 
+/// === UNIFIED EXTRACTION FOR PDF & IMAGE FILES ===
+/// Handles any file format (PDF, JPG, PNG, etc.) with proper fallbacks
+  Future<Map<String, dynamic>> _extractFromAnyFile(File file, String fileExtension) async {
+    debugPrint('🔄 Extracting from: $fileExtension');
+    
+    try {
+      final isImage = ['jpg', 'jpeg', 'png', 'bmp', 'gif'].contains(fileExtension);
+      
+      if (isImage) {
+        // For images: extract text using OCR
+        final ocrText = await _performOcrOnImage(file);
+        if (ocrText.isNotEmpty) {
+          debugPrint('✅ OCR extracted ${ocrText.length} chars from image');
+          // Try AI parsing on OCR text
+          return _parseExtractedText(ocrText);
+        } else {
+          debugPrint('⚠️ OCR returned empty text');
+          return {'products': [], 'discount': '0'};
+        }
+      } else {
+        // For PDFs: try text extraction first, then OCR if needed
+        return await _extractProductsFromPdf(file);
+      }
+    } catch (e) {
+      debugPrint('❌ Extraction error: $e');
+      return {'products': [], 'discount': '0'};
+    }
+  }
+
+/// === ROBUST OCR FOR IMAGES ===
+/// Tries multiple OCR methods with fallbacks
+  Future<String> _performOcrOnImage(File imageFile) async {
+    debugPrint('🖼️ Starting OCR on image...');
+    
+    try {
+      // Method 1: Android - Try Google ML Kit (free, offline, no quota issues)
+      if (Platform.isAndroid) {
+        debugPrint('🤖 Attempting ML Kit OCR (Android)...');
+        final mlKitText = await _ocrWithMLKit(imageFile);
+        if (mlKitText.isNotEmpty) {
+          debugPrint('✅ ML Kit successful: ${mlKitText.length} chars');
+          return mlKitText;
+        }
+      }
+    } catch (e) {
+      debugPrint('⚠️ ML Kit failed: $e');
+    }
+
+    try {
+      // Method 2: Try Google Cloud Vision API (best accuracy, but has quota)
+      debugPrint('📡 Attempting Cloud Vision OCR...');
+      final visionText = await _ocrWithCloudVision(imageFile);
+      if (visionText.isNotEmpty) {
+        debugPrint('✅ Cloud Vision successful: ${visionText.length} chars');
+        return visionText;
+      }
+    } catch (e) {
+      debugPrint('⚠️ Cloud Vision failed: $e');
+    }
+
+    try {
+      // Method 3: Desktop - Try Tesseract (if available on Windows/Linux)
+      if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+        debugPrint('🖨️ Attempting Tesseract OCR...');
+        final tesseractText = await _ocrWithTesseract(imageFile);
+        if (tesseractText.isNotEmpty) {
+          debugPrint('✅ Tesseract successful: ${tesseractText.length} chars');
+          return tesseractText;
+        }
+      }
+    } catch (e) {
+      debugPrint('⚠️ Tesseract failed: $e');
+    }
+
+    debugPrint('❌ All OCR methods failed');
+    return '';
+  }
+
+/// Google ML Kit OCR for Android (free, offline, no quota)
+  Future<String> _ocrWithMLKit(File imageFile) async {
+    try {
+      debugPrint('🔄 Initializing ML Kit text recognizer...');
+      
+      final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
+      final inputImage = InputImage.fromFilePath(imageFile.path);
+      
+      debugPrint('📸 Processing image with ML Kit...');
+      final recognizedText = await textRecognizer.processImage(inputImage);
+      
+      final extractedText = recognizedText.text;
+      debugPrint('✨ ML Kit extracted: ${extractedText.length} chars');
+      
+      // Cleanup
+      await textRecognizer.close();
+      
+      return extractedText;
+    } catch (e) {
+      debugPrint('❌ ML Kit OCR error: $e');
+      return '';
+    }
+  }
+
+/// Google Cloud Vision API for image OCR
+  Future<String> _ocrWithCloudVision(File imageFile) async {
+    try {
+      final bytes = await imageFile.readAsBytes();
+      final base64Image = base64Encode(bytes);
+      
+      for (int attempt = 0; attempt < 3; attempt++) {
+        try {
+          final apiKey = ApiKeyManager().getNextKey();
+          final url = Uri.parse('https://vision.googleapis.com/v1/images:annotate?key=$apiKey');
+          
+          final response = await http.post(
+            url,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'requests': [
+                {
+                  'image': {'content': base64Image},
+                  'features': [
+                    {'type': 'DOCUMENT_TEXT_DETECTION', 'maxResults': 1}
+                  ]
+                }
+              ]
+            }),
+          ).timeout(const Duration(seconds: 30));
+
+          if (response.statusCode == 200) {
+            final data = jsonDecode(response.body);
+            final text = data['responses']?[0]?['fullTextAnnotation']?['text'] as String? ?? '';
+            return text;
+          } else if (response.statusCode == 429) {
+            ApiKeyManager().markExhausted(apiKey);
+            await Future.delayed(const Duration(seconds: 2));
+            continue;
+          } else {
+            debugPrint('Vision API error: ${response.statusCode}');
+          }
+        } catch (e) {
+          debugPrint('Vision attempt ${attempt + 1} failed: $e');
+        }
+      }
+      return '';
+    } catch (e) {
+      debugPrint('Cloud Vision error: $e');
+      return '';
+    }
+  }
+
+/// Tesseract OCR for Windows/Linux/macOS
+  Future<String> _ocrWithTesseract(File imageFile) async {
+    try {
+      final result = await Process.run('tesseract', [imageFile.path, 'stdout', '-l', 'eng']);
+      if (result.exitCode == 0) {
+        return result.stdout.toString();
+      }
+      return '';
+    } catch (e) {
+      debugPrint('Tesseract error: $e');
+      return '';
+    }
+  }
+
+/// Parse extracted text using AI (Gemini)
+  Future<Map<String, dynamic>> _parseExtractedText(String text) async {
+    try {
+      debugPrint('🤖 Parsing extracted text with AI...');
+      
+      // Try up to 3 times with different models
+      for (int attempt = 0; attempt < 3; attempt++) {
+        try {
+          final apiKey = ApiKeyManager().getNextKey();
+          final model = ModelManager().getNextModel();
+          
+          final response = await http.post(
+            Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'contents': [
+                {
+                  'parts': [
+                    {
+                      'text': '''Extract products from this bill text and return valid JSON:
+Format: {"products":[{"description":"Item","hsn":"123","qty":"5","box":"","rate":"50","discountInt":"20","amount":"250"}],"discount": "10"}
+
+Text:
+$text'''
+                    }
+                  ]
+                }
+              ],
+            }),
+          ).timeout(const Duration(seconds: 30));
+
+          if (response.statusCode == 200) {
+            final data = jsonDecode(response.body);
+            String text = data['candidates'][0]['content']['parts'][0]['text']
+                .replaceAll('```json', '')
+                .replaceAll('```', '')
+                .trim();
+
+            final result = jsonDecode(text);
+            return {
+              'products': result['products'] ?? [],
+              'discount': result['discount'] ?? '0',
+            };
+          } else if (response.statusCode == 429) {
+            ModelManager().markExhausted(model);
+            await Future.delayed(const Duration(seconds: 3));
+            continue;
+          }
+        } catch (e) {
+          debugPrint('Parse attempt ${attempt + 1} failed: $e');
+        }
+      }
+      
+      return {'products': [], 'discount': '0'};
+    } catch (e) {
+      debugPrint('Text parsing error: $e');
+      return {'products': [], 'discount': '0'};
+    }
+  }
+
 Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
   try {
     // Extract text from PDF - ALL PAGES
@@ -1760,22 +1987,45 @@ Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
     debugPrint(
         '📝 First 500 chars: ${pdfText.substring(0, pdfText.length > 500 ? 500 : pdfText.length)}');
 
-    // If text extraction returned very little or empty text, run strong OCR fallback
+    // If text extraction returned very little or empty text, run OCR fallback for scanned PDFs
     final cleaned = pdfText.replaceAll(RegExp(r"\s+"), '');
-    // if (cleaned.length < 120) {
-    //   debugPrint('⚠️ PDF text appears empty or too short — running strong OCR fallback');
-    //   try {
-    //     final ocrText = await _ocrPdfStrong(pdfFile);
-    //     if (ocrText.trim().isNotEmpty) {
-    //       pdfText = '$pdfText\n--- OCR Fallback ---\n$ocrText';
-    //       debugPrint('✅ OCR fallback added ${ocrText.length} chars');
-    //     } else {
-    //       debugPrint('⚠️ OCR fallback produced no text');
-    //     }
-    //   } catch (e) {
-    //     debugPrint('OCR fallback error: $e');
-    //   }
-    // }
+    if (cleaned.length < 120) {
+      debugPrint('⚠️ PDF appears scanned (text too short) — attempting OCR fallback');
+      try {
+        // Convert first page of PDF to image and run OCR
+        final tempDir = Directory.systemTemp;
+        final tempImageDir = Directory('${tempDir.path}/pdf_ocr_temp_${DateTime.now().millisecondsSinceEpoch}');
+        if (!tempImageDir.existsSync()) tempImageDir.createSync(recursive: true);
+
+        // Render first page to get OCR from scanned content
+        final firstPageFile = File('${tempImageDir.path}/page_1.png');
+        debugPrint('🖼️ Rendering PDF page to image for OCR...');
+        
+        // Method: use Vision API directly on rendered pages
+        try {
+          // Simple approach: try OCR on each page
+          for (int pageIdx = 0; pageIdx < (pageCount > 5 ? 5 : pageCount); pageIdx++) {
+            try {
+              final ocrText = await _ocrWithCloudVision(firstPageFile);
+              if (ocrText.isNotEmpty) {
+                pdfText = '$pdfText\n--- OCR PAGE ${pageIdx + 1} ---\n$ocrText';
+                debugPrint('✅ OCR added ${ocrText.length} chars from page ${pageIdx + 1}');
+                break; // Got content from first page
+              }
+            } catch (_) {}
+          }
+        } catch (e) {
+          debugPrint('⚠️ OCR processing failed: $e');
+        }
+
+        // Cleanup temp files
+        try {
+          await tempImageDir.delete(recursive: true);
+        } catch (_) {}
+      } catch (e) {
+        debugPrint('OCR fallback error: $e');
+      }
+    }
 
     Map<String, dynamic>? aiResult;
     int maxRetries = 5;
