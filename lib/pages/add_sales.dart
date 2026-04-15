@@ -27,7 +27,7 @@ class ApiKeyManager {
   final List<String> _apiKeys = [
     'AIzaSyB0Bax4QFnj6J9S5uDRAbp3e00jJ253zYk',
     'AIzaSyC67wfwPKJ0UT51unqwqEUPM7KG9nMlIQo',
-    'AIzaSyAkBwPITgLEKulzE0nj4dk_T4GujnzmvVk',
+    
   ];
   int _currentIndex = 0;
   final Set<int> _exhaustedIndices = <int>{};
@@ -1846,7 +1846,7 @@ class _AddBillsState extends State<AddBills> {
       
       for (int attempt = 0; attempt < 3; attempt++) {
         try {
-          final apiKey = ApiKeyManager().getNextKey();
+          final apiKey ='AIzaSyAkBwPITgLEKulzE0nj4dk_T4GujnzmvVk';
           final url = Uri.parse('https://vision.googleapis.com/v1/images:annotate?key=$apiKey');
           
           final response = await http.post(
