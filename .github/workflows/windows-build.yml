@@ -63,7 +63,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Android APK
-        run: flutter build apk --release
+        run: flutter build apk --release -v
         env:
           GRADLE_OPTS: -Dorg.gradle.workers.max=2
 
