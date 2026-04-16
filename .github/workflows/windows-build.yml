@@ -30,6 +30,7 @@ jobs:
 
   build-android:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     needs: prepare
 
     steps:
@@ -52,7 +53,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Android APK
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
 
       - name: Prepare APK
         shell: bash
