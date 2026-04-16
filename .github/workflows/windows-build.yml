@@ -53,7 +53,9 @@ jobs:
         run: flutter pub get
 
       - name: Build Android APK
-        run: flutter build apk --release --verbose
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4G -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2"
+        run: flutter build apk --release
 
       - name: Prepare APK
         shell: bash
@@ -70,6 +72,7 @@ jobs:
   build-windows:
     runs-on: windows-latest
     needs: prepare
+    timeout-minutes: 60
 
     steps:
       - name: Checkout

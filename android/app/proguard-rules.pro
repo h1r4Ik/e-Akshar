@@ -97,7 +97,5 @@
 -keepattributes LocalVariableTable,LocalVariableTypeTable
 
 # General optimization
--optimizationpasses 5
 -allowaccessmodification
 -dontusemixedcaseclassnames
--verbose
