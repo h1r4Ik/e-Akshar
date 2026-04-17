@@ -1,7 +1,10 @@
 name: e_akshar
 description: "A project for efficient data management of an small business enterprise"
 publish_to: 'none'
-version: 2.2.37+1
+
+version: 2.2.38+1
+
+
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
