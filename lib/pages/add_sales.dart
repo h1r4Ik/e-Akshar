@@ -17,7 +17,6 @@ import 'dart:math' as math;
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:ui';
-import 'package:google_ml_kit/google_ml_kit.dart';
 
 class ApiKeyManager {
   static final ApiKeyManager _instance = ApiKeyManager._internal();
@@ -97,18 +96,49 @@ class ModelManager {
     int index = _models.indexOf(failedModel);
     if (index != -1) {
       _exhaustedIndices.add(index);
-      debugPrint('❌ Model $failedModel marked as exhausted');
+      debugPrint('Model $failedModel marked as exhausted');
     }
   }
 
-  void resetExhausted() {
-    _exhaustedIndices.clear();
-    _currentIndex = 0;
-    debugPrint('♻️ Model cache reset');
+  void resetExhausted() => _exhaustedIndices.clear();
+}
+
+/// Vision API Key Manager - Rotates through multiple API keys for Cloud Vision
+class VisionApiKeyManager {
+  static final VisionApiKeyManager _instance = VisionApiKeyManager._internal();
+  factory VisionApiKeyManager() => _instance;
+  VisionApiKeyManager._internal();
+
+  final List<String> _visionApiKeys = [
+    'AIzaSyAkBwPITgLEKulzE0nj4dk_T4GujnzmvVk', // Primary
+    'AIzaSyB0Bax4QFnj6J9S5uDRAbp3e00jJ253zYk', // Fallback (Gemini key, can also use for Vision)
+    'AIzaSyC67wfwPKJ0UT51unqwqEUPM7KG9nMlIQo', // Fallback 2
+  ];
+  int _currentIndex = 0;
+  final Set<int> _exhaustedIndices = <int>{};
+
+  String getNextKey() {
+    int start = _currentIndex;
+    do {
+      if (!_exhaustedIndices.contains(_currentIndex)) {
+        String key = _visionApiKeys[_currentIndex];
+        _currentIndex = (_currentIndex + 1) % _visionApiKeys.length;
+        return key;
+      }
+      _currentIndex = (_currentIndex + 1) % _visionApiKeys.length;
+    } while (_currentIndex != start);
+    throw Exception('All Vision API keys exhausted');
   }
 
-  List<String> getAvailableModels() =>
-      _models.where((m) => !_exhaustedIndices.contains(_models.indexOf(m))).toList();
+  void markExhausted(String failedKey) {
+    int index = _visionApiKeys.indexOf(failedKey);
+    if (index != -1) {
+      _exhaustedIndices.add(index);
+      debugPrint('Vision API key[$index] exhausted');
+    }
+  }
+
+  void resetExhausted() => _exhaustedIndices.clear();
 }
 
 class Product {
@@ -1229,9 +1259,20 @@ class _AddBillsState extends State<AddBills> {
           _setupProductListeners(emptyProduct);
 
           setState(() => _isProcessingPdf = false);
+          
+          // Improved error message with more diagnostics
+          String errorMsg = 'No products found in PDF. ';
+          if (_selectedPdf != null) {
+            errorMsg += 'File size: ${_selectedPdf!.lengthSync() / 1024}KB. ';
+          }
+          errorMsg += 'Please check:\n'
+              '1. PDF quality (scanned vs native)\n'
+              '2. API quotas (Gemini/Vision)\n'
+              '3. Try manual OCR or upload';
+          
           CustomSnackBar.show(
             context,
-            message: 'No products found in PDF',
+            message: errorMsg,
             type: SnackBarType.warning,
           );
           return;
@@ -1771,21 +1812,7 @@ class _AddBillsState extends State<AddBills> {
     debugPrint('🖼️ Starting OCR on image...');
     
     try {
-      // Method 1: Android - Try Google ML Kit (free, offline, no quota issues)
-      if (Platform.isAndroid) {
-        debugPrint('🤖 Attempting ML Kit OCR (Android)...');
-        final mlKitText = await _ocrWithMLKit(imageFile);
-        if (mlKitText.isNotEmpty) {
-          debugPrint('✅ ML Kit successful: ${mlKitText.length} chars');
-          return mlKitText;
-        }
-      }
-    } catch (e) {
-      debugPrint('⚠️ ML Kit failed: $e');
-    }
-
-    try {
-      // Method 2: Try Google Cloud Vision API (best accuracy, but has quota)
+      // Method 1: Try Google Cloud Vision API (best accuracy, but has quota)
       debugPrint('📡 Attempting Cloud Vision OCR...');
       final visionText = await _ocrWithCloudVision(imageFile);
       if (visionText.isNotEmpty) {
@@ -1797,7 +1824,7 @@ class _AddBillsState extends State<AddBills> {
     }
 
     try {
-      // Method 3: Desktop - Try Tesseract (if available on Windows/Linux)
+      // Method 2: Desktop - Try Tesseract (if available on Windows/Linux)
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
         debugPrint('🖨️ Attempting Tesseract OCR...');
         final tesseractText = await _ocrWithTesseract(imageFile);
@@ -1814,39 +1841,19 @@ class _AddBillsState extends State<AddBills> {
     return '';
   }
 
-/// Google ML Kit OCR for Android (free, offline, no quota)
-  Future<String> _ocrWithMLKit(File imageFile) async {
-    try {
-      debugPrint('🔄 Initializing ML Kit text recognizer...');
-      
-      final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
-      final inputImage = InputImage.fromFilePath(imageFile.path);
-      
-      debugPrint('📸 Processing image with ML Kit...');
-      final recognizedText = await textRecognizer.processImage(inputImage);
-      
-      final extractedText = recognizedText.text;
-      debugPrint('✨ ML Kit extracted: ${extractedText.length} chars');
-      
-      // Cleanup
-      await textRecognizer.close();
-      
-      return extractedText;
-    } catch (e) {
-      debugPrint('❌ ML Kit OCR error: $e');
-      return '';
-    }
-  }
-
-/// Google Cloud Vision API for image OCR
+/// Google Cloud Vision API for image OCR (cross-platform, requires API key)
   Future<String> _ocrWithCloudVision(File imageFile) async {
     try {
       final bytes = await imageFile.readAsBytes();
       final base64Image = base64Encode(bytes);
       
-      for (int attempt = 0; attempt < 3; attempt++) {
+      debugPrint('📤 Starting Cloud Vision API OCR...');
+      
+      for (int attempt = 0; attempt < 5; attempt++) { // Max 5 attempts with key rotation
         try {
-          final apiKey ='AIzaSyAkBwPITgLEKulzE0nj4dk_T4GujnzmvVk';
+          final apiKey = VisionApiKeyManager().getNextKey();
+          debugPrint('🔑 Vision API attempt ${attempt + 1} with key index ${attempt % 3}');
+          
           final url = Uri.parse('https://vision.googleapis.com/v1/images:annotate?key=$apiKey');
           
           final response = await http.post(
@@ -1864,24 +1871,68 @@ class _AddBillsState extends State<AddBills> {
             }),
           ).timeout(const Duration(seconds: 30));
 
+          debugPrint('📡 Vision API response: ${response.statusCode}');
+
           if (response.statusCode == 200) {
             final data = jsonDecode(response.body);
-            final text = data['responses']?[0]?['fullTextAnnotation']?['text'] as String? ?? '';
-            return text;
+            
+            // Check for API errors in response
+            if (data.containsKey('error')) {
+              String errorMsg = data['error']['message'] ?? 'Unknown error';
+              debugPrint('🔴 Vision API error response: $errorMsg');
+              
+              if (errorMsg.contains('RESOURCE_EXHAUSTED') || errorMsg.contains('QUOTA')) {
+                VisionApiKeyManager().markExhausted(apiKey);
+                await Future.delayed(Duration(milliseconds: 500 * (attempt + 1)));
+                continue;
+              }
+              throw Exception(errorMsg);
+            }
+            
+            // Extract text from response
+            if (data.containsKey('responses') && data['responses'].isNotEmpty) {
+              final response0 = data['responses'][0];
+              if (response0.containsKey('fullTextAnnotation')) {
+                final text = response0['fullTextAnnotation']['text'] ?? '';
+                if (text.isNotEmpty) {
+                  debugPrint('✅ Vision API extracted: ${text.length} chars');
+                  return text;
+                }
+              }
+            }
+            debugPrint('⚠️ Vision API returned empty result');
+            return '';
           } else if (response.statusCode == 429) {
-            ApiKeyManager().markExhausted(apiKey);
-            await Future.delayed(const Duration(seconds: 2));
+            // Quota exceeded
+            VisionApiKeyManager().markExhausted(apiKey);
+            int backoffMs = 500 * (attempt + 1);
+            debugPrint('⏳ Rate limited, backing off ${backoffMs}ms...');
+            await Future.delayed(Duration(milliseconds: backoffMs));
+            continue;
+          } else if (response.statusCode == 400) {
+            debugPrint('❌ Bad request: ${response.body}');
+            throw Exception('Bad Vision API request');
+          } else if (response.statusCode == 403) {
+            debugPrint('❌ Forbidden (invalid key?): ${response.body}');
+            VisionApiKeyManager().markExhausted(apiKey);
             continue;
           } else {
-            debugPrint('Vision API error: ${response.statusCode}');
+            debugPrint('❌ Vision API HTTP error: ${response.statusCode} - ${response.body}');
+            await Future.delayed(Duration(milliseconds: 500 * (attempt + 1)));
+            continue;
           }
         } catch (e) {
-          debugPrint('Vision attempt ${attempt + 1} failed: $e');
+          debugPrint('⚠️ Vision API attempt ${attempt + 1} exception: $e');
+          if (attempt < 4) {
+            await Future.delayed(Duration(milliseconds: 500 * (attempt + 1)));
+          }
         }
       }
+      
+      debugPrint('❌ Vision API all attempts exhausted');
       return '';
     } catch (e) {
-      debugPrint('Cloud Vision error: $e');
+      debugPrint('❌ Vision API outer error: $e');
       return '';
     }
   }
@@ -1889,13 +1940,19 @@ class _AddBillsState extends State<AddBills> {
 /// Tesseract OCR for Windows/Linux/macOS
   Future<String> _ocrWithTesseract(File imageFile) async {
     try {
-      final result = await Process.run('tesseract', [imageFile.path, 'stdout', '-l', 'eng']);
+      debugPrint('🖥️ Attempting Tesseract OCR...');
+      final result = await Process.run('tesseract', [imageFile.path, 'stdout', '-l', 'eng']).timeout(const Duration(seconds: 30));
       if (result.exitCode == 0) {
-        return result.stdout.toString();
+        final text = result.stdout.toString().trim();
+        if (text.isNotEmpty) {
+          debugPrint('✅ Tesseract extracted: ${text.length} chars');
+          return text;
+        }
       }
+      debugPrint('⚠️ Tesseract returned exit code: ${result.exitCode}');
       return '';
     } catch (e) {
-      debugPrint('Tesseract error: $e');
+      debugPrint('⚠️ Tesseract not available or error: $e');
       return '';
     }
   }
@@ -2037,7 +2094,7 @@ Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
         String apiKey = ApiKeyManager().getNextKey();
         String model = ModelManager().getNextModel();
         debugPrint('🔑 Using key index ${ApiKeyManager()._currentIndex - 1}');
-        debugPrint('🤖 Trying model: $model');
+        debugPrint('🤖 Attempt ${attempt + 1}/$maxRetries with model: $model');
 
         final response = await http.post(
           Uri.parse(
@@ -2062,22 +2119,40 @@ $pdfText'''
         );
 
         debugPrint('📡 API Response status: ${response.statusCode}');
-        debugPrint('📡 API Response body: ${response.body}');
 
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
+          
+          // Check if response contains valid data
+          if (data.containsKey('error')) {
+            debugPrint('🔴 API returned error: ${data['error']}');
+            lastError = 'API error: ${data['error']['message']}';
+            continue;
+          }
+          
+          // Parse the response
+          if (data['candidates'] == null || data['candidates'].isEmpty) {
+            debugPrint('🔴 No candidates in response');
+            lastError = 'No candidates in API response';
+            continue;
+          }
+          
           String text = data['candidates'][0]['content']['parts'][0]['text']
               .replaceAll('```json', '')
               .replaceAll('```', '')
               .trim();
 
+          debugPrint('📝 Gemini response text: ${text.substring(0, math.min(200, text.length))}...');
+          
           aiResult = jsonDecode(text);
           final Map<String, dynamic> json = jsonDecode(text);
           ApiKeyManager().resetExhausted();
+          debugPrint('✅ Successfully parsed Gemini response');
           break; // Success, exit retry loop
         } else if (response.statusCode == 429) {
           // Handle quota exceeded - try next model first
-          debugPrint('⚠️ 429 Quota exceeded on model: $model');
+          debugPrint('🔴 429 Quota exceeded on model: $model');
+          debugPrint('📡 Response body: ${response.body}');
           ModelManager().markExhausted(model);
           
           try {
@@ -2105,23 +2180,31 @@ $pdfText'''
           continue; // Try next key or model
         } else if (response.statusCode == 400) {
           // Model not available - try next model
-          debugPrint('⚠️ 400 Bad Request - model $model may be unavailable');
+          debugPrint('🔴 400 Bad Request - model $model may be unavailable');
+          debugPrint('📡 Response body: ${response.body}');
           ModelManager().markExhausted(model);
           lastError = 'Model $model unavailable (400)';
           continue;
         } else if (response.statusCode == 401) {
           // Invalid API key - try next key
-          debugPrint('⚠️ 401 Unauthorized - API key may be invalid');
+          debugPrint('🔴 401 Unauthorized - API key may be invalid');
+          debugPrint('📡 Response body: ${response.body}');
           ApiKeyManager().markExhausted(apiKey);
           lastError = 'Invalid API key (401)';
           continue;
         } else {
+          debugPrint('🔴 Unexpected status: ${response.statusCode}');
+          debugPrint('📡 Response body: ${response.body}');
           throw Exception('API error: ${response.statusCode}');
         }
       } catch (e) {
-        debugPrint('⚠️ Attempt ${attempt + 1} failed: $e');
+        debugPrint('🔴 Attempt ${attempt + 1} exception: $e');
         lastError = e.toString();
       }
+    }
+    
+    if (aiResult == null) {
+      debugPrint('🔴 🔴 🔴 ALL GEMINI ATTEMPTS FAILED - Last error: $lastError');
     }
 
     if (aiResult != null) {
@@ -2131,8 +2214,12 @@ $pdfText'''
             (aiResult['discount'] ?? '0').toString().trim();
 
       if (jsonProducts.isNotEmpty) {
-        debugPrint(' AI extracted ${jsonProducts.length} products');
-         debugPrint(' AI extracted discount $extractedDiscount');
+        debugPrint('✅ AI extracted ${jsonProducts.length} products');
+        debugPrint('✅ AI extracted discount: $extractedDiscount');
+      } else {
+        debugPrint('⚠️ 🔴 CRITICAL: Gemini returned 0 products');
+        debugPrint('⚠️ aiResult object: $aiResult');
+        debugPrint('🔍 Proceeding to smart table detection...');
 
         //  VALIDATE products before returning
         final List<Map<String, String>> validProducts = [];
@@ -2362,8 +2449,8 @@ for (var p in jsonProducts) {
 
       debugPrint('📦 Processing: $desc');
 
-      // Now collect fields in order: HSN, Qty, Box, Rate, Amount
-      String hsn = '', qty = '1', box = '', rate = '0', discountInt = '0',amount = '0';
+      // Now collect fields in order: HSN, Qty, Box, Rate, Discount, Amount
+      String hsn = '', qty = '1', box = '', rate = '0', discountInt = '0', amount = '0';
 
       // Skip "HSN" label if present
       if (i < lines.length &&
@@ -2411,7 +2498,14 @@ for (var p in jsonProducts) {
         i++;
         debugPrint('  Rate: $rate');
       }
-        if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
+
+      // Skip "Discount" label if present
+      if (i < lines.length && lines[i].toLowerCase().contains('discount')) {
+        i++;
+      }
+
+      // Get Discount value
+      if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {
         discountInt = lines[i];
         i++;
         debugPrint('  DiscountInt: $discountInt');
