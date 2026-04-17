@@ -15,7 +15,7 @@
     // ⚠️ IMPORTANT: Add your GitHub Personal Access Token here
     // Generate one at: https://github.com/settings/tokens
     // Scopes needed: repo (full control of private repositories)
-    static const String githubToken = 'YOUR_GITHUB_TOKEN_HERE';
+    static const String githubToken = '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';
 
     // GitHub API endpoint for latest release
     static const String _githubApiUrl =
