@@ -70,7 +70,6 @@ class UpdateService {
     } catch (e) {
       debugPrint('❌ Update check failed: $e');
       if (kDebugMode) print('Failed to get package info: $e');
-
     }
     return null;
   }
@@ -155,24 +154,26 @@ class UpdateService {
 
       String? downloadUrl;
       if (Platform.isAndroid) {
-        debugPrint('🤖 Looking for APK file...');
+        debugPrint('🤖 Looking for Android APK...');
         try {
           final apkAsset = assets.firstWhere(
               (a) => a['name'].toString().toLowerCase().endsWith('.apk'));
           downloadUrl = apkAsset['browser_download_url'];
           debugPrint('✅ Found APK: ${apkAsset['name']}');
         } catch (e) {
-          debugPrint('⚠️ No APK found: $e');
+          debugPrint('⚠️ No APK found. Available assets: ${assets.map((a) => a['name']).toList()}');
         }
       } else if (Platform.isWindows) {
-        debugPrint('🪟 Looking for EXE file...');
+        debugPrint('🪟 Looking for Windows installer (ZIP)...');
         try {
-          final exeAsset = assets.firstWhere(
-              (a) => a['name'].toString().toLowerCase().endsWith('.exe'));
-          downloadUrl = exeAsset['browser_download_url'];
-          debugPrint('✅ Found EXE: ${exeAsset['name']}');
+          // Look for ZIP file containing "windows" in the name
+          final zipAsset = assets.firstWhere(
+              (a) => a['name'].toString().toLowerCase().contains('windows') 
+                  && a['name'].toString().toLowerCase().endsWith('.zip'));
+          downloadUrl = zipAsset['browser_download_url'];
+          debugPrint('✅ Found Windows ZIP: ${zipAsset['name']}');
         } catch (e) {
-          debugPrint('⚠️ No EXE found: $e');
+          debugPrint('⚠️ No Windows ZIP found. Available assets: ${assets.map((a) => a['name']).toList()}');
         }
       } else {
         debugPrint('⚠️ Unsupported platform: ${Platform.operatingSystem}');
@@ -213,6 +214,7 @@ class UpdateService {
       ).asFuture();
 
       await sink.close();
+      debugPrint('✅ Downloaded to: $filePath');
       return filePath;
     } catch (e) {
       if (kDebugMode) print('Download failed: $e');
@@ -222,18 +224,86 @@ class UpdateService {
 
   /// Installs the downloaded update
   /// - Android: Opens the APK with the system installer
-  /// - Windows: Launches the EXE (user must close the app first)
+  /// - Windows: Extracts ZIP (if needed) and launches the EXE
   static Future<void> installUpdate(String filePath) async {
     try {
       if (Platform.isAndroid) {
+        debugPrint('📦 Opening Android APK: $filePath');
         await OpenFile.open(filePath);
       } else if (Platform.isWindows) {
-        // Launch the EXE
-        await Process.run(filePath, []);
+        if (filePath.toLowerCase().endsWith('.zip')) {
+          debugPrint('📦 Extracting Windows ZIP: $filePath');
+          final extractDir = File(filePath).parent.path;
+          
+          // Extract ZIP using PowerShell
+          final result = await Process.run('powershell', [
+            '-Command',
+            'Expand-Archive -Path "$filePath" -DestinationPath "$extractDir" -Force'
+          ]);
+
+          if (result.exitCode != 0) {
+            debugPrint('❌ ZIP extraction failed: ${result.stderr}');
+            throw Exception('ZIP extraction failed: ${result.stderr}');
+          }
+
+          debugPrint('✅ ZIP extracted to: $extractDir');
+
+          // Find and run the main executable
+          final exeFile = await _findExecutableInDirectory(extractDir);
+          if (exeFile != null) {
+            debugPrint('🚀 Launching executable: $exeFile');
+            await Process.run(exeFile, []);
+          } else {
+            debugPrint('❌ No executable found in extracted directory');
+            throw Exception('Could not find executable in extracted ZIP');
+          }
+        } else {
+          // Direct EXE execution
+          debugPrint('🚀 Launching Windows EXE: $filePath');
+          await Process.run(filePath, []);
+        }
       }
     } catch (e) {
       if (kDebugMode) print('Install failed: $e');
       rethrow;
+    }
+  }
+
+  /// Finds the main executable (.exe) in a directory recursively
+  static Future<String?> _findExecutableInDirectory(String dirPath) async {
+    try {
+      final dir = Directory(dirPath);
+      if (!await dir.exists()) {
+        debugPrint('⚠️ Directory does not exist: $dirPath');
+        return null;
+      }
+
+      // Look for .exe files in the directory
+      final exeFiles = <String>[];
+      
+      await for (final entity in dir.list(recursive: true)) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.exe')) {
+          exeFiles.add(entity.path);
+          debugPrint('  Found EXE: ${entity.path}');
+        }
+      }
+
+      if (exeFiles.isEmpty) {
+        debugPrint('⚠️ No .exe files found in $dirPath');
+        return null;
+      }
+
+      // Prefer the main runner executable
+      final mainExe = exeFiles.firstWhere(
+        (path) => path.toLowerCase().contains('runner.exe'),
+        orElse: () => exeFiles.first,
+      );
+
+      debugPrint('✅ Selected executable: $mainExe');
+      return mainExe;
+    } catch (e) {
+      debugPrint('❌ Error finding executable: $e');
+      return null;
     }
   }
 
