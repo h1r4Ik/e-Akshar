@@ -1,4 +1,4 @@
-import 'package:e_akshar/pages/accountbook.dart';
+ import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +26,34 @@ import 'package:e_akshar/services/temp_file_helper.dart';
 import 'package:e_akshar/services/update_service.dart';
 import 'package:e_akshar/widget/update_dialog.dart';
 import 'dart:async';
+
+// Global environment variables map
+Map<String, String> envVars = {};
+
+Future<void> _loadEnvFile() async {
+  try {
+    final envString = await rootBundle.loadString('assets/.env');
+    final lines = envString.split('\n');
+    for (final line in lines) {
+      if (line.isNotEmpty && !line.startsWith('#')) {
+        final parts = line.split('=');
+        if (parts.length == 2) {
+          envVars[parts[0].trim()] = parts[1].trim();
+        }
+      }
+    }
+    if (kDebugMode) {
+      print('✅ Loaded ${envVars.length} environment variables');
+      for (final key in envVars.keys) {
+        print('  - $key: ${envVars[key]!.substring(0, envVars[key]!.length > 10 ? 10 : envVars[key]!.length)}...');
+      }
+    }
+  } catch (e) {
+    if (kDebugMode) {
+      print('❌ Error loading .env file: $e');
+    }
+  }
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

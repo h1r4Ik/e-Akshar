@@ -5,11 +5,19 @@ import 'package:path_provider/path_provider.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:e_akshar/main.dart';
 
 class UpdateService {
   // Replace with your GitHub repo owner and name
   static const String githubOwner = 'hardikm1410';
   static const String githubRepo = 'e-Akshar';
+
+  // ⚠️ IMPORTANT: Add your GitHub Personal Access Token here
+  // Generate one at: https://github.com/settings/tokens
+  // Scopes needed: repo (full control of private repositories)
+  static  String githubToken = envVars['GITHUB_API']?? '';
 
   // GitHub API endpoint for latest release
   static const String _githubApiUrl =
@@ -19,9 +27,10 @@ class UpdateService {
   /// Returns null if no update is available or an error occurs
   static Future<UpdateInfo?> checkForUpdates() async {
     try {
-      final response = await http
-          .get(Uri.parse(_githubApiUrl))
-          .timeout(const Duration(seconds: 10));
+      final response = await http.get(Uri.parse(_githubApiUrl), headers: {
+        'Authorization': 'token $githubToken',
+        'Accept': 'application/vnd.github.v3+json',
+      }).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
@@ -31,7 +40,8 @@ class UpdateService {
 
         debugPrint('🔍 GitHub tag_name: "$tagName"');
         debugPrint('🔍 Parsed latest version: "$latestVersion"');
-        debugPrint('📊 Full release data: tag=$tagName, isDraft=${json['draft']}, isPrerelease=${json['prerelease']}');
+        debugPrint(
+            '📊 Full release data: tag=$tagName, isDraft=${json['draft']}, isPrerelease=${json['prerelease']}');
 
         if (latestVersion.isEmpty) {
           debugPrint('⚠️ Latest version is empty!');
@@ -40,7 +50,8 @@ class UpdateService {
 
         final currentVersion = await _getCurrentAppVersion();
         debugPrint('🔍 Current app version: "$currentVersion"');
-        debugPrint('📊 Version comparison: GitHub="$latestVersion" vs App="$currentVersion"');
+        debugPrint(
+            '📊 Version comparison: GitHub="$latestVersion" vs App="$currentVersion"');
 
         final isNewer = _isNewerVersion(latestVersion, currentVersion);
         debugPrint('🔍 Is newer? $isNewer');
@@ -81,7 +92,8 @@ class UpdateService {
       final cleanLatest = latest.replaceFirst(RegExp(r'^[vV]'), '').trim();
       final cleanCurrent = current.replaceFirst(RegExp(r'^[vV]'), '').trim();
 
-      debugPrint('📊 Version strings: latest="$cleanLatest" current="$cleanCurrent"');
+      debugPrint(
+          '📊 Version strings: latest="$cleanLatest" current="$cleanCurrent"');
 
       // Split by dots and parse
       final latestParts = cleanLatest.split('.').map((p) {
@@ -92,7 +104,7 @@ class UpdateService {
           return 0;
         }
       }).toList();
-      
+
       final currentParts = cleanCurrent.split('.').map((p) {
         try {
           return int.parse(p.trim());
@@ -161,19 +173,21 @@ class UpdateService {
           downloadUrl = apkAsset['browser_download_url'];
           debugPrint('✅ Found APK: ${apkAsset['name']}');
         } catch (e) {
-          debugPrint('⚠️ No APK found. Available assets: ${assets.map((a) => a['name']).toList()}');
+          debugPrint(
+              '⚠️ No APK found. Available assets: ${assets.map((a) => a['name']).toList()}');
         }
       } else if (Platform.isWindows) {
         debugPrint('🪟 Looking for Windows installer (ZIP)...');
         try {
           // Look for ZIP file containing "windows" in the name
-          final zipAsset = assets.firstWhere(
-              (a) => a['name'].toString().toLowerCase().contains('windows') 
-                  && a['name'].toString().toLowerCase().endsWith('.zip'));
+          final zipAsset = assets.firstWhere((a) =>
+              a['name'].toString().toLowerCase().contains('windows') &&
+              a['name'].toString().toLowerCase().endsWith('.zip'));
           downloadUrl = zipAsset['browser_download_url'];
           debugPrint('✅ Found Windows ZIP: ${zipAsset['name']}');
         } catch (e) {
-          debugPrint('⚠️ No Windows ZIP found. Available assets: ${assets.map((a) => a['name']).toList()}');
+          debugPrint(
+              '⚠️ No Windows ZIP found. Available assets: ${assets.map((a) => a['name']).toList()}');
         }
       } else {
         debugPrint('⚠️ Unsupported platform: ${Platform.operatingSystem}');
@@ -198,6 +212,7 @@ class UpdateService {
       final file = File(filePath);
 
       final request = http.Request('GET', Uri.parse(downloadUrl));
+      request.headers['Authorization'] = 'token $githubToken';
       final response = await http.Client().send(request);
 
       final contentLength = response.contentLength ?? 0;
@@ -224,18 +239,36 @@ class UpdateService {
 
   /// Installs the downloaded update
   /// - Android: Opens the APK with the system installer
-  /// - Windows: Extracts ZIP (if needed) and launches the EXE
+  /// - Windows: Extracts ZIP and launches the new app, then closes old one
   static Future<void> installUpdate(String filePath) async {
     try {
       if (Platform.isAndroid) {
-        debugPrint('📦 Opening Android APK: $filePath');
-        await OpenFile.open(filePath);
+        debugPrint('📦 Opening Android APK installer: $filePath');
+
+        // Use proper Android intent to trigger package installer
+        const platform = MethodChannel('com.example.e_akshar/update');
+        try {
+          await platform.invokeMethod('installApk', {'path': filePath});
+        } catch (e) {
+          // Fallback: use OpenFile if method channel fails
+          debugPrint('⚠️ Method channel failed, using OpenFile: $e');
+          await OpenFile.open(filePath);
+        }
       } else if (Platform.isWindows) {
+        debugPrint('📦 Processing Windows update from: $filePath');
+
         if (filePath.toLowerCase().endsWith('.zip')) {
-          debugPrint('📦 Extracting Windows ZIP: $filePath');
-          final extractDir = File(filePath).parent.path;
-          
-          // Extract ZIP using PowerShell
+          // Get the Documents folder to extract to
+          final documentsDir = await getApplicationDocumentsDirectory();
+          final appDataDir = documentsDir.parent;
+          final extractDir = '${appDataDir.path}\\e-Akshar-Update';
+
+          debugPrint('📦 Extracting ZIP to: $extractDir');
+
+          // Create extraction directory if it doesn't exist
+          await Directory(extractDir).create(recursive: true);
+
+          // Extract ZIP using PowerShell with -Force to overwrite
           final result = await Process.run('powershell', [
             '-Command',
             'Expand-Archive -Path "$filePath" -DestinationPath "$extractDir" -Force'
@@ -246,26 +279,75 @@ class UpdateService {
             throw Exception('ZIP extraction failed: ${result.stderr}');
           }
 
-          debugPrint('✅ ZIP extracted to: $extractDir');
+          debugPrint('✅ ZIP extracted successfully');
 
-          // Find and run the main executable
-          final exeFile = await _findExecutableInDirectory(extractDir);
+          // Find the executable in extracted files
+          final exeFile = _findExecutableSync(extractDir);
           if (exeFile != null) {
-            debugPrint('🚀 Launching executable: $exeFile');
-            await Process.run(exeFile, []);
+            debugPrint('🚀 Launching new version: $exeFile');
+
+            // Launch the new app
+            await Process.run(exeFile, [], runInShell: true);
+
+            // Wait a moment for new app to start
+            await Future.delayed(const Duration(seconds: 2));
+
+            // Exit current app to allow replacement
+            debugPrint('👋 Closing old app...');
+            exit(0);
           } else {
-            debugPrint('❌ No executable found in extracted directory');
-            throw Exception('Could not find executable in extracted ZIP');
+            debugPrint('❌ No executable found');
+            throw Exception('Executable not found in extracted files');
           }
         } else {
           // Direct EXE execution
-          debugPrint('🚀 Launching Windows EXE: $filePath');
-          await Process.run(filePath, []);
+          debugPrint('🚀 Launching EXE: $filePath');
+          await Process.run(filePath, [], runInShell: true);
+          exit(0);
         }
       }
     } catch (e) {
-      if (kDebugMode) print('Install failed: $e');
+      debugPrint('❌ Install error: $e');
       rethrow;
+    }
+  }
+
+  /// Finds the main executable (.exe) in a directory (synchronously for immediate use)
+  static String? _findExecutableSync(String dirPath) {
+    try {
+      final dir = Directory(dirPath);
+      if (!dir.existsSync()) {
+        debugPrint('⚠️ Directory does not exist: $dirPath');
+        return null;
+      }
+
+      // Look for .exe files
+      final entities = dir.listSync(recursive: true);
+      final exeFiles = <String>[];
+
+      for (var entity in entities) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.exe')) {
+          exeFiles.add(entity.path);
+          debugPrint('  Found EXE: ${entity.path}');
+        }
+      }
+
+      if (exeFiles.isEmpty) {
+        debugPrint('⚠️ No .exe files found in $dirPath');
+        return null;
+      }
+
+      // Prefer runner.exe
+      final mainExe = exeFiles.firstWhere(
+        (path) => path.toLowerCase().contains('runner.exe'),
+        orElse: () => exeFiles.first,
+      );
+
+      debugPrint('✅ Selected executable: $mainExe');
+      return mainExe;
+    } catch (e) {
+      debugPrint('❌ Error finding executable: $e');
+      return null;
     }
   }
 
@@ -280,7 +362,7 @@ class UpdateService {
 
       // Look for .exe files in the directory
       final exeFiles = <String>[];
-      
+
       await for (final entity in dir.list(recursive: true)) {
         if (entity is File && entity.path.toLowerCase().endsWith('.exe')) {
           exeFiles.add(entity.path);

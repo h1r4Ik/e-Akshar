@@ -24,8 +24,9 @@ class ApiKeyManager {
   ApiKeyManager._internal();
 
   final List<String> _apiKeys = [
-    'AIzaSyB0Bax4QFnj6J9S5uDRAbp3e00jJ253zYk',
-    'AIzaSyC67wfwPKJ0UT51unqwqEUPM7KG9nMlIQo',
+    'AQ.Ab8RN6JzOhc5lSkhbY1xOLtTpCvYz3ICqMDujSsBll4PjN9LVQ',
+    'AQ.Ab8RN6JWLuypn4LbMm1aIQIKofoamm8Xt_NfkGWd5_jqEG_WdA',
+    'AQ.Ab8RN6J0qUEvAVyR7cIb7gEOD1l1rSxg4woLNxrrw9LA6t2WEg',
     
   ];
   int _currentIndex = 0;
@@ -110,9 +111,9 @@ class VisionApiKeyManager {
   VisionApiKeyManager._internal();
 
   final List<String> _visionApiKeys = [
+    'AIzaSyDGpLALXJx-jOUXXMjjUec51IB8wBM8rEA'
     'AIzaSyAkBwPITgLEKulzE0nj4dk_T4GujnzmvVk', // Primary
-    'AIzaSyB0Bax4QFnj6J9S5uDRAbp3e00jJ253zYk', // Fallback (Gemini key, can also use for Vision)
-    'AIzaSyC67wfwPKJ0UT51unqwqEUPM7KG9nMlIQo', // Fallback 2
+     // Fallback 2
   ];
   int _currentIndex = 0;
   final Set<int> _exhaustedIndices = <int>{};
