@@ -1,6 +1,6 @@
  import 'package:flutter/material.dart';
 import 'package:e_akshar/pages/add_sales.dart';
-import 'package:e_akshar/pages/add_payments.dart';
+import 'package:e_akshar/pages/add_receipts.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:flutter/services.dart';
@@ -9,7 +9,7 @@ import 'package:e_akshar/pages/add_purchase.dart';
 class AddVoucher extends StatefulWidget {
   final String? voucherType; //  Type of voucher (Sales, Payment, etc.)
   final String? voucherId; //  For editing existing voucher
-   final bool startWithPayment;
+   final bool startWithReceipt;
    final bool startWithPurchase;
   final Map<String, dynamic>? voucherData;
   final VoidCallback? onBack;
@@ -20,7 +20,7 @@ class AddVoucher extends StatefulWidget {
     this.voucherType,
     this.voucherId,
     this.voucherData,
-    this.startWithPayment = false,
+    this.startWithReceipt = false,
     this.startWithPurchase = false,
     this.onBack,
   });
@@ -41,12 +41,12 @@ class _AddVoucherState extends State<AddVoucher> {
     //  Auto-focus on load
 
     // Ensure voucher type is valid; fall back to 'Sales' if unknown/empty
-    const allowedTypes = ['Sales', 'Payment', 'Purchase', 'Receipt', 'Journal', 'Contra', 'Credit Note', 'Debit Note'];
+    const allowedTypes = ['Sales', 'Receipt', 'Purchase', 'Receipt', 'Journal', 'Contra', 'Credit Note', 'Debit Note'];
     final incomingType = (widget.voucherType ?? '').toString();
     _currentVoucherType = allowedTypes.contains(incomingType) && incomingType.isNotEmpty ? incomingType : 'Sales';
     _keyboardFocusNode = FocusNode();
-     if(widget.startWithPayment){
-      _currentVoucherType = 'Payment';
+     if(widget.startWithReceipt){
+      _currentVoucherType = 'Receipt';
     }
     if(widget.startWithPurchase){
       _currentVoucherType = 'Purchase';
@@ -106,7 +106,7 @@ class _AddVoucherState extends State<AddVoucher> {
                 ),
                 items: [
                   'Sales',
-                  'Payment',
+                  'Receipt',
                   'Purchase',
                   // 'Purchase',
                   // 'Receipt',
@@ -204,11 +204,11 @@ class _AddVoucherState extends State<AddVoucher> {
        return PurchaseVoucherScreen(
         purchaseId: widget.voucherId,
        );
-      case 'Payment':
       case 'Receipt':
-        return AddPayment(
-          paymentId: widget.voucherId,
-          paymentData: widget.voucherData,
+      case 'Receipt':
+        return AddReceipt(
+          receiptId: widget.voucherId,
+          receiptData: widget.voucherData,
         );
 
       case 'Journal':
@@ -253,3 +253,7 @@ class _AddVoucherState extends State<AddVoucher> {
     );
   }
 }
+
+
+
+

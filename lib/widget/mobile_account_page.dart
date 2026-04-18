@@ -52,8 +52,8 @@ class _MobileAccountPageState extends State<MobileAccountPage> {
 
   String _collectionForVoucherType(String? t) {
     switch ((t ?? '').toLowerCase()) {
-      case 'payment':
-        return 'payments';
+      case 'Receipt':
+        return 'receipts';
       case 'purchase':
         return 'purchases';
       default:
@@ -68,3 +68,7 @@ class _MobileAccountPageState extends State<MobileAccountPage> {
     );
   }
 }
+
+
+
+

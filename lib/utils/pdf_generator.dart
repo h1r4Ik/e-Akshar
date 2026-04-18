@@ -129,7 +129,7 @@ static Future<void> generateAndOpenPdf({
   required String parentFolder,
   String? existingBillId,
   Map<String, dynamic>? billData,
-  required String paymentStatus,
+  required String receiptStatus,
   required BuildContext context,  //  ADD CONTEXT
 }) async {
   try {
@@ -331,7 +331,7 @@ static Future<void> generateAndOpenPdf({
         'igstAmount': igstAmount,
         'roundOff': roundOff,
         'grandTotal': grandTotal,
-        'paymentStatus': paymentStatus,
+        'receiptStatus': receiptStatus,
         'updatedAt': DateTime.now(),
         if (pdfUrl != null) 'url': pdfUrl, //  Only add if upload succeeded
       };
@@ -1217,3 +1217,7 @@ final displayProducts = [
 }
 
 }
+
+
+
+

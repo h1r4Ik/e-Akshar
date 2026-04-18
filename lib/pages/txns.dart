@@ -26,7 +26,7 @@ class _Transactionstate extends State<Transactions> {
               .orderBy('date', descending: false)
               .get(),
           FirebaseFirestore.instance
-              .collection('payments')
+              .collection('receipts')
               .orderBy('date', descending: false)
               .get(),
         ]),
@@ -45,7 +45,7 @@ class _Transactionstate extends State<Transactions> {
           }
 
           final billsSnapshot = snapshot.data![0];
-          final paymentsSnapshot = snapshot.data![1];
+          final receiptsSnapshot = snapshot.data![1];
 
           final transactions = <Map<String, dynamic>>[];
 
@@ -76,7 +76,7 @@ class _Transactionstate extends State<Transactions> {
             });
           }
 
-          for (var doc in paymentsSnapshot.docs) {
+          for (var doc in receiptsSnapshot.docs) {
             final data = doc.data() as Map<String, dynamic>;
             final gstin = data['clientGstin'] ?? '';
             if (!clientNames.containsKey(gstin)) {
@@ -97,11 +97,11 @@ class _Transactionstate extends State<Transactions> {
             transactions.add({
               'id': doc.id,
               'client': gstin,
-              'type': 'Payment',
+              'type': 'Receipt',
               'date': date,
               'debit': 0.0,
               'credit': data['amount'] ?? 0.0,
-              'description': data['description'] ?? 'Payment',
+              'description': data['description'] ?? 'Receipt',
             });
           }
 
@@ -282,3 +282,7 @@ class _Transactionstate extends State<Transactions> {
     );
   }
 }
+
+
+
+

@@ -4,25 +4,25 @@ import 'package:intl/intl.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/widget/snackbar.dart';
-import '../services/payment_pdf_service.dart'; // Adjust path
+import '../services/receipt_pdf_service.dart'; // Adjust path
 import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
 
-class AddPayment extends StatefulWidget {
-  final String? paymentId;
-  final Map<String, dynamic>? paymentData;
+class AddReceipt extends StatefulWidget {
+  final String? receiptId;
+  final Map<String, dynamic>? receiptData;
 
-  const AddPayment({
+  const AddReceipt({
     super.key,
-    this.paymentId,
-    this.paymentData,
+    this.receiptId,
+    this.receiptData,
   });
 
   @override
-  State<AddPayment> createState() => _AddPaymentState();
+  State<AddReceipt> createState() => _AddReceiptState();
 }
 
-class _AddPaymentState extends State<AddPayment> {
+class _AddReceiptState extends State<AddReceipt> {
   final _formKey = GlobalKey<FormState>();
   final _voucherNoController = TextEditingController();
   final _dateController = TextEditingController();
@@ -38,7 +38,7 @@ class _AddPaymentState extends State<AddPayment> {
 
   bool _isGeneratingPdf = false;
 
-  String _selectedPaymentMode = 'Cash';
+  String _selectedReceiptMode = 'Cash';
   String _selectedParentFolder = 'Uncategorized';
   String _selectedLedgerId = '';
   String _selectedBillId = '';
@@ -54,7 +54,7 @@ class _AddPaymentState extends State<AddPayment> {
   String billAmount = '0';
   double _ledgerOutstandingBalance = 0;
 
-  bool get isEditMode => widget.paymentId != null;
+  bool get isEditMode => widget.receiptId != null;
 
   @override
   void initState() {
@@ -65,11 +65,11 @@ class _AddPaymentState extends State<AddPayment> {
     _updatedAtController = TextEditingController(text: _formatUpdatedAt());
 
     _loadLedgers().then((_) async {
-      if (isEditMode && widget.paymentData != null) {
-        _loadPaymentData(widget.paymentData!);
+      if (isEditMode && widget.receiptData != null) {
+        _loadReceiptData(widget.receiptData!);
 
         //  After ledgers are loaded, re-select ledger to compute outstanding
-        final ledgerId = widget.paymentData!['ledgerId']?.toString() ?? '';
+        final ledgerId = widget.receiptData!['ledgerId']?.toString() ?? '';
         if (ledgerId.isNotEmpty) {
           final match =
               _ledgers.where((l) => l['id']?.toString() == ledgerId).toList();
@@ -79,7 +79,7 @@ class _AddPaymentState extends State<AddPayment> {
           }
         } else {
           // Fallback: match by clientName
-          final name = widget.paymentData!['clientName']?.toString() ?? '';
+          final name = widget.receiptData!['clientName']?.toString() ?? '';
           final match = _ledgers
               .where((l) => (l['name']?.toString() ?? '') == name)
               .toList();
@@ -175,8 +175,8 @@ static String formatCityPinState({
     try {
       // Get the highest bill number for this voucher type
       final snapshot = await FirebaseFirestore.instance
-          .collection('payments')
-          .where('voucherType', isEqualTo: 'Payment')
+          .collection('receipts')
+          .where('voucherType', isEqualTo: 'Receipt')
           .orderBy('recieptNo', descending: true)
           .limit(1)
           .get();
@@ -215,14 +215,14 @@ static String formatCityPinState({
   Future<bool> _isDuplicateVoucherNumber(String recieptNo) async {
     try {
       final snapshot = await FirebaseFirestore.instance
-          .collection('payments')
+          .collection('receipts')
           .where('recieptNo', isEqualTo: recieptNo)
           .get();
 
-      // If in edit mode, exclude the current payment from duplicate check
-      if (isEditMode && widget.paymentId != null) {
+      // If in edit mode, exclude the current receipt from duplicate check
+      if (isEditMode && widget.receiptId != null) {
         final filteredDocs =
-            snapshot.docs.where((doc) => doc.id != widget.paymentId).toList();
+            snapshot.docs.where((doc) => doc.id != widget.receiptId).toList();
         return filteredDocs.isNotEmpty;
       }
 
@@ -267,8 +267,8 @@ static String formatCityPinState({
           .where('clientName', isEqualTo: ledgerName)
           .get();
 
-      final paymentsSnapshot = await FirebaseFirestore.instance
-          .collection('payments')
+      final receiptsSnapshot = await FirebaseFirestore.instance
+          .collection('receipts')
           .where('clientName', isEqualTo: ledgerName)
           .get();
 
@@ -282,12 +282,12 @@ static String formatCityPinState({
         final billAmount =
             double.tryParse(bill['grandTotal']?.toString() ?? '0') ?? 0;
 
-        // Check if this bill has any payments
+        // Check if this bill has any receipts
         double paidAmount = 0;
-        for (var payDoc in paymentsSnapshot.docs) {
-          final payment = payDoc.data();
-          if (payment['billId']?.toString() == billDoc.id) {
-            paidAmount += ((payment['amount'] as num?)?.toDouble() ?? 0);
+        for (var receiptDoc in receiptsSnapshot.docs) {
+          final receipt = receiptDoc.data();
+          if (receipt['billId']?.toString() == billDoc.id) {
+            paidAmount += ((receipt['amount'] as num?)?.toDouble() ?? 0);
           }
         }
 
@@ -316,7 +316,7 @@ static String formatCityPinState({
     }
   }
 
-  void _loadPaymentData(Map<String, dynamic> data) {
+  void _loadReceiptData(Map<String, dynamic> data) {
     _voucherNoController.text = data['recieptNo'] ?? '';
     _dateController.text = data['date'] ?? '';
     _clientNameController.text = data['clientName'] ?? '';
@@ -332,7 +332,7 @@ static String formatCityPinState({
 );
     _amountController.text = data['amount']?.toString() ?? '';
     _remarksController.text = data['remarks'] ?? '';
-    _selectedPaymentMode = data['paymentMode'] ?? 'Cash';
+    _selectedReceiptMode = data['receiptMode'] ?? 'Cash';
     updatedAt = data['updatedAt'] ?? Timestamp.now();
     // Keep the editable controller in sync when loading existing data
     _updatedAtController.text = _formatUpdatedAt();
@@ -354,7 +354,7 @@ static String formatCityPinState({
     }
   }
 
-  Future<void> _savePayment() async {
+  Future<void> _saveReceipt() async {
     if (!_formKey.currentState!.validate()) return;
 
     //  CHECK FOR DUPLICATE VOUCHER NUMBER
@@ -376,7 +376,7 @@ static String formatCityPinState({
 
     try {
       final amount = double.parse(_amountController.text);
-      String billRefNo = 'General Payment';
+      String billRefNo = 'General Receipt (No Bill)';
 
       if (_selectedBillId.isNotEmpty) {
         final matchingBill =
@@ -387,7 +387,7 @@ static String formatCityPinState({
         }
       }
 
-      final paymentData = {
+      final receiptData = {
         'recieptNo': _voucherNoController.text,
         'date': _dateController.text,
         'ledgerId': _selectedLedgerId,
@@ -401,30 +401,30 @@ static String formatCityPinState({
         'billId': _selectedBillId.isEmpty ? null : _selectedBillId,
         'billRefNo': billRefNo,
         'amount': amount,
-        'paymentMode': _selectedPaymentMode,
+        'receiptMode': _selectedReceiptMode,
         'remarks': _remarksController.text,
-        'voucherType': 'Payment',
+        'voucherType': 'Receipt',
         'parentFolder': _selectedParentFolder,
         'updatedAt': updatedAt,
       };
 
-      String paymentDocId;
+      String receiptDocId;
       if (isEditMode) {
         await FirebaseFirestore.instance
-            .collection('payments')
-            .doc(widget.paymentId)
-            .update(paymentData);
-        paymentDocId = widget.paymentId!;
+            .collection('receipts')
+            .doc(widget.receiptId)
+            .update(receiptData);
+        receiptDocId = widget.receiptId!;
       } else {
-        paymentData['createdAt'] = DateTime.now();
+        receiptData['createdAt'] = DateTime.now();
         final docRef = await FirebaseFirestore.instance
-            .collection('payments')
-            .add(paymentData);
-        paymentDocId = docRef.id;
+            .collection('receipts')
+            .add(receiptData);
+        receiptDocId = docRef.id;
       }
 
       // Generate + Upload PDF
-      final pdfBytes = await PaymentPdfService.generatePaymentReceipt(
+      final pdfBytes = await ReceiptPdfService.generateReceiptReceipt(
         recieptNo: _voucherNoController.text,
         date: _dateController.text,
         updatedAt: updatedAt,
@@ -433,13 +433,13 @@ static String formatCityPinState({
         clientAddress: _clientAddressController.text,
         clientCPS: _clientCPSController.text,
         amount: _amountController.text,
-        paymentMode: _selectedPaymentMode,
+        receiptMode: _selectedReceiptMode,
         remarks: _remarksController.text,
         billRefNo: billRefNo,
         billAmount: billAmount,
       );
 
-      final pdfUrl = await PaymentPdfService.uploadPaymentPdfToFirebase(
+      final pdfUrl = await ReceiptPdfService.uploadReceiptPdfToFirebase(
         pdfBytes: pdfBytes,
         recieptNo: _voucherNoController.text,
         clientName: _clientNameController.text,
@@ -447,8 +447,8 @@ static String formatCityPinState({
 
       // Save PDF URL to Firestore
       await FirebaseFirestore.instance
-          .collection('payments')
-          .doc(paymentDocId)
+          .collection('receipts')
+          .doc(receiptDocId)
           .update({
         'url': pdfUrl,
         'pdfGeneratedAt': DateTime.now(),
@@ -459,8 +459,8 @@ static String formatCityPinState({
         CustomSnackBar.show(
           context,
           message: isEditMode
-              ? 'Payment Voucher updated Successfully'
-              : 'Payment Voucher saved Successfully',
+              ? 'Payment Receipts updated Successfully'
+              : 'Payment Receipts saved Successfully',
           type: SnackBarType.success,
         );
 
@@ -489,7 +489,7 @@ static String formatCityPinState({
     _clientGstinController.clear();
     _clientAddressController.clear();
     _selectedBillId = '';
-    _selectedPaymentMode = 'Cash';
+    _selectedReceiptMode = 'Cash';
     _selectedLedgerId = '';
     _ledgerOutstandingBalance = 0;
     _pendingBills.clear();
@@ -826,7 +826,7 @@ static String formatCityPinState({
                           items: [
                             const DropdownMenuItem<String>(
                               value: '',
-                              child: Text('General Payment (No specific bill)'),
+                              child: Text('General Receipt (No specific bill)'),
                             ),
                             ..._pendingBills.map((bill) {
                               final billRefNo =
@@ -884,7 +884,7 @@ static String formatCityPinState({
 
                       // Payment Mode
                       DropdownButtonFormField<String>(
-                        initialValue: _selectedPaymentMode,
+                        initialValue: _selectedReceiptMode,
                         borderRadius: BorderRadius.circular(20),
                         decoration: InputDecoration(
                           labelText: 'Payment Mode',
@@ -926,7 +926,7 @@ static String formatCityPinState({
                                 ))
                             .toList(),
                         onChanged: (value) {
-                          setState(() => _selectedPaymentMode = value!);
+                          setState(() => _selectedReceiptMode = value!);
                         },
                       ),
                       const SizedBox(height: 16),
@@ -999,7 +999,7 @@ static String formatCityPinState({
                             
                             
                                        GestureDetector(
-                                      onTap: _savePayment,
+                                      onTap: _saveReceipt,
                                       child:
                                      Row(
                                         mainAxisAlignment: MainAxisAlignment.center,
@@ -1089,3 +1089,7 @@ static String formatCityPinState({
     );
   }
 }
+
+
+
+

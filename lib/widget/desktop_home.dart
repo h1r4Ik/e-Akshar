@@ -66,9 +66,8 @@ String _getCollectionName(String voucherType) {
 
     case 'Purchase':
       return 'purchases';
-    case 'Payment':
     case 'Receipt':
-      return 'payments';
+      return 'receipts';
     default:
       return 'bills';
   }
@@ -215,3 +214,6 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
     );
   }
 }
+
+
+
