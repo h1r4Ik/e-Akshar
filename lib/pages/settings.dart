@@ -16,8 +16,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsState extends State<SettingsScreen> {
   bool _isEnabled = false; // in your State class
-  bool _isAllowed = false; // in your State class
-  bool _isMasked = false; // in your State class
+  final bool _isAllowed = false; // in your State class
+  final bool _isMasked = false; // in your State class
 
   @override
   void initState() {
@@ -154,239 +154,239 @@ class _SettingsState extends State<SettingsScreen> {
               //     ],
               //   ),
               // ),
-              Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 0.0,
-                ),
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(12.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withAlpha(25),
-                      spreadRadius: 3,
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        const SizedBox(width: 10.0, height: 10.0),
-                        Container(
-                          child: Text(
-                            'Notifications',
-                            style: AppWidget.settingTextFieldStyle(context: context),
-                          ),
-                        ),
-                        Container(
-                          margin: const EdgeInsets.only(left: 140.0),
+              // Container(
+              //   margin: const EdgeInsets.symmetric(
+              //     horizontal: 20.0,
+              //     vertical: 0.0,
+              //   ),
+              //   padding: const EdgeInsets.all(16.0),
+              //   decoration: BoxDecoration(
+              //     color: Theme.of(context).cardColor,
+              //     borderRadius: BorderRadius.circular(12.0),
+              //     boxShadow: [
+              //       BoxShadow(
+              //         color: Colors.grey.withAlpha(25),
+              //         spreadRadius: 3,
+              //         blurRadius: 8,
+              //       ),
+              //     ],
+              //   ),
+              //   child: Column(
+              //     children: [
+              //       Row(
+              //         mainAxisAlignment: MainAxisAlignment.start,
+              //         children: [
+              //           const SizedBox(width: 10.0, height: 10.0),
+              //           Container(
+              //             child: Text(
+              //               'Notifications',
+              //               style: AppWidget.settingTextFieldStyle(context: context),
+              //             ),
+              //           ),
+              //           Container(
+              //             margin: const EdgeInsets.only(left: 140.0),
 
-                          child: Transform.scale(
-                            scale: 0.7,
-                            child: Switch(
-                              value: _isAllowed,
-                              activeThumbColor: const Color.fromARGB(
-                                255,
-                                141,
-                                198,
-                                251,
-                              ), // thumb
-                              onChanged: (value) {
-                                setState(() => _isAllowed = value);
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 10.0,
-                ),
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(12.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withAlpha(25),
-                      spreadRadius: 3,
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        const SizedBox(width: 10.0, height: 20.0),
+              //             child: Transform.scale(
+              //               scale: 0.7,
+              //               child: Switch(
+              //                 value: _isAllowed,
+              //                 activeThumbColor: const Color.fromARGB(
+              //                   255,
+              //                   141,
+              //                   198,
+              //                   251,
+              //                 ), // thumb
+              //                 onChanged: (value) {
+              //                   setState(() => _isAllowed = value);
+              //                 },
+              //               ),
+              //             ),
+              //           ),
+              //         ],
+              //       ),
+              //     ],
+              //   ),
+              // ),
+              // Container(
+              //   margin: const EdgeInsets.symmetric(
+              //     horizontal: 20.0,
+              //     vertical: 10.0,
+              //   ),
+              //   padding: const EdgeInsets.all(16.0),
+              //   decoration: BoxDecoration(
+              //     color: Theme.of(context).cardColor,
+              //     borderRadius: BorderRadius.circular(12.0),
+              //     boxShadow: [
+              //       BoxShadow(
+              //         color: Colors.grey.withAlpha(25),
+              //         spreadRadius: 3,
+              //         blurRadius: 8,
+              //       ),
+              //     ],
+              //   ),
+              //   child: Column(
+              //     children: [
+              //       Row(
+              //         mainAxisAlignment: MainAxisAlignment.start,
+              //         children: [
+              //           const SizedBox(width: 10.0, height: 20.0),
 
-                        Text(
-                          'Font Size',
-                          style: AppWidget.settingTextFieldStyle(context: context),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 30.0),
-              Container(
-                margin: const EdgeInsets.only(left: 40.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.start,
+              //           Text(
+              //             'Font Size',
+              //             style: AppWidget.settingTextFieldStyle(context: context),
+              //           ),
+              //         ],
+              //       ),
+              //     ],
+              //   ),
+              // ),
+              // const SizedBox(height: 30.0),
+              // Container(
+              //   margin: const EdgeInsets.only(left: 40.0),
+              //   child: Row(
+              //     mainAxisAlignment: MainAxisAlignment.start,
 
-                  children: [
-                    Text(
-                      'Security & Privacy',
-                      style: AppWidget.boldTextFieldStyle(context: context),
-                      textAlign: TextAlign.left,
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 10.0,
-                ),
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(12.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withAlpha(25),
-                      spreadRadius: 3,
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        const SizedBox(width: 10.0, height: 8.0),
-                        Container(
-                          child: Text(
-                            'Biometric Authentication',
-                            style: AppWidget.settingTextFieldStyle(context: context),
-                          ),
-                        ),
+              //     children: [
+              //       Text(
+              //         'Security & Privacy',
+              //         style: AppWidget.boldTextFieldStyle(context: context),
+              //         textAlign: TextAlign.left,
+              //       ),
+              //     ],
+              //   ),
+              // ),
+              // Container(
+              //   margin: const EdgeInsets.symmetric(
+              //     horizontal: 20.0,
+              //     vertical: 10.0,
+              //   ),
+              //   padding: const EdgeInsets.all(16.0),
+              //   decoration: BoxDecoration(
+              //     color: Theme.of(context).cardColor,
+              //     borderRadius: BorderRadius.circular(12.0),
+              //     boxShadow: [
+              //       BoxShadow(
+              //         color: Colors.grey.withAlpha(25),
+              //         spreadRadius: 3,
+              //         blurRadius: 8,
+              //       ),
+              //     ],
+              //   ),
+              //   child: Column(
+              //     children: [
+              //       Row(
+              //         mainAxisAlignment: MainAxisAlignment.start,
+              //         children: [
+              //           const SizedBox(width: 10.0, height: 8.0),
+              //           Container(
+              //             child: Text(
+              //               'Biometric Authentication',
+              //               style: AppWidget.settingTextFieldStyle(context: context),
+              //             ),
+              //           ),
 
-                        Container(
-                          margin: const EdgeInsets.only(left: 40.0),
+              //           Container(
+              //             margin: const EdgeInsets.only(left: 40.0),
 
-                          child: Transform.scale(
-                            scale: 0.7,
-                            child: Switch(
-                              value: _isEnabled,
-                              activeThumbColor: const Color.fromARGB(
-                                255,
-                                141,
-                                198,
-                                251,
-                              ), // thumb
-                              onChanged: (v) async {
-                                // Optionally ask for one-time auth here before enabling
-                                await _updateBiometricPref(v);
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        const SizedBox(width: 10.0, height: 2.0),
-                        Container(
-                          child: Text(
-                            'Fingerprint | Face',
-                            style: AppWidget.settingsubTextFieldStyle(context: context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              //             child: Transform.scale(
+              //               scale: 0.7,
+              //               child: Switch(
+              //                 value: _isEnabled,
+              //                 activeThumbColor: const Color.fromARGB(
+              //                   255,
+              //                   141,
+              //                   198,
+              //                   251,
+              //                 ), // thumb
+              //                 onChanged: (v) async {
+              //                   // Optionally ask for one-time auth here before enabling
+              //                   await _updateBiometricPref(v);
+              //                 },
+              //               ),
+              //             ),
+              //           ),
+              //         ],
+              //       ),
+              //       Row(
+              //         children: [
+              //           const SizedBox(width: 10.0, height: 2.0),
+              //           Container(
+              //             child: Text(
+              //               'Fingerprint | Face',
+              //               style: AppWidget.settingsubTextFieldStyle(context: context),
+              //             ),
+              //           ),
+              //         ],
+              //       ),
+              //     ],
+              //   ),
+              // ),
 
-              Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 0.0,
-                ),
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(12.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withAlpha(25),
-                      spreadRadius: 3,
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        const SizedBox(width: 10.0, height: 8.0),
-                        Container(
-                          child: Text(
-                            'Keep Amount Masked',
-                            style: AppWidget.settingTextFieldStyle(context: context),
-                          ),
-                        ),
+              // Container(
+              //   margin: const EdgeInsets.symmetric(
+              //     horizontal: 20.0,
+              //     vertical: 0.0,
+              //   ),
+              //   padding: const EdgeInsets.all(16.0),
+              //   decoration: BoxDecoration(
+              //     color: Theme.of(context).cardColor,
+              //     borderRadius: BorderRadius.circular(12.0),
+              //     boxShadow: [
+              //       BoxShadow(
+              //         color: Colors.grey.withAlpha(25),
+              //         spreadRadius: 3,
+              //         blurRadius: 8,
+              //       ),
+              //     ],
+              //   ),
+              //   child: Column(
+              //     children: [
+              //       Row(
+              //         mainAxisAlignment: MainAxisAlignment.start,
+              //         children: [
+              //           const SizedBox(width: 10.0, height: 8.0),
+              //           Container(
+              //             child: Text(
+              //               'Keep Amount Masked',
+              //               style: AppWidget.settingTextFieldStyle(context: context),
+              //             ),
+              //           ),
 
-                        Container(
-                          margin: const EdgeInsets.only(left: 60.0),
+              //           Container(
+              //             margin: const EdgeInsets.only(left: 60.0),
 
-                          child: Transform.scale(
-                            scale: 0.7,
-                            child: Switch(
-                              value: _isMasked,
-                              activeThumbColor: const Color.fromARGB(
-                                255,
-                                141,
-                                198,
-                                251,
-                              ), // thumb
-                              onChanged: (value) {
-                                setState(() => _isMasked = value);
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        const SizedBox(width: 10.0, height: 2.0),
-                        Container(
-                          child: Text(
-                            'Recommendrd to hide money ammount',
-                            style: AppWidget.settingsubTextFieldStyle(context: context),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              //             child: Transform.scale(
+              //               scale: 0.7,
+              //               child: Switch(
+              //                 value: _isMasked,
+              //                 activeThumbColor: const Color.fromARGB(
+              //                   255,
+              //                   141,
+              //                   198,
+              //                   251,
+              //                 ), // thumb
+              //                 onChanged: (value) {
+              //                   setState(() => _isMasked = value);
+              //                 },
+              //               ),
+              //             ),
+              //           ),
+              //         ],
+              //       ),
+              //       Row(
+              //         children: [
+              //           const SizedBox(width: 10.0, height: 2.0),
+              //           Container(
+              //             child: Text(
+              //               'Recommendrd to hide money ammount',
+              //               style: AppWidget.settingsubTextFieldStyle(context: context),
+              //             ),
+              //           ),
+              //         ],
+              //       ),
+              //     ],
+              //   ),
+              // ),
               const SizedBox(height:30),
 
               Container(
@@ -455,24 +455,24 @@ class _SettingsState extends State<SettingsScreen> {
                   ),
                 ),
               ),
-              Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 30.0,
-                ),
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: const Color.fromARGB(0, 255, 255, 255),
-                  borderRadius: BorderRadius.circular(12.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withAlpha(25),
-                      spreadRadius: 3,
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-              ),
+            //   Container(
+            //     margin: const EdgeInsets.symmetric(
+            //       horizontal: 20.0,
+            //       vertical: 30.0,
+            //     ),
+            //     padding: const EdgeInsets.all(16.0),
+            //     decoration: BoxDecoration(
+            //       color: const Color.fromARGB(0, 255, 255, 255),
+            //       borderRadius: BorderRadius.circular(12.0),
+            //       boxShadow: [
+            //         BoxShadow(
+            //           color: Colors.grey.withAlpha(25),
+            //           spreadRadius: 3,
+            //           blurRadius: 8,
+            //         ),
+            //       ],
+            //     ),
+            //   ),
             ],
           ),
         ),
