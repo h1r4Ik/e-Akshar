@@ -57,6 +57,7 @@ Future<void> _loadEnvFile() async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _loadEnvFile();
   await cleanupOldTempPdfs();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 

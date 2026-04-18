@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:e_akshar/main.dart';
 
 class UpdateService {
@@ -14,10 +13,16 @@ class UpdateService {
   static const String githubOwner = 'hardikm1410';
   static const String githubRepo = 'e-Akshar';
 
-  // ⚠️ IMPORTANT: Add your GitHub Personal Access Token here
+  // ⚠️ IMPORTANT: GitHub Personal Access Token loaded from .env file
   // Generate one at: https://github.com/settings/tokens
   // Scopes needed: repo (full control of private repositories)
-  static  String githubToken = envVars['GITHUB_API']?? '';
+  static String get githubToken {
+    final token = envVars['GITHUB_API'] ?? '';
+    if (token.isEmpty) {
+      debugPrint('⚠️ WARNING: GITHUB_API token not found in .env file');
+    }
+    return token;
+  }
 
   // GitHub API endpoint for latest release
   static const String _githubApiUrl =
@@ -27,8 +32,18 @@ class UpdateService {
   /// Returns null if no update is available or an error occurs
   static Future<UpdateInfo?> checkForUpdates() async {
     try {
+      final token = githubToken;
+      
+      if (token.isEmpty) {
+        debugPrint('❌ GitHub token is empty - update check skipped');
+        return null;
+      }
+
+      debugPrint('🔐 Using GitHub token: ${token.substring(0, 20)}...');
+      debugPrint('🌐 Checking URL: https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest');
+      
       final response = await http.get(Uri.parse(_githubApiUrl), headers: {
-        'Authorization': 'token $githubToken',
+        'Authorization': 'token $token',
         'Accept': 'application/vnd.github.v3+json',
       }).timeout(const Duration(seconds: 10));
 
@@ -74,13 +89,27 @@ class UpdateService {
         } else {
           debugPrint('ℹ️ No update needed: $latestVersion <= $currentVersion');
         }
+      } else if (response.statusCode == 404) {
+        debugPrint('❌ GitHub API error 404 - Repository or releases not found');
+        debugPrint('🌐 URL: https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest');
+        debugPrint('📝 Check that:');
+        debugPrint('   1. Repository exists at github.com/$githubOwner/$githubRepo');
+        debugPrint('   2. Repository is not private (or token has access)');
+        debugPrint('   3. At least one release has been published');
+        debugPrint('📡 Response: ${response.body}');
+      } else if (response.statusCode == 401) {
+        debugPrint('❌ GitHub API error 401 - Invalid or expired token');
+        debugPrint('📡 Response: ${response.body}');
+        debugPrint('🔑 Token present: ${token.isNotEmpty}');
+        debugPrint('🔑 Token length: ${token.length}');
       } else {
         debugPrint('⚠️ GitHub API error: ${response.statusCode}');
+        debugPrint('📡 Response: ${response.body}');
       }
       return null;
     } catch (e) {
       debugPrint('❌ Update check failed: $e');
-      if (kDebugMode) print('Failed to get package info: $e');
+      if (kDebugMode) print('Failed to check updates: $e');
     }
     return null;
   }

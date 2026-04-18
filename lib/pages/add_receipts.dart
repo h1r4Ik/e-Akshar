@@ -131,17 +131,19 @@ class _AddReceiptState extends State<AddReceipt> {
     });
   }
 
-static String formatCityPinState({
-  String city = '',
-  String pin = '',
-  String state = '',
-}) {
-  final cityPin = city.isNotEmpty && pin.isNotEmpty ? '$city-$pin' : '';
-  final formatted = cityPin.isNotEmpty && state.isNotEmpty 
-      ? '$cityPin, $state' 
-      : cityPin.isNotEmpty ? cityPin : state;
-  return formatted.trim();
-}
+  static String formatCityPinState({
+    String city = '',
+    String pin = '',
+    String state = '',
+  }) {
+    final cityPin = city.isNotEmpty && pin.isNotEmpty ? '$city-$pin' : '';
+    final formatted = cityPin.isNotEmpty && state.isNotEmpty
+        ? '$cityPin, $state'
+        : cityPin.isNotEmpty
+            ? cityPin
+            : state;
+    return formatted.trim();
+  }
 
   Future<void> _loadLedgers() async {
     try {
@@ -177,7 +179,7 @@ static String formatCityPinState({
       final snapshot = await FirebaseFirestore.instance
           .collection('receipts')
           .where('voucherType', isEqualTo: 'Receipt')
-          .orderBy('recieptNo', descending: true)
+          .orderBy('receiptNo', descending: true)
           .limit(1)
           .get();
 
@@ -185,7 +187,7 @@ static String formatCityPinState({
 
       if (snapshot.docs.isNotEmpty) {
         final lastVoucherNo =
-            snapshot.docs.first.data()['recieptNo']?.toString() ?? '0';
+            snapshot.docs.first.data()['receiptNo']?.toString() ?? '0';
         // Extract number from formats like "INV001", "001", or "1"
         final match = RegExp(r'\d+').firstMatch(lastVoucherNo);
         if (match != null) {
@@ -212,11 +214,11 @@ static String formatCityPinState({
   }
 
   //  CHECK FOR DUPLICATE VOUCHER NUMBERS
-  Future<bool> _isDuplicateVoucherNumber(String recieptNo) async {
+  Future<bool> _isDuplicateVoucherNumber(String receiptNo) async {
     try {
       final snapshot = await FirebaseFirestore.instance
           .collection('receipts')
-          .where('recieptNo', isEqualTo: recieptNo)
+          .where('receiptNo', isEqualTo: receiptNo)
           .get();
 
       // If in edit mode, exclude the current receipt from duplicate check
@@ -241,12 +243,11 @@ static String formatCityPinState({
       _clientGstinController.text = ledger['gstin']?.toString() ?? '';
       _clientAddressController.text = ledger['address']?.toString() ?? '';
       _clientCityController.text = ledger['city']?.toString() ?? '';
-      _clientCPSController.text=
-      formatCityPinState(
-  city: (ledger['city'] ?? '').toString(),
-  pin: (ledger['pin'] ?? '').toString(),
-  state: (ledger['state'] ?? '').toString(),
-);
+      _clientCPSController.text = formatCityPinState(
+        city: (ledger['city'] ?? '').toString(),
+        pin: (ledger['pin'] ?? '').toString(),
+        state: (ledger['state'] ?? '').toString(),
+      );
       _clientPinController.text = ledger['pPin']?.toString() ?? '';
       _clientStateController.text = ledger['state']?.toString() ?? '';
       _selectedParentFolder =
@@ -317,7 +318,7 @@ static String formatCityPinState({
   }
 
   void _loadReceiptData(Map<String, dynamic> data) {
-    _voucherNoController.text = data['recieptNo'] ?? '';
+    _voucherNoController.text = data['receiptNo'] ?? '';
     _dateController.text = data['date'] ?? '';
     _clientNameController.text = data['clientName'] ?? '';
     _clientGstinController.text = data['clientGstin'] ?? '';
@@ -325,11 +326,11 @@ static String formatCityPinState({
     _clientCityController.text = data['clientCity'] ?? '';
     _clientPinController.text = data['clientPin'] ?? '';
     _clientStateController.text = data['clientState'] ?? '';
-    _clientCPSController.text =formatCityPinState(
-  city: (data['clientCity'] ?? '').toString(),
-  pin: (data['clientPin'] ?? '').toString(),
-  state: (data['clientState'] ?? '').toString(),
-);
+    _clientCPSController.text = formatCityPinState(
+      city: (data['clientCity'] ?? '').toString(),
+      pin: (data['clientPin'] ?? '').toString(),
+      state: (data['clientState'] ?? '').toString(),
+    );
     _amountController.text = data['amount']?.toString() ?? '';
     _remarksController.text = data['remarks'] ?? '';
     _selectedReceiptMode = data['receiptMode'] ?? 'Cash';
@@ -388,7 +389,7 @@ static String formatCityPinState({
       }
 
       final receiptData = {
-        'recieptNo': _voucherNoController.text,
+        'receiptNo': _voucherNoController.text,
         'date': _dateController.text,
         'ledgerId': _selectedLedgerId,
         'clientName': _clientNameController.text,
@@ -425,7 +426,7 @@ static String formatCityPinState({
 
       // Generate + Upload PDF
       final pdfBytes = await ReceiptPdfService.generateReceiptReceipt(
-        recieptNo: _voucherNoController.text,
+        receiptNo: _voucherNoController.text,
         date: _dateController.text,
         updatedAt: updatedAt,
         clientName: _clientNameController.text,
@@ -441,7 +442,7 @@ static String formatCityPinState({
 
       final pdfUrl = await ReceiptPdfService.uploadReceiptPdfToFirebase(
         pdfBytes: pdfBytes,
-        recieptNo: _voucherNoController.text,
+        receiptNo: _voucherNoController.text,
         clientName: _clientNameController.text,
       );
 
@@ -459,8 +460,8 @@ static String formatCityPinState({
         CustomSnackBar.show(
           context,
           message: isEditMode
-              ? 'Payment Receipts updated Successfully'
-              : 'Payment Receipts saved Successfully',
+              ? 'Payment Receipt updated successfully'
+              : 'Payment Receipt saved successfully',
           type: SnackBarType.success,
         );
 
@@ -555,488 +556,496 @@ static String formatCityPinState({
             // ),
             body: Stack(
               children: [
-                     SingleChildScrollView(
-              child: Container(
-                margin: const EdgeInsets.only(top: 50, left: 20, right: 20, bottom: 16),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFF8DC6FB),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withOpacity(0.15),
-                      blurRadius: 8,
-                      spreadRadius: 2,
-                    ),
-                  ],
-                ),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Voucher Number & Date
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildTextField(
-                              controller: _voucherNoController,
-                              label: 'Voucher No.',
-                              validator: (v) => v?.isEmpty ?? true
-                                  ? 'Enter voucher no.'
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _buildTextField(
-                              controller: _dateController,
-                              label: 'Date',
-                              readOnly: false,
-                              suffixIcon: const Icon(Icons.calendar_today),
-                              onTap: _selectDate,
-                              validator: (v) =>
-                                  v?.isEmpty ?? true ? 'Select date' : null,
-                            ),
-                          ),
-                        ],
+                SingleChildScrollView(
+                  child: Container(
+                    margin: const EdgeInsets.only(
+                        top: 50, left: 20, right: 20, bottom: 16),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF8DC6FB),
+                        width: 1.5,
                       ),
-                          const SizedBox(height: 16),
-                      // Editable Receipt generated at (date + time) used for PDF
-                      Row(
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.grey.withOpacity(0.15),
+                          blurRadius: 8,
+                          spreadRadius: 2,
+                        ),
+                      ],
+                    ),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _updatedAtController,
+                          // Voucher Number & Date
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildTextField(
+                                  controller: _voucherNoController,
+                                  label: 'Voucher No.',
+                                  validator: (v) => v?.isEmpty ?? true
+                                      ? 'Enter voucher no.'
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildTextField(
+                                  controller: _dateController,
+                                  label: 'Date',
+                                  readOnly: false,
+                                  suffixIcon: const Icon(Icons.calendar_today),
+                                  onTap: _selectDate,
+                                  validator: (v) =>
+                                      v?.isEmpty ?? true ? 'Select date' : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          // Editable Receipt generated at (date + time) used for PDF
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _updatedAtController,
+                                  decoration: InputDecoration(
+                                    labelText: 'Receipt Generation time',
+                                    filled: true,
+                                    fillColor: const Color(0xFFEFEFEF),
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      borderSide: const BorderSide(
+                                        color: Color(0xFF8DC6FB),
+                                        width: 1.0,
+                                      ),
+                                    ),
+                                    suffixIcon: IconButton(
+                                      icon: const Icon(Icons.calendar_today),
+                                      onPressed: _selectUpdatedAt,
+                                    ),
+                                  ),
+                                  onFieldSubmitted: (value) {
+                                    try {
+                                      final dt = DateFormat('dd/MM/yyyy HH:mm')
+                                          .parseStrict(value);
+                                      setState(() {
+                                        updatedAt = Timestamp.fromDate(dt);
+                                      });
+                                    } catch (e) {
+                                      // ignore parse errors; keep previous value
+                                    }
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 16),
+
+                          //  ledger AUTOCOMPLETE (Auto-fetch details)
+                          _isLoadingClients
+                              ? Center(
+                                  child: JumpingDots(
+                                  color: Colors.grey,
+                                  numberOfDots: 4,
+                                  innerPadding: 4,
+                                ))
+                              : Autocomplete<Map<String, dynamic>>(
+                                  optionsBuilder:
+                                      (TextEditingValue textEditingValue) {
+                                    if (textEditingValue.text.isEmpty) {
+                                      return const Iterable.empty();
+                                    }
+                                    final query =
+                                        textEditingValue.text.toLowerCase();
+                                    return _ledgers.where((ledger) {
+                                      final name = ledger['name']
+                                          .toString()
+                                          .toLowerCase();
+                                      return name.contains(query);
+                                    });
+                                  },
+                                  displayStringForOption: (option) =>
+                                      option['name'].toString(),
+                                  fieldViewBuilder: (context,
+                                      textEditingController,
+                                      focusNode,
+                                      onFieldSubmitted) {
+                                    if (_autocompleteController == null) {
+                                      _autocompleteController =
+                                          textEditingController;
+                                      if (!isEditMode) {
+                                        _autocompleteController!
+                                            .addListener(() {
+                                          _clientNameController.text =
+                                              _autocompleteController!.text;
+                                        });
+                                      }
+                                    }
+                                    return _buildTextField(
+                                      controller: isEditMode
+                                          ? _clientNameController
+                                          : textEditingController,
+                                      label: 'Name',
+                                      focusNode: focusNode,
+                                      validator: (v) => v?.isEmpty ?? true
+                                          ? 'Select Ledger'
+                                          : null,
+                                    );
+                                  },
+                                  onSelected: (selection) {
+                                    _onLedgerSelected(selection);
+                                    _clientNameController.text =
+                                        selection['name']?.toString() ?? '';
+                                  },
+                                ),
+                          const SizedBox(height: 16),
+
+                          //  AUTO-POPULATED FIELDS
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildTextField(
+                                  controller: _clientGstinController,
+                                  label: 'GSTIN',
+                                  readOnly: true,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              if (MediaQuery.of(context).size.width > 600)
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEBF5FB),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color:
+                                            const Color.fromARGB(255, 0, 0, 0),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          'Outstanding Balance',
+                                          style: AppWidget.lightTextFieldStyle()
+                                              .copyWith(
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                        Text(
+                                          isEditMode
+                                              ? '₹ ${_ledgerOutstandingBalance.toDouble()}'
+                                              : '₹ ${_ledgerOutstandingBalance.toStringAsFixed(2)}',
+                                          style: AppWidget.boldTextFieldStyle()
+                                              .copyWith(
+                                            color: Color(0xFF1E3A5F),
+                                            fontSize: 17,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              if (MediaQuery.of(context).size.width < 600)
+                                Expanded(
+                                  child: Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEBF5FB),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color:
+                                            const Color.fromARGB(255, 0, 0, 0),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Outstanding Balance',
+                                          style: AppWidget.lightTextFieldStyle()
+                                              .copyWith(
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                        Text(
+                                          isEditMode
+                                              ? '₹ ${_ledgerOutstandingBalance.toDouble()}'
+                                              : '₹ ${_ledgerOutstandingBalance.toStringAsFixed(2)}',
+                                          style: AppWidget.boldTextFieldStyle()
+                                              .copyWith(
+                                            color: Color(0xFF1E3A5F),
+                                            fontSize: 17,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+
+                          //  PENDING BILLS DROPDOWN
+                          //  FIXED: Pending bills dropdown with null safety
+                          if (_isLoadingBills)
+                            Center(
+                                child: JumpingDots(
+                              color: Colors.grey,
+                              numberOfDots: 4,
+                              innerPadding: 4,
+                            ))
+                          else if (_pendingBills.isNotEmpty) ...[
+                            DropdownButtonFormField<String>(
+                              initialValue: _pendingBills.any((b) =>
+                                      (b['id']?.toString() ?? '') ==
+                                      _selectedBillId)
+                                  ? _selectedBillId
+                                  : '',
+                              borderRadius: BorderRadius.circular(25),
                               decoration: InputDecoration(
-                                labelText: 'Receipt Generation time',
+                                labelText: 'Against Bill (Optional)',
                                 filled: true,
                                 fillColor: const Color(0xFFEFEFEF),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(10),
                                   borderSide: const BorderSide(
                                     color: Color(0xFF8DC6FB),
-                                    width: 1.0,
+                                    width: 1.5,
                                   ),
                                 ),
-                                suffixIcon: IconButton(
-                                  icon: const Icon(Icons.calendar_today),
-                                  onPressed: _selectUpdatedAt,
-                                ),
-                              ),
-                              onFieldSubmitted: (value) {
-                                try {
-                                  final dt = DateFormat('dd/MM/yyyy HH:mm').parseStrict(value);
-                                  setState(() {
-                                    updatedAt = Timestamp.fromDate(dt);
-                                  });
-                                } catch (e) {
-                                  // ignore parse errors; keep previous value
-                                }
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    
-                      const SizedBox(height: 16),
-
-                      //  ledger AUTOCOMPLETE (Auto-fetch details)
-                      _isLoadingClients
-                          ? Center(
-                              child: JumpingDots(
-                              color: Colors.grey,
-                              numberOfDots: 4,
-                              innerPadding: 4,
-                            ))
-                          : Autocomplete<Map<String, dynamic>>(
-                              optionsBuilder:
-                                  (TextEditingValue textEditingValue) {
-                                if (textEditingValue.text.isEmpty) {
-                                  return const Iterable.empty();
-                                }
-                                final query =
-                                    textEditingValue.text.toLowerCase();
-                                return _ledgers.where((ledger) {
-                                  final name =
-                                      ledger['name'].toString().toLowerCase();
-                                  return name.contains(query);
-                                });
-                              },
-                              displayStringForOption: (option) =>
-                                  option['name'].toString(),
-                              fieldViewBuilder: (context, textEditingController,
-                                  focusNode, onFieldSubmitted) {
-                                if (_autocompleteController == null) {
-                                  _autocompleteController =
-                                      textEditingController;
-                                  if (!isEditMode) {
-                                    _autocompleteController!.addListener(() {
-                                      _clientNameController.text =
-                                          _autocompleteController!.text;
-                                    });
-                                  }
-                                }
-                                return _buildTextField(
-                                  controller: isEditMode
-                                      ? _clientNameController
-                                      : textEditingController,
-                                  label: 'Name',
-                                  focusNode: focusNode,
-                                  validator: (v) => v?.isEmpty ?? true
-                                      ? 'Select Ledger'
-                                      : null,
-                                );
-                              },
-                              onSelected: (selection) {
-                                _onLedgerSelected(selection);
-                                _clientNameController.text =
-                                    selection['name']?.toString() ?? '';
-                              },
-                            ),
-                      const SizedBox(height: 16),
-
-                      //  AUTO-POPULATED FIELDS
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildTextField(
-                              controller: _clientGstinController,
-                              label: 'GSTIN',
-                              readOnly: true,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          if (MediaQuery.of(context).size.width > 600)
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEBF5FB),
+                                focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: const Color.fromARGB(255, 0, 0, 0),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFF1A2D90),
+                                    width: 1.5,
                                   ),
                                 ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      'Outstanding Balance',
-                                      style: AppWidget.lightTextFieldStyle()
-                                          .copyWith(
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    Text(
-                                      isEditMode
-                                          ? '₹ ${_ledgerOutstandingBalance.toDouble()}'
-                                          : '₹ ${_ledgerOutstandingBalance.toStringAsFixed(2)}',
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: Color(0xFF1E3A5F),
-                                        fontSize: 17,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
-                            ),
-                          if (MediaQuery.of(context).size.width < 600)
-                            Expanded(
-                              child: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEBF5FB),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: const Color.fromARGB(255, 0, 0, 0),
-                                  ),
+                              items: [
+                                const DropdownMenuItem<String>(
+                                  value: '',
+                                  child: Text(
+                                      'General Receipt (No specific bill)'),
                                 ),
-                                child: Column(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Outstanding Balance',
-                                      style: AppWidget.lightTextFieldStyle()
-                                          .copyWith(
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                    Text(
-                                      isEditMode
-                                          ? '₹ ${_ledgerOutstandingBalance.toDouble()}'
-                                          : '₹ ${_ledgerOutstandingBalance.toStringAsFixed(2)}',
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: Color(0xFF1E3A5F),
-                                        fontSize: 17,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-
-                      //  PENDING BILLS DROPDOWN
-                      //  FIXED: Pending bills dropdown with null safety
-                      if (_isLoadingBills)
-                        Center(
-                            child: JumpingDots(
-                          color: Colors.grey,
-                          numberOfDots: 4,
-                          innerPadding: 4,
-                        ))
-                      else if (_pendingBills.isNotEmpty) ...[
-                        DropdownButtonFormField<String>(
-                          initialValue: _pendingBills.any((b) => (b['id']?.toString() ?? '') == _selectedBillId)
-                            ? _selectedBillId
-                            : '',
-                          borderRadius: BorderRadius.circular(25),
-                          decoration: InputDecoration(
-                            labelText: 'Against Bill (Optional)',
-                            filled: true,
-                            fillColor: const Color(0xFFEFEFEF),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF8DC6FB),
-                                width: 1.5,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(
-                                color: Color(0xFF1A2D90),
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                          items: [
-                            const DropdownMenuItem<String>(
-                              value: '',
-                              child: Text('General Receipt (No specific bill)'),
-                            ),
-                            ..._pendingBills.map((bill) {
-                              final billRefNo =
-                                  bill['billNo']?.toString() ?? 'N/A';
-                              final date = bill['date']?.toString() ?? '';
-                              final outstanding =
-                                  (bill['outstanding'] as num?)?.toDouble() ??
-                                      0;
-
-                              return DropdownMenuItem<String>(
-                                value: bill['id']?.toString() ?? '',
-                                child: Text(
-                                  '$billRefNo - $date | Outstanding: ₹${outstanding.toStringAsFixed(2)}',
-                                  style: const TextStyle(fontSize: 13),
-                                ),
-                              );
-                            }),
-                          ],
-                          onChanged: (value) {
-                            setState(() {
-                              _selectedBillId = value ?? '';
-                              if (_selectedBillId.isNotEmpty) {
-                                final matchingBills = _pendingBills
-                                    .where((b) => b['id'] == _selectedBillId)
-                                    .toList();
-                                if (matchingBills.isNotEmpty) {
-                                  final bill = matchingBills.first;
+                                ..._pendingBills.map((bill) {
+                                  final billRefNo =
+                                      bill['billNo']?.toString() ?? 'N/A';
+                                  final date = bill['date']?.toString() ?? '';
                                   final outstanding =
                                       (bill['outstanding'] as num?)
                                               ?.toDouble() ??
                                           0;
-                                }
+
+                                  return DropdownMenuItem<String>(
+                                    value: bill['id']?.toString() ?? '',
+                                    child: Text(
+                                      '$billRefNo - $date | Outstanding: ₹${outstanding.toStringAsFixed(2)}',
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
+                                  );
+                                }),
+                              ],
+                              onChanged: (value) {
+                                setState(() {
+                                  _selectedBillId = value ?? '';
+                                  if (_selectedBillId.isNotEmpty) {
+                                    final matchingBills = _pendingBills
+                                        .where(
+                                            (b) => b['id'] == _selectedBillId)
+                                        .toList();
+                                    if (matchingBills.isNotEmpty) {
+                                      final bill = matchingBills.first;
+                                      final outstanding =
+                                          (bill['outstanding'] as num?)
+                                                  ?.toDouble() ??
+                                              0;
+                                    }
+                                  }
+                                });
+                              },
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+
+                          // Amount
+                          _buildTextField(
+                            controller: _amountController,
+                            label: 'Amount Received',
+                            prefixText: '₹ ',
+                            keyboardType: TextInputType.number,
+                            validator: (v) {
+                              if (v?.isEmpty ?? true) return 'Enter amount';
+                              if (double.tryParse(v!) == null) {
+                                return 'Invalid amount';
                               }
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                      ],
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
 
-                      // Amount
-                      _buildTextField(
-                        controller: _amountController,
-                        label: 'Amount Received',
-                        prefixText: '₹ ',
-                        keyboardType: TextInputType.number,
-                        validator: (v) {
-                          if (v?.isEmpty ?? true) return 'Enter amount';
-                          if (double.tryParse(v!) == null) {
-                            return 'Invalid amount';
-                          }
-                          return null;
-                        },
+                          // Payment Mode
+                          DropdownButtonFormField<String>(
+                            initialValue: _selectedReceiptMode,
+                            borderRadius: BorderRadius.circular(20),
+                            decoration: InputDecoration(
+                              labelText: 'Payment Mode',
+                              filled: true,
+                              fillColor: const Color(0xFFEFEFEF),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFF8DC6FB),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            items: [
+                              'Cash',
+                              'Cheque',
+                              'Bank Transfer',
+                              'UPI',
+                              'Card'
+                            ]
+                                .map((mode) => DropdownMenuItem(
+                                      value: mode,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 4),
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(25),
+                                        ),
+                                        child: Text(
+                                          mode,
+                                          style:
+                                              AppWidget.settingTextFieldStyle()
+                                                  .copyWith(
+                                            fontSize: 15,
+                                            color: Colors.black,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    ))
+                                .toList(),
+                            onChanged: (value) {
+                              setState(() => _selectedReceiptMode = value!);
+                            },
+                          ),
+                          const SizedBox(height: 16),
+
+                          // Remarks
+                          _buildTextField(
+                            controller: _remarksController,
+                            label: 'Remarks',
+                            maxLines: 2,
+                          ),
+                          const SizedBox(height: 24),
+
+                          // Buttons
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              // ElevatedButton(
+                              //   onPressed: () => Navigator.pop(context),
+                              //   style: ElevatedButton.styleFrom(
+                              //     backgroundColor: const Color.fromARGB(255, 217, 217, 217),
+                              //     foregroundColor: const Color.fromARGB(255, 34, 34, 34),
+                              //     padding: const EdgeInsets.symmetric(
+                              //       horizontal: 24,
+                              //       vertical: 12,
+                              //     ),
+                              //     shape: RoundedRectangleBorder(
+                              //       borderRadius: BorderRadius.circular(25),
+                              //     ),
+                              //   ),
+                              //   child: const Text('Cancel'),
+                              // ),
+                            ],
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-
-                      // Payment Mode
-                      DropdownButtonFormField<String>(
-                        initialValue: _selectedReceiptMode,
-                        borderRadius: BorderRadius.circular(20),
-                        decoration: InputDecoration(
-                          labelText: 'Payment Mode',
-                          filled: true,
-                          fillColor: const Color(0xFFEFEFEF),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                              color: Color(0xFF8DC6FB),
-                              width: 1.5,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 10,
+                  child: SizedBox(
+                    height: 40,
+                    width: 150,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color: const Color.fromARGB(255, 152, 152, 152),
+                            width: 1),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.35),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                  color: Colors.white.withOpacity(0.2)),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.08),
+                                  blurRadius: 16,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: GestureDetector(
+                              onTap: _saveReceipt,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (_isGeneratingPdf)
+                                    SizedBox(
+                                      width: 100,
+                                      height: 8,
+                                      child: JumpingDots(
+                                        color: const Color.fromARGB(
+                                            255, 56, 56, 56),
+                                        numberOfDots: 4,
+                                        innerPadding: 0.7,
+                                      ),
+                                    )
+                                  else
+                                    Text('Generate',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          color: const Color.fromARGB(
+                                              255, 39, 39, 39),
+                                        )),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                        items: [
-                          'Cash',
-                          'Cheque',
-                          'Bank Transfer',
-                          'UPI',
-                          'Card'
-                        ]
-                            .map((mode) => DropdownMenuItem(
-                                  value: mode,
-                                  child: Container(
-                                    padding:
-                                        const EdgeInsets.symmetric(vertical: 4),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(25),
-                                    ),
-                                    child: Text(
-                                      mode,
-                                      style: AppWidget.settingTextFieldStyle()
-                                          .copyWith(
-                                        fontSize: 15,
-                                        color: Colors.black,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ))
-                            .toList(),
-                        onChanged: (value) {
-                          setState(() => _selectedReceiptMode = value!);
-                        },
                       ),
-                      const SizedBox(height: 16),
-
-                      // Remarks
-                      _buildTextField(
-                        controller: _remarksController,
-                        label: 'Remarks',
-                        maxLines: 2,
-                      ),
-                      const SizedBox(height: 24),
-
-                      // Buttons
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // ElevatedButton(
-                          //   onPressed: () => Navigator.pop(context),
-                          //   style: ElevatedButton.styleFrom(
-                          //     backgroundColor: const Color.fromARGB(255, 217, 217, 217),
-                          //     foregroundColor: const Color.fromARGB(255, 34, 34, 34),
-                          //     padding: const EdgeInsets.symmetric(
-                          //       horizontal: 24,
-                          //       vertical: 12,
-                          //     ),
-                          //     shape: RoundedRectangleBorder(
-                          //       borderRadius: BorderRadius.circular(25),
-                          //     ),
-                          //   ),
-                          //   child: const Text('Cancel'),
-                          // ),
-                   ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-             
-                         Positioned(
-                 right: 10,
-                  child: 
-                    SizedBox(
-                                height: 40,
-                                width: 150,
-                                child: 
-                               Container(
-                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color.fromARGB(255, 152, 152, 152), width: 1),
-                   ),
-             
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.35),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.white.withOpacity(0.2)),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.08),
-                                blurRadius: 16,
-                                offset: Offset(0, 4),
-                              ),
-                            ],
-                          ),child:
-                            
-                            
-                                       GestureDetector(
-                                      onTap: _saveReceipt,
-                                      child:
-                                     Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
- if(_isGeneratingPdf)
-                                 SizedBox(
-                                    width: 100,
-                                    height: 8,
-                                    child: JumpingDots(
-                                      color: const Color.fromARGB(255, 56, 56, 56),
-                                      numberOfDots: 4,
-                                      innerPadding: 0.7,
-                                    ),
-                                  )
-                                else
-                                          
-                                             
-                                          Text('Generate',
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                color: const Color.fromARGB(
-                                                    255, 39, 39, 39),
-                                              )),
-                                        ],
-                                      ),
-                                    ),
-                                      ),
-                                  ),
-                              
-                            
-                ),
-                ),
-                ),
-                    ),
-                
-           
-            ], 
+              ],
             ),
           ),
         ),
@@ -1089,7 +1098,3 @@ static String formatCityPinState({
     );
   }
 }
-
-
-
-

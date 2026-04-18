@@ -234,7 +234,7 @@ Widget _buildFooter() {
             fontSize: 12,
           )),
       const SizedBox(height: 5),
-      const Text('App Version: v2.5.36',style: TextStyle(
+      const Text('App Version: v2.2.40',style: TextStyle(
             fontSize: 12,
           )),
       const SizedBox(height: 10),

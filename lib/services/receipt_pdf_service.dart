@@ -66,7 +66,7 @@ class ReceiptPdfService {
                   width: 300, height: 100), // Adjust width/height as needed
             ],
           ),
-         // pw.SizedBox(height: 4),
+          // pw.SizedBox(height: 4),
           // pw.Center(
           //   child: pw.Text(
           //     'Distributor & Wholesaler in All Kind of Hosiery, Children Wear & Night Wear',
@@ -188,8 +188,13 @@ class ReceiptPdfService {
   }
 
   // ---------- PARTY & BILL BLOCK ----------
-  static pw.Widget _buildPartyAndBillBlock(String clientName,
-      String clientAddress,String clientCPS, String clientGstin, String recieptNo, String date) {
+  static pw.Widget _buildPartyAndBillBlock(
+      String clientName,
+      String clientAddress,
+      String clientCPS,
+      String clientGstin,
+      String receiptNo,
+      String date) {
     return pw.Container(
       height: 100,
       padding: const pw.EdgeInsets.only(top: 6, bottom: 6),
@@ -218,30 +223,36 @@ class ReceiptPdfService {
                               fontSize: 11, fontWeight: pw.FontWeight.bold)),
                       pw.SizedBox(width: 6),
                       pw.Text(clientName,
-                          style: pw.TextStyle(fontSize: FontWidget.getNameSize(clientName, 10, 8),fontWeight: pw.FontWeight.bold)),
+                          style: pw.TextStyle(
+                              fontSize:
+                                  FontWidget.getNameSize(clientName, 10, 8),
+                              fontWeight: pw.FontWeight.bold)),
                     ],
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
                   pw.SizedBox(height: 6),
-                     pw.Padding(
-                    padding: const pw.EdgeInsets.only(left: 25,bottom:2),
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.only(left: 25, bottom: 2),
                     child: pw.Text(
                       clientAddress,
                       maxLines: 1,
-                      style: pw.TextStyle(fontSize: FontWidget.getAddressSize(clientAddress, 10, 6)),
+                      style: pw.TextStyle(
+                          fontSize:
+                              FontWidget.getAddressSize(clientAddress, 10, 6)),
                     ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
                   pw.SizedBox(height: 6),
 
-                       // 3. City (Line 3)
+                  // 3. City (Line 3)
                   pw.Container(
                     height: 12,
-                    padding: const pw.EdgeInsets.only(left: 25,bottom: 2),
+                    padding: const pw.EdgeInsets.only(left: 25, bottom: 2),
                     child: pw.Text(
-                      clientCPS, 
+                      clientCPS,
                       maxLines: 1,
-                      style: pw.TextStyle(fontSize: FontWidget.getCitySize(clientCPS, 10, 8)),
+                      style: pw.TextStyle(
+                          fontSize: FontWidget.getCitySize(clientCPS, 10, 8)),
                     ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
@@ -286,9 +297,7 @@ class ReceiptPdfService {
                     children: [
                       pw.Text('Date :',
                           style: const pw.TextStyle(fontSize: 11)),
-                      pw.Text(
-                          date,
-                          style: const pw.TextStyle(fontSize: 11)),
+                      pw.Text(date, style: const pw.TextStyle(fontSize: 11)),
                     ],
                   ),
                 ),
@@ -308,7 +317,7 @@ class ReceiptPdfService {
                         style: const pw.TextStyle(fontSize: 11),
                       ),
                       pw.Text(
-                        recieptNo,
+                        receiptNo,
                         style: const pw.TextStyle(fontSize: 11),
                       ),
                     ],
@@ -339,7 +348,8 @@ class ReceiptPdfService {
           child: pw.Text(
             value,
             textAlign: pw.TextAlign.right,
-            style: pw.TextStyle(fontSize: FontWidget.getProductDescriptSize(value, 11, 8)),
+            style: pw.TextStyle(
+                fontSize: FontWidget.getProductDescriptSize(value, 11, 8)),
           ),
         ),
       ],
@@ -347,7 +357,7 @@ class ReceiptPdfService {
   }
 
   static Future<Uint8List> generateReceiptReceipt({
-    required String recieptNo,
+    required String receiptNo,
     required String date,
     required String clientName,
     required String clientGstin,
@@ -392,8 +402,8 @@ class ReceiptPdfService {
                       ),
                     ),
                   ),
-                  _buildPartyAndBillBlock(
-                      clientName, clientAddress, clientCPS, clientGstin, recieptNo, date),
+                  _buildPartyAndBillBlock(clientName, clientAddress, clientCPS,
+                      clientGstin, receiptNo, date),
                 ],
               )
             : pw.Container(),
@@ -474,21 +484,16 @@ class ReceiptPdfService {
 
   static Future<String> uploadReceiptPdfToFirebase({
     required Uint8List pdfBytes,
-    required String recieptNo,
+    required String receiptNo,
     required String clientName,
   }) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final safeName = clientName.replaceAll(RegExp(r'[^\w\s-]'), '_');
-    final fileName = '${safeName}_${recieptNo}_$timestamp.pdf';
-    final ref =
-        FirebaseStorage.instance.ref().child('receipts/$fileName');
+    final fileName = '${safeName}_${receiptNo}_$timestamp.pdf';
+    final ref = FirebaseStorage.instance.ref().child('receipts/$fileName');
 
     await ref.putData(
         pdfBytes, SettableMetadata(contentType: 'application/pdf'));
     return await ref.getDownloadURL();
   }
 }
-
-
-
-

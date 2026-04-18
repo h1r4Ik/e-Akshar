@@ -14,11 +14,10 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
 
-
 class AccountLedger extends StatefulWidget {
   final void Function(
-  String pdfUrl, String title, String? docId, String? voucherType)?
-  onOpenPdf;
+          String pdfUrl, String title, String? docId, String? voucherType)?
+      onOpenPdf;
   final String ledgerId;
   final String ledgerName;
   final double openingBalance;
@@ -46,8 +45,8 @@ class _AccountLedgerState extends State<AccountLedger> {
   bool _isLoading = true;
   double _openingBalance = 0;
   double _closingBalance = 0;
-  final String _ledgerSearchQuery = ''; 
-  late TextEditingController _ledgerSearchController; 
+  final String _ledgerSearchQuery = '';
+  late TextEditingController _ledgerSearchController;
   DateTime? _filterStartDate;
   DateTime? _filterEndDate;
   List<Map<String, dynamic>> _filteredTransactions = [];
@@ -72,7 +71,6 @@ class _AccountLedgerState extends State<AccountLedger> {
     _ledgerSearchFocusNode.dispose();
     super.dispose();
   }
-
 
   Future<void> _showFilterDialog() async {
     DateTime? tempStartDate = _filterStartDate;
@@ -202,9 +200,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                         ),
                       ),
                     ),
-
                     const SizedBox(height: 16),
-
                     GestureDetector(
                       onTap: () async {
                         final DateTime? picked = await showDatePicker(
@@ -644,8 +640,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                        
-                            IconButton(
+                          IconButton(
                               icon: const Icon(Icons.copy,
                                   size: 13, color: Colors.grey),
                               padding: EdgeInsets.zero,
@@ -656,9 +651,8 @@ class _AccountLedgerState extends State<AccountLedger> {
                                   context,
                                   message: 'Contact Copied to Clipboard',
                                   type: SnackBarType.success,
-                             ); }
-                                ),
-
+                                );
+                              }),
                           Text(
                             contact,
                             style: AppWidget.boldTextFieldStyle().copyWith(
@@ -765,9 +759,9 @@ class _AccountLedgerState extends State<AccountLedger> {
         allEntries.add({
           'date': data['date']?.toString() ?? '',
           'sortDate': _parseDate(data['date']?.toString() ?? ''),
-          'voucherNo': data['recieptNo']?.toString() ?? 'N/A',
+          'voucherNo': data['receiptNo']?.toString() ?? 'N/A',
           'description': _getVoucherDescription(
-              voucherType, data['recieptNo']?.toString()),
+              voucherType, data['receiptNo']?.toString()),
           'voucherType': voucherType,
           'debit': isCredit ? 0.0 : amount,
           'credit': isCredit ? amount : 0.0,
@@ -801,6 +795,7 @@ class _AccountLedgerState extends State<AccountLedger> {
       setState(() => _isLoading = false);
     }
   }
+
   //  FIXED: Helper methods with null safety
   String _getVoucherDescription(String voucherType, String? voucherNo) {
     final no = voucherNo ?? 'N/A';
@@ -1312,11 +1307,11 @@ class _AccountLedgerState extends State<AccountLedger> {
           if (description.contains('Invoice')) {
             particulars = 'Purchase';
           } else if (description.contains('Receipt')) {
-            particulars = voucherType;
+            particulars = 'Payment';
           } else if (description.contains('Note')) {
             particulars = voucherType;
-          } else if (description.contains('Receipt')) {
-            particulars = voucherType.split(' ').first;
+          } else if (description.contains('Payment')) {
+            particulars = voucherType;
           }
 
           return pw.Padding(
@@ -1338,7 +1333,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                     style: pw.TextStyle(
                       fontSize: 10,
                       fontWeight:
-                          particulars == 'Purchase' || particulars == 'Receipt'
+                          particulars == 'Purchase' || particulars == 'Payment'
                               ? pw.FontWeight.bold
                               : pw.FontWeight.normal,
                     ),
@@ -1905,9 +1900,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                       ],
                     ),
                   ),
-
                   const SizedBox(height: 20),
-
                   if (isMobile)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -1930,7 +1923,6 @@ class _AccountLedgerState extends State<AccountLedger> {
                         ),
                         child: Column(
                           children: [
-                          
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
@@ -2016,7 +2008,6 @@ class _AccountLedgerState extends State<AccountLedger> {
                                 ],
                               ),
                             ),
-
                             if (_transactions.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.all(40),
@@ -2403,7 +2394,6 @@ class _AccountLedgerState extends State<AccountLedger> {
                               ],
                             ),
                           ),
-
                           _transactions.isEmpty
                               ? Padding(
                                   padding: const EdgeInsets.all(40),
@@ -2516,7 +2506,6 @@ class _AccountLedgerState extends State<AccountLedger> {
                                             ),
                                           ),
 
-                                         
                                           Expanded(
                                             flex: 2,
                                             child: GestureDetector(
@@ -2566,8 +2555,8 @@ class _AccountLedgerState extends State<AccountLedger> {
                                                     const EdgeInsets.symmetric(
                                                         vertical: 5),
                                                 child: Column(
-                                                  mainAxisSize: MainAxisSize
-                                                      .min, 
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
                                                   crossAxisAlignment:
                                                       CrossAxisAlignment.start,
                                                   children: [
@@ -2657,7 +2646,6 @@ class _AccountLedgerState extends State<AccountLedger> {
                                     );
                                   },
                                 ),
-
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: const BoxDecoration(
@@ -2701,7 +2689,6 @@ class _AccountLedgerState extends State<AccountLedger> {
                         ],
                       ),
                     ),
-
                   const SizedBox(height: 20),
                 ],
               ),
@@ -2727,7 +2714,3 @@ class ProductData {
     required this.amount,
   });
 }
-
-
-
-

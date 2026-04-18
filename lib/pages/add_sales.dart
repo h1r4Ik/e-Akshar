@@ -1260,20 +1260,10 @@ class _AddBillsState extends State<AddBills> {
           _setupProductListeners(emptyProduct);
 
           setState(() => _isProcessingPdf = false);
-          
-          // Improved error message with more diagnostics
-          String errorMsg = 'No products found in PDF. ';
-          if (_selectedPdf != null) {
-            errorMsg += 'File size: ${_selectedPdf!.lengthSync() / 1024}KB. ';
-          }
-          errorMsg += 'Please check:\n'
-              '1. PDF quality (scanned vs native)\n'
-              '2. API quotas (Gemini/Vision)\n'
-              '3. Try manual OCR or upload';
-          
+ 
           CustomSnackBar.show(
             context,
-            message: errorMsg,
+            message: 'No Products Found in PDF',
             type: SnackBarType.warning,
           );
           return;
@@ -1808,7 +1798,7 @@ class _AddBillsState extends State<AddBills> {
   }
 
 /// === ROBUST OCR FOR IMAGES ===
-/// Tries multiple OCR methods with fallbacks
+// Tries multiple OCR methods with fallbacks
   Future<String> _performOcrOnImage(File imageFile) async {
     debugPrint('🖼️ Starting OCR on image...');
     
@@ -1865,7 +1855,7 @@ class _AddBillsState extends State<AddBills> {
                 {
                   'image': {'content': base64Image},
                   'features': [
-                    {'type': 'DOCUMENT_TEXT_DETECTION', 'maxResults': 1}
+                    {'type': 'DOCUMENT_TEXT_DETECTION', 'maxResults': 3}
                   ]
                 }
               ]
@@ -2108,7 +2098,7 @@ Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
                   {
                     'text':
                         '''Extract products and discount percentage from invoice. Return ONLY JSON object with two keys: "products" (array) and "discount" (string percentage number). No markdown.
-Format: {"products":[{"description":"Item","hsn":"123","qty":"5","box":"","rate":"50","discountInt":"20","amount":"250"}],"discount": "10"}
+Format: {"products":[{"description":"Item","hsn":"123","qty":"5","box":"","rate":"50","discountInt":"20","igst":"5","%":"0","amount":"250"}],"discount": "10"}
 
 Invoice:
 $pdfText'''
@@ -2217,30 +2207,25 @@ $pdfText'''
       if (jsonProducts.isNotEmpty) {
         debugPrint('✅ AI extracted ${jsonProducts.length} products');
         debugPrint('✅ AI extracted discount: $extractedDiscount');
-      } else {
-        debugPrint('⚠️ 🔴 CRITICAL: Gemini returned 0 products');
-        debugPrint('⚠️ aiResult object: $aiResult');
-        debugPrint('🔍 Proceeding to smart table detection...');
 
         //  VALIDATE products before returning
         final List<Map<String, String>> validProducts = [];
         final pdfTextLower = pdfText.toLowerCase();
         String? firstDiscountInt;
 
+        bool allDiscountsSame = true;
 
-bool allDiscountsSame = true;
+        for (var p in jsonProducts) {
+          final discountInt = (p['discountInt'] ?? '0').toString().trim();
 
-for (var p in jsonProducts) {
-  final discountInt = (p['discountInt'] ?? '0').toString().trim();
-  
-  if (firstDiscountInt == null) {
-    firstDiscountInt = discountInt;
-  } else if (discountInt != firstDiscountInt) {
-    allDiscountsSame = false;
-    _selectedFormat = 2; // Switch to format 2 if discounts differ
-    break;  
-  }
-}
+          if (firstDiscountInt == null) {
+            firstDiscountInt = discountInt;
+          } else if (discountInt != firstDiscountInt) {
+            allDiscountsSame = false;
+            _selectedFormat = 2; // Switch to format 2 if discounts differ
+            break;
+          }
+        }
 
         // If all products share the same per-item discount (and it's non-zero),
         // treat that as the overall invoice discount and zero out per-item discounts.
@@ -2250,7 +2235,6 @@ for (var p in jsonProducts) {
         }
 
         for (var p in jsonProducts) {
-
           final description = (p['description'] ?? '').toString().trim();
           final qty = (p['qty'] ?? '0').toString().trim();
           final rate = (p['rate'] ?? '0').toString().trim();
@@ -2328,8 +2312,12 @@ for (var p in jsonProducts) {
             'discount': extractedDiscount,
           };
         } else {
-          debugPrint('⚠️ No valid products found in Gemini response');
+          debugPrint('⚠️ No valid products found in Gemini response - falling back to table detection');
         }
+      } else {
+        debugPrint('⚠️ 🔴 CRITICAL: Gemini returned 0 products');
+        debugPrint('⚠️ aiResult object: $aiResult');
+        debugPrint('🔍 Proceeding to smart table detection...');
       }
     }
 
@@ -2500,10 +2488,7 @@ for (var p in jsonProducts) {
         debugPrint('  Rate: $rate');
       }
 
-      // Skip "Discount" label if present
-      if (i < lines.length && lines[i].toLowerCase().contains('discount')) {
-        i++;
-      }
+  
 
       // Get Discount value
       if (i < lines.length && RegExp(r'^\d+\.?\d*$').hasMatch(lines[i])) {

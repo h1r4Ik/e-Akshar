@@ -13,6 +13,98 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 // Ensure this is enabled
 
+class _ConfirmDeleteDialog extends StatefulWidget {
+  final String voucherNo;
+  final Function(String) onConfirm;
+
+  const _ConfirmDeleteDialog({
+    required this.voucherNo,
+    required this.onConfirm,
+  });
+
+  @override
+  State<_ConfirmDeleteDialog> createState() => _ConfirmDeleteDialogState();
+}
+
+class _ConfirmDeleteDialogState extends State<_ConfirmDeleteDialog> {
+  late TextEditingController confirmController;
+
+  @override
+  void initState() {
+    super.initState();
+    confirmController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    confirmController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Confirm Deletion'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'This voucher will be permanently deleted. Type the voucher number below to confirm:',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Voucher Number: ${widget.voucherNo}',
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF1A2D90),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: confirmController,
+            decoration: InputDecoration(
+              hintText: 'Type "${widget.voucherNo}"',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            autofocus: true,
+            onChanged: (_) {
+              setState(() {});
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: confirmController.text == widget.voucherNo
+              ? () {
+                  widget.onConfirm(confirmController.text);
+                  Navigator.pop(context, true);
+                }
+              : null,
+          style: TextButton.styleFrom(
+            foregroundColor: confirmController.text == widget.voucherNo
+                ? Colors.red
+                : Colors.grey,
+          ),
+          child: const Text(
+            'Delete Permanently',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class Billing extends StatefulWidget {
   final void Function(
           String pdfUrl, String title, String? docId, String? voucherType)?
@@ -30,7 +122,7 @@ class _BillingState extends State<Billing> {
   String selectedVoucherType = 'All';
   late FocusNode _keyboardFocusNode;
 
-   final ScrollController scrollController = ScrollController();
+  final ScrollController scrollController = ScrollController();
   double topOpacity = 0.0;
   double bottomOpacity = 0.0;
 
@@ -50,7 +142,7 @@ class _BillingState extends State<Billing> {
     'Sales',
     'Purchase',
     'Receipt',
-    'Receipt',
+    'Payment',
     'Journal',
     'Contra',
     'Credit Note',
@@ -61,9 +153,9 @@ class _BillingState extends State<Billing> {
   void initState() {
     super.initState();
     _keyboardFocusNode = FocusNode();
-     WidgetsBinding.instance.addPostFrameCallback((_) {
-    scrollController.addListener(_updateShadows);
-  });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      scrollController.addListener(_updateShadows);
+    });
   }
 
   @override
@@ -138,11 +230,14 @@ class _BillingState extends State<Billing> {
     String voucherNo,
     String collection,
   ) async {
-    final shouldDelete = await showDialog<bool>(
+    // First confirmation dialog
+    final firstConfirm = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: const Text('Delete Voucher'),
-        content: Text('Are you sure you want to delete "$voucherNo"?'),
+        content: Text(
+            'Are you sure you want to delete voucher "$voucherNo"?\n\nThis action cannot be undone.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -156,23 +251,55 @@ class _BillingState extends State<Billing> {
       ),
     );
 
-    if (shouldDelete == true) {
+    if (firstConfirm != true) return;
+
+    // Second confirmation: Type voucher number to confirm
+    String enteredText = '';
+
+    if (!mounted) return;
+
+    final secondConfirm = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _ConfirmDeleteDialog(
+        voucherNo: voucherNo,
+        onConfirm: (text) {
+          enteredText = text;
+        },
+      ),
+    );
+
+    if (secondConfirm == true && enteredText == voucherNo) {
       try {
         await FirebaseFirestore.instance
             .collection(collection)
             .doc(docId)
             .delete();
-        CustomSnackBar.show(
-          context,
-          message: 'Voucher deleted successfully',
-          type: SnackBarType.error,
-        );
+
+        // Use a delayed callback to ensure overlay is ready
+        if (mounted) {
+          Future.delayed(const Duration(milliseconds: 100), () {
+            if (mounted) {
+              CustomSnackBar.show(
+                context,
+                message: 'Voucher deleted successfully',
+                type: SnackBarType.error,
+              );
+            }
+          });
+        }
       } catch (e) {
-        CustomSnackBar.show(
-          context,
-          message: 'Error deleting Voucher : $e',
-          type: SnackBarType.error,
-        );
+        if (mounted) {
+          Future.delayed(const Duration(milliseconds: 100), () {
+            if (mounted) {
+              CustomSnackBar.show(
+                context,
+                message: 'Error deleting Voucher : $e',
+                type: SnackBarType.error,
+              );
+            }
+          });
+        }
       }
     }
   }
@@ -269,7 +396,6 @@ class _BillingState extends State<Billing> {
             // Filter tabs by voucher type
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.start,
@@ -315,18 +441,16 @@ class _BillingState extends State<Billing> {
               ),
             ),
             // Search bar
-            
+
             Expanded(
-                child: 
-                Container(
+                child: Container(
                     margin: EdgeInsets.symmetric(vertical: 3, horizontal: 16),
                     decoration: BoxDecoration(
-                      borderRadius: isMobile? BorderRadius.circular(15): BorderRadius.circular(30),
-                      
+                      borderRadius: isMobile
+                          ? BorderRadius.circular(15)
+                          : BorderRadius.circular(30),
                     ),
-                
-                      child: 
-                     _buildBillsList())),
+                    child: _buildBillsList())),
           ],
         ),
       ),
@@ -399,21 +523,21 @@ class _BillingState extends State<Billing> {
     return null;
   }
 
-Widget _buildBillsList() {
-  final ScrollController scrollController = ScrollController();
-  double topOpacity = 0.0;
-  double bottomOpacity = 0.0;
+  Widget _buildBillsList() {
+    final ScrollController scrollController = ScrollController();
+    double topOpacity = 0.0;
+    double bottomOpacity = 0.0;
 
-  final isMobile = MediaQuery.of(context).size.width <= 600;
+    final isMobile = MediaQuery.of(context).size.width <= 600;
 
-  return ClipRRect(
-    borderRadius: isMobile? BorderRadius.circular(15): BorderRadius.circular(30),
-    child: Container(
-   
-      child: StreamBuilder<List<QuerySnapshot>>(
-        stream: _getCombinedVouchersStream(),
-        builder: (context, snapshot) {
-           if (snapshot.connectionState == ConnectionState.waiting) {
+    return ClipRRect(
+      borderRadius:
+          isMobile ? BorderRadius.circular(15) : BorderRadius.circular(30),
+      child: Container(
+        child: StreamBuilder<List<QuerySnapshot>>(
+          stream: _getCombinedVouchersStream(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
               return Center(
                   child: JumpingDots(
                 color: Colors.grey,
@@ -463,7 +587,7 @@ Widget _buildBillsList() {
             if (searchQuery.isNotEmpty) {
               filtered = filtered.where((voucher) {
                 final voucherNo = (voucher['billNo'] ??
-                        voucher['recieptNo'] ??
+                        voucher['receiptNo'] ??
                         voucher['purchaseNo'] ??
                         '')
                     .toString()
@@ -476,68 +600,66 @@ Widget _buildBillsList() {
                     clientName.contains(searchQuery);
               }).toList();
             }
-          if (filtered.isEmpty) {
-            return Center(
-              child: Text('No vouchers match your search',
-                style: TextStyle(color: Colors.grey[600])));
-          }
+            if (filtered.isEmpty) {
+              return Center(
+                  child: Text('No vouchers match your search',
+                      style: TextStyle(color: Colors.grey[600])));
+            }
 
-          return Stack(
-            children: [
-              
-              ListView.builder(
-                controller: scrollController,
-                itemCount: filtered.length,
-                itemBuilder: (context, index) {
-                  final voucher = filtered[index];
-                  return _buildVoucherCard(voucher);
-                },
-              ),
-             
-              Positioned(
-                top: -10,
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  child: Container(
-                    height: 28,
+            return Stack(
+              children: [
+                ListView.builder(
+                  controller: scrollController,
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final voucher = filtered[index];
+                    return _buildVoucherCard(voucher);
+                  },
+                ),
 
-                    decoration:  BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.black12, Colors.transparent],
+                Positioned(
+                  top: -10,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: 28,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.black12, Colors.transparent],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
 
-              // Dynamic bottom shadow (inset overlay)
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: IgnorePointer(
-                  child: Container(
-                    height: 28,
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [Colors.black12, Colors.transparent],
+                // Dynamic bottom shadow (inset overlay)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      height: 28,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [Colors.black12, Colors.transparent],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Stream<List<QuerySnapshot>> _getCombinedVouchersStream() {
     return Stream.periodic(const Duration(milliseconds: 500))
@@ -549,7 +671,7 @@ Widget _buildBillsList() {
             .get(),
         _firestore
             .collection('receipts')
-            .orderBy('recieptNo', descending: true)
+            .orderBy('receiptNo', descending: true)
             .get(),
         _firestore
             .collection('purchases')
@@ -563,11 +685,10 @@ Widget _buildBillsList() {
   String _getCollectionName(String voucherType) {
     switch (voucherType) {
       case 'Sales':
-      return 'bills';
+        return 'bills';
       case 'Purchase':
-      return 'purchases';
-      
-        
+        return 'purchases';
+
       case 'Receipt':
       case 'Receipt':
         return 'receipts';
@@ -619,7 +740,7 @@ Widget _buildBillsList() {
     final voucherType = voucher['voucherType']?.toString() ?? 'Sales';
     final party = voucher['party']?.toString() ?? 'Unknown';
     final voucherNo = voucher['billNo']?.toString() ??
-        voucher['recieptNo']?.toString() ??
+        voucher['receiptNo']?.toString() ??
         voucher['purchaseNo']?.toString() ??
         'N/A';
     final clientName = voucher['clientName']?.toString() ??
@@ -638,11 +759,9 @@ Widget _buildBillsList() {
       decoration: BoxDecoration(
         color: const Color.fromARGB(216, 224, 244, 251),
         borderRadius: BorderRadius.circular(14),
-        
         border: Border.all(color: const Color(0xFF8DC6FB), width: 1.5),
       ),
       child: Column(
-    
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -885,44 +1004,45 @@ Widget _buildBillsList() {
                       ),
                     ],
                   ),
-                    onTap: () {
-                      final pdfUrl = (voucher['url'] ?? '').toString();
-                      final docId = voucher['docId']?.toString();
-                      final voucherType =
-                          voucher['voucherType']?.toString() ?? 'Sales';
+                  onTap: () {
+                    final pdfUrl = (voucher['url'] ?? '').toString();
+                    final docId = voucher['docId']?.toString();
+                    final voucherType =
+                        voucher['voucherType']?.toString() ?? 'Sales';
 
-                      if (pdfUrl.isNotEmpty) {
-                        if (widget.onOpenPdf != null) {
-                          // Desktop path: delegate to parent to handle showing in pane
-                          widget.onOpenPdf!(
-                            pdfUrl,
-                            'Voucher $voucherNo',
-                            docId,
-                            voucherType,
-                          );
-                        } else {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => PdfViewScreen(
-                                pdfUrl: pdfUrl,
-                                title: 'Voucher $voucherNo',
-                                docId: docId,
-                                voucherData: Map<String, dynamic>.from(voucher),
-                              ),
-                            ),
-                          );
-                        }
+                    if (pdfUrl.isNotEmpty) {
+                      if (widget.onOpenPdf != null) {
+                        // Desktop path: delegate to parent to handle showing in pane
+                        widget.onOpenPdf!(
+                          pdfUrl,
+                          'Voucher $voucherNo',
+                          docId,
+                          voucherType,
+                        );
                       } else {
-                        CustomSnackBar.show(
-                          context,
-                          message: 'No PDF attached!',
-                          type: SnackBarType.warning,
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PdfViewScreen(
+                              pdfUrl: pdfUrl,
+                              title: 'Voucher $voucherNo',
+                              docId: docId,
+                              voucherData: Map<String, dynamic>.from(voucher),
+                            ),
+                          ),
                         );
                       }
-                    },
+                    } else {
+                      CustomSnackBar.show(
+                        context,
+                        message: 'No PDF attached!',
+                        type: SnackBarType.warning,
+                      );
+                    }
+                  },
                   onLongPress: () {
                     if (docId.isNotEmpty) {
-                      _confirmDeleteVoucher(context, docId, 'Voucher #$voucherNo', collection);
+                      _confirmDeleteVoucher(
+                          context, docId, 'Voucher #$voucherNo', collection);
                     } else {
                       CustomSnackBar.show(
                         context,
@@ -962,7 +1082,3 @@ Widget _buildBillsList() {
     );
   }
 }
-
-
-
-

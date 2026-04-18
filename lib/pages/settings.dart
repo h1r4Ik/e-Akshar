@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:provider/provider.dart';
-import 'package:e_akshar/providers/theme_provider.dart';
 import 'package:e_akshar/services/update_service.dart';
 import 'package:e_akshar/widget/update_dialog.dart';
 import 'package:e_akshar/widget/snackbar.dart';
@@ -100,62 +98,62 @@ class _SettingsState extends State<SettingsScreen> {
           ),
           child: Column(
             children: [
-              Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 10.0,
-                ),
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(12.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withAlpha(25),
-                      spreadRadius: 3,
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        const SizedBox(width: 10.0, height: 20.0),
-                        Expanded(
-                          child: Text(
-                            'Dark Theme',
-                            style: AppWidget.settingTextFieldStyle(context: context),
-                          ),
-                        ),
-                        Container(
-                          margin: const EdgeInsets.only(left: 140.0),
-                          child: Transform.scale(
-                            scale: 0.7,
-                            child: Consumer<ThemeProvider>(
-                              builder: (context, themeProvider, _) {
-                                return Switch(
-                                  value: themeProvider.isDarkMode,
-                                  activeThumbColor: const Color.fromARGB(
-                                    255,
-                                    141,
-                                    198,
-                                    251,
-                                  ),
-                                  onChanged: (value) {
-                                    themeProvider.setDarkMode(value);
-                                  },
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              // Container(
+              //   margin: const EdgeInsets.symmetric(
+              //     horizontal: 20.0,
+              //     vertical: 10.0,
+              //   ),
+              //   padding: const EdgeInsets.all(16.0),
+              //   decoration: BoxDecoration(
+              //     color: Theme.of(context).cardColor,
+              //     borderRadius: BorderRadius.circular(12.0),
+              //     boxShadow: [
+              //       BoxShadow(
+              //         color: Colors.grey.withAlpha(25),
+              //         spreadRadius: 3,
+              //         blurRadius: 8,
+              //       ),
+              //     ],
+              //   ),
+              //   child: Column(
+              //     children: [
+              //       Row(
+              //         mainAxisAlignment: MainAxisAlignment.start,
+              //         children: [
+              //           const SizedBox(width: 10.0, height: 20.0),
+              //           Expanded(
+              //             child: Text(
+              //               'Dark Theme',
+              //               style: AppWidget.settingTextFieldStyle(context: context),
+              //             ),
+              //           ),
+              //           Container(
+              //             margin: const EdgeInsets.only(left: 140.0),
+              //             child: Transform.scale(
+              //               scale: 0.7,
+              //               child: Consumer<ThemeProvider>(
+              //                 builder: (context, themeProvider, _) {
+              //                   return Switch(
+              //                     value: themeProvider.isDarkMode,
+              //                     activeThumbColor: const Color.fromARGB(
+              //                       255,
+              //                       141,
+              //                       198,
+              //                       251,
+              //                     ),
+              //                     onChanged: (value) {
+              //                       themeProvider.setDarkMode(value);
+              //                     },
+              //                   );
+              //                 },
+              //               ),
+              //             ),
+              //           ),
+              //         ],
+              //       ),
+              //     ],
+              //   ),
+              // ),
               Container(
                 margin: const EdgeInsets.symmetric(
                   horizontal: 20.0,
@@ -389,24 +387,8 @@ class _SettingsState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 30.0,
-                ),
-                padding: const EdgeInsets.all(16.0),
-                decoration: BoxDecoration(
-                  color: const Color.fromARGB(0, 255, 255, 255),
-                  borderRadius: BorderRadius.circular(12.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withAlpha(25),
-                      spreadRadius: 3,
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-              ),
+              const SizedBox(height:30),
+
               Container(
                 margin: const EdgeInsets.only(left: 40.0, top: 20.0),
                 child: Row(
