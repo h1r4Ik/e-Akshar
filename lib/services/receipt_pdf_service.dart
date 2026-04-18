@@ -7,7 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
-class PaymentPdfService {
+class ReceiptPdfService {
   // ---------- HEADER (TOP STRIP) ----------
   static pw.Widget _buildHeader(pw.MemoryImage logoImage) {
     return pw.Container(
@@ -346,7 +346,7 @@ class PaymentPdfService {
     );
   }
 
-  static Future<Uint8List> generatePaymentReceipt({
+  static Future<Uint8List> generateReceiptReceipt({
     required String recieptNo,
     required String date,
     required String clientName,
@@ -354,7 +354,7 @@ class PaymentPdfService {
     required String clientAddress,
     required String clientCPS,
     required String amount,
-    required String paymentMode,
+    required String receiptMode,
     required String remarks,
     required String billRefNo,
     required String billAmount,
@@ -431,7 +431,7 @@ class PaymentPdfService {
                   ),
                 ],
               ),
-              _taxRow('Payment Mode', paymentMode),
+              _taxRow('Payment Mode', receiptMode),
               pw.TableRow(
                 children: [
                   pw.Padding(
@@ -472,7 +472,7 @@ class PaymentPdfService {
     return await pdf.save();
   }
 
-  static Future<String> uploadPaymentPdfToFirebase({
+  static Future<String> uploadReceiptPdfToFirebase({
     required Uint8List pdfBytes,
     required String recieptNo,
     required String clientName,
@@ -481,10 +481,14 @@ class PaymentPdfService {
     final safeName = clientName.replaceAll(RegExp(r'[^\w\s-]'), '_');
     final fileName = '${safeName}_${recieptNo}_$timestamp.pdf';
     final ref =
-        FirebaseStorage.instance.ref().child('payment_receipts/$fileName');
+        FirebaseStorage.instance.ref().child('receipts/$fileName');
 
     await ref.putData(
         pdfBytes, SettableMetadata(contentType: 'application/pdf'));
     return await ref.getDownloadURL();
   }
 }
+
+
+
+

@@ -724,9 +724,9 @@ class _AccountLedgerState extends State<AccountLedger> {
           .where('clientName', isEqualTo: _selectedLedgerName)
           .get();
 
-      // Fetch payments (Credit transactions)
-      final paymentsSnapshot = await FirebaseFirestore.instance
-          .collection('payments')
+      // Fetch receipts (Credit transactions)
+      final receiptsSnapshot = await FirebaseFirestore.instance
+          .collection('receipts')
           .where('clientName', isEqualTo: _selectedLedgerName)
           .get();
 
@@ -755,12 +755,12 @@ class _AccountLedgerState extends State<AccountLedger> {
         });
       }
 
-      for (var doc in paymentsSnapshot.docs) {
+      for (var doc in receiptsSnapshot.docs) {
         final data = doc.data();
-        final voucherType = data['voucherType']?.toString() ?? 'Payment';
+        final voucherType = data['voucherType']?.toString() ?? 'Receipt';
         final amount = ((data['amount'] as num?)?.toDouble() ?? 0);
         final pdfUrl = data['url']?.toString() ?? '';
-        final isCredit = voucherType == 'Payment' || voucherType == 'Receipt';
+        final isCredit = voucherType == 'Receipt' || voucherType == 'Receipt';
 
         allEntries.add({
           'date': data['date']?.toString() ?? '',
@@ -772,7 +772,7 @@ class _AccountLedgerState extends State<AccountLedger> {
           'debit': isCredit ? 0.0 : amount,
           'credit': isCredit ? amount : 0.0,
           'docId': doc.id,
-          'collection': 'payments',
+          'collection': 'receipts',
           'pdfUrl': pdfUrl,
         });
       }
@@ -807,7 +807,7 @@ class _AccountLedgerState extends State<AccountLedger> {
     switch (voucherType) {
       case 'Sales':
         return 'Sales Invoice #$no';
-      case 'Payment':
+      case 'Receipt':
         return 'Payment Receipt #$no';
       case 'Receipt':
         return 'Cash Receipt #$no';
@@ -1315,7 +1315,7 @@ class _AccountLedgerState extends State<AccountLedger> {
             particulars = voucherType;
           } else if (description.contains('Note')) {
             particulars = voucherType;
-          } else if (description.contains('Payment')) {
+          } else if (description.contains('Receipt')) {
             particulars = voucherType.split(' ').first;
           }
 
@@ -1338,7 +1338,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                     style: pw.TextStyle(
                       fontSize: 10,
                       fontWeight:
-                          particulars == 'Purchase' || particulars == 'Payment'
+                          particulars == 'Purchase' || particulars == 'Receipt'
                               ? pw.FontWeight.bold
                               : pw.FontWeight.normal,
                     ),
@@ -2727,3 +2727,7 @@ class ProductData {
     required this.amount,
   });
 }
+
+
+
+

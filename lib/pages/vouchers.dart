@@ -49,7 +49,7 @@ class _BillingState extends State<Billing> {
     'All',
     'Sales',
     'Purchase',
-    'Payment',
+    'Receipt',
     'Receipt',
     'Journal',
     'Contra',
@@ -93,7 +93,7 @@ class _BillingState extends State<Billing> {
         _navigateToVoucherScreen('Contra');
         break;
       case 'F5':
-        _navigateToVoucherScreen('Payment');
+        _navigateToVoucherScreen('Receipt');
         break;
       case 'F6':
         _navigateToVoucherScreen('Receipt');
@@ -177,7 +177,7 @@ class _BillingState extends State<Billing> {
     }
   }
 
-  Future<void> _updatePaymentStatus({
+  Future<void> _updatereceiptStatus({
     required String collection,
     required String docId,
     required String newStatus,
@@ -186,7 +186,7 @@ class _BillingState extends State<Billing> {
       await FirebaseFirestore.instance
           .collection(collection)
           .doc(docId)
-          .update({'paymentStatus': newStatus});
+          .update({'receiptStatus': newStatus});
 
       if (mounted) {
         CustomSnackBar.show(
@@ -225,7 +225,7 @@ class _BillingState extends State<Billing> {
                   color: Color.fromARGB(255, 31, 31, 31),
                   size: 30,
                 ),
-                onPressed: () => _navigateToVoucherScreen('Payment'),
+                onPressed: () => _navigateToVoucherScreen('Receipt'),
                 tooltip: 'Create New Voucher',
               ),
           ],
@@ -548,7 +548,7 @@ Widget _buildBillsList() {
             .orderBy('billNo', descending: true)
             .get(),
         _firestore
-            .collection('payments')
+            .collection('receipts')
             .orderBy('recieptNo', descending: true)
             .get(),
         _firestore
@@ -568,20 +568,20 @@ Widget _buildBillsList() {
       return 'purchases';
       
         
-      case 'Payment':
       case 'Receipt':
-        return 'payments';
+      case 'Receipt':
+        return 'receipts';
       default:
         return 'bills';
     }
   }
 
-//   Widget _buildStatusChip(String paymentstatus) {
+//   Widget _buildStatusChip(String receiptStatus) {
 //   final isPaid = status.toLowerCase() == 'paid';
 
 //   return GestureDetector(
 //     onTap: () async {
-//   if (paymentStatus == 'Unpaid') {
+//   if (receiptStatus == 'Unpaid') {
 //     final pickedDate = await showDatePicker(
 //       context: context,
 //       initialDate: DateTime.now(),
@@ -590,7 +590,7 @@ Widget _buildBillsList() {
 //     );
 
 //     if (pickedDate != null) {
-//       await _updatePaymentStatus(
+//       await _updatereceiptStatus(
 //         collection: collection,
 //         docId: docId,
 //         newStatus: 'Paid',
@@ -630,7 +630,7 @@ Widget _buildBillsList() {
     final amount = voucher['grandTotal']?.toString() ??
         voucher['amount']?.toString() ??
         '0';
-    final paymentStatus = voucher['paymentStatus']?.toString() ?? 'Unpaid';
+    final receiptStatus = voucher['receiptStatus']?.toString() ?? 'Unpaid';
 
     final isMobile = MediaQuery.of(context).size.width <= 800;
     return Container(
@@ -674,7 +674,7 @@ Widget _buildBillsList() {
                           .copyWith(fontSize: 11),
                     ),
                   ),
-                  // _buildStatusChip(paymentStatus),
+                  // _buildStatusChip(receiptStatus),
                 ],
               ),
               isMobile
@@ -962,3 +962,7 @@ Widget _buildBillsList() {
     );
   }
 }
+
+
+
+

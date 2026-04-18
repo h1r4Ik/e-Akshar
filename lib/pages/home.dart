@@ -960,7 +960,7 @@ class _HomeState extends State<Home> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const AddVoucher(startWithPayment: true,),
+                              builder: (context) => const AddVoucher(startWithReceipt: true,),
                             ),
                           );
                         },
@@ -1008,7 +1008,7 @@ class _HomeState extends State<Home> {
                               width: 30,
                             ),
                             Text(
-                              "Payment",
+                              "Receipt",
                               style: AppWidget.subTextFieldStyle().copyWith(fontSize: 13),
                             ),
                   ],
@@ -1281,3 +1281,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 }
+
+
+
+

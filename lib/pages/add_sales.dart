@@ -947,7 +947,7 @@ class _AddBillsState extends State<AddBills> {
         roundOff: _roundoffController.text,
         grandTotal: _grandTotalController.text,
         existingBillId: widget.billId,
-        paymentStatus: 'Unpaid',
+        receiptStatus: 'Unpaid',
       );
 
       if (!mounted) return;

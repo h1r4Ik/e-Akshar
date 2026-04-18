@@ -39,7 +39,7 @@ void _handleOpenPdf(String pdfUrl, String title, String? docId, String? voucherT
 
 String _collectionForVoucherType(String? t) {
   switch ((t ?? '').toLowerCase()) {
-    case 'payment': return 'payments';
+    case 'Receipt': return 'receipts';
     case 'purchase': return 'purchases';
     default: return 'bills';
   }
@@ -51,3 +51,7 @@ String _collectionForVoucherType(String? t) {
     );
   }
 }
+
+
+
+
