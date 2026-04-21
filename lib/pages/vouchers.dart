@@ -237,7 +237,7 @@ class _BillingState extends State<Billing> {
       builder: (context) => AlertDialog(
         title: const Text('Delete Voucher'),
         content: Text(
-            'Are you sure you want to delete voucher "$voucherNo"?\n\nThis action cannot be undone.'),
+            'Are you sure you want to delete \nVoucher $voucherNo?\n\nThis action cannot be undone.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -490,7 +490,7 @@ class _BillingState extends State<Billing> {
 
     // Fallback: share text only
     await Share.share(
-      'Voucher #$voucherNo\nClient: $clientName\n\nAkshar Depo',
+      'Voucher No: $voucherNo\nClient: $clientName\n\nAkshar Depo',
     );
   }
 
@@ -922,7 +922,7 @@ class _BillingState extends State<Billing> {
                 onSecondaryTap: () => _confirmDeleteVoucher(
                   context,
                   docId,
-                  'Voucher #$voucherNo',
+                  voucherNo,
                   collection,
                 ),
                 child: ListTile(
@@ -1042,7 +1042,7 @@ class _BillingState extends State<Billing> {
                   onLongPress: () {
                     if (docId.isNotEmpty) {
                       _confirmDeleteVoucher(
-                          context, docId, 'Voucher #$voucherNo', collection);
+                          context, docId, voucherNo, collection);
                     } else {
                       CustomSnackBar.show(
                         context,

@@ -173,7 +173,7 @@ Future<void> _attemptBiometricUnlock() async {
       final prefs = await SharedPreferences.getInstance();
       String? savedPasskey = prefs.getString('appPasskey');
 
-      if (savedPasskey == null || savedPasskey == "") {
+      if (savedPasskey == "") {
         if (_passkeyController.text.length < 4) {
           setState(() {
             _errorMessage = 'Passkey must be at least 4 characters';

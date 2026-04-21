@@ -39,7 +39,7 @@ class UpdateService {
         return null;
       }
 
-      debugPrint('🔐 Using GitHub token: ${token.substring(0, 20)}...');
+      debugPrint('🔐 GitHub token loaded');
       debugPrint('🌐 Checking URL: https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest');
       
       final response = await http.get(Uri.parse(_githubApiUrl), headers: {
@@ -199,8 +199,8 @@ class UpdateService {
         try {
           final apkAsset = assets.firstWhere(
               (a) => a['name'].toString().toLowerCase().endsWith('.apk'));
-          downloadUrl = apkAsset['browser_download_url'];
-          debugPrint('✅ Found APK: ${apkAsset['name']}');
+          downloadUrl = apkAsset['url'];
+          debugPrint('✅ Found APK: ${apkAsset['name']} (asset_id=${apkAsset['id']})');
         } catch (e) {
           debugPrint(
               '⚠️ No APK found. Available assets: ${assets.map((a) => a['name']).toList()}');
@@ -212,8 +212,8 @@ class UpdateService {
           final zipAsset = assets.firstWhere((a) =>
               a['name'].toString().toLowerCase().contains('windows') &&
               a['name'].toString().toLowerCase().endsWith('.zip'));
-          downloadUrl = zipAsset['browser_download_url'];
-          debugPrint('✅ Found Windows ZIP: ${zipAsset['name']}');
+          downloadUrl = zipAsset['url'];
+          debugPrint('✅ Found Windows ZIP: ${zipAsset['name']} (asset_id=${zipAsset['id']})');
         } catch (e) {
           debugPrint(
               '⚠️ No Windows ZIP found. Available assets: ${assets.map((a) => a['name']).toList()}');
@@ -234,6 +234,7 @@ class UpdateService {
     String downloadUrl,
     Function(int received, int total) onProgress,
   ) async {
+    http.Client? client;
     try {
       final dir = await getApplicationDocumentsDirectory();
       final fileName = downloadUrl.split('/').last;
@@ -242,7 +243,21 @@ class UpdateService {
 
       final request = http.Request('GET', Uri.parse(downloadUrl));
       request.headers['Authorization'] = 'token $githubToken';
-      final response = await http.Client().send(request);
+      request.headers['Accept'] = 'application/octet-stream';
+      request.headers['X-GitHub-Api-Version'] = '2022-11-28';
+      client = http.Client();
+      final response = await client.send(request);
+
+      if (response.statusCode != 200) {
+        throw Exception(
+            'Download failed with HTTP ${response.statusCode} for $downloadUrl');
+      }
+
+      final contentType = response.headers['content-type'] ?? '';
+      if (contentType.contains('application/json') ||
+          contentType.contains('text/html')) {
+        throw Exception('Unexpected content type for APK: $contentType');
+      }
 
       final contentLength = response.contentLength ?? 0;
       var received = 0;
@@ -258,11 +273,36 @@ class UpdateService {
       ).asFuture();
 
       await sink.close();
+      client.close();
+      client = null;
+
+      final fileSize = await file.length();
+      if (fileSize < 1024 * 100) {
+        throw Exception('Downloaded file is too small to be a valid APK: ${fileSize}B');
+      }
+
+      final raf = await file.open(mode: FileMode.read);
+      final signature = await raf.read(4);
+      await raf.close();
+      final isZipContainer =
+          signature.length == 4 &&
+          signature[0] == 0x50 &&
+          signature[1] == 0x4B &&
+          signature[2] == 0x03 &&
+          signature[3] == 0x04;
+
+      if (!isZipContainer) {
+        throw Exception('Downloaded file is not a valid APK/ZIP container');
+      }
+
       debugPrint('✅ Downloaded to: $filePath');
+      debugPrint('📦 APK size: $fileSize bytes');
       return filePath;
     } catch (e) {
       if (kDebugMode) print('Download failed: $e');
       return null;
+    } finally {
+      client?.close();
     }
   }
 
@@ -278,10 +318,32 @@ class UpdateService {
         const platform = MethodChannel('com.example.e_akshar/update');
         try {
           await platform.invokeMethod('installApk', {'path': filePath});
+          debugPrint('✅ Native installApk method invoked successfully');
+        } on MissingPluginException catch (e) {
+          // Fallback: use OpenFile when the native channel is unavailable in the running build.
+          debugPrint('⚠️ Method channel missing, using OpenFile fallback: $e');
+          final openResult = await OpenFile.open(
+            filePath,
+            type: 'application/vnd.android.package-archive',
+          );
+          debugPrint(
+              '📄 OpenFile result: type=${openResult.type}, message=${openResult.message}');
+          if (openResult.type != ResultType.done) {
+            throw Exception(
+                'OpenFile failed: ${openResult.type} - ${openResult.message}');
+          }
         } catch (e) {
-          // Fallback: use OpenFile if method channel fails
-          debugPrint('⚠️ Method channel failed, using OpenFile: $e');
-          await OpenFile.open(filePath);
+          debugPrint('⚠️ installApk channel error, using OpenFile fallback: $e');
+          final openResult = await OpenFile.open(
+            filePath,
+            type: 'application/vnd.android.package-archive',
+          );
+          debugPrint(
+              '📄 OpenFile result: type=${openResult.type}, message=${openResult.message}');
+          if (openResult.type != ResultType.done) {
+            throw Exception(
+                'OpenFile failed: ${openResult.type} - ${openResult.message}');
+          }
         }
       } else if (Platform.isWindows) {
         debugPrint('📦 Processing Windows update from: $filePath');

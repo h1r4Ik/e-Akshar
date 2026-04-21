@@ -273,7 +273,7 @@ static Future<void> generateAndOpenPdf({
       final safeClientName =
           clientName.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
       final fileName = 'Voucher_${safeClientName}_$billNo.pdf';
-      savedFile = File('${dir!.path}/$fileName');
+      savedFile = File('${dir?.path}/$fileName');
       await savedFile.writeAsBytes(bytes);
       savedPath = savedFile.path;
         } else if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {

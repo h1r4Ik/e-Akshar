@@ -1,4 +1,4 @@
- import 'package:e_akshar/pages/accountbook.dart';
+import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -45,7 +45,8 @@ Future<void> _loadEnvFile() async {
     if (kDebugMode) {
       print('✅ Loaded ${envVars.length} environment variables');
       for (final key in envVars.keys) {
-        print('  - $key: ${envVars[key]!.substring(0, envVars[key]!.length > 10 ? 10 : envVars[key]!.length)}...');
+        print(
+            '  - $key: ${envVars[key]!.substring(0, envVars[key]!.length > 10 ? 10 : envVars[key]!.length)}...');
       }
     }
   } catch (e) {
@@ -63,6 +64,7 @@ void main() async {
 
   SharedPreferences prefs = await SharedPreferences.getInstance();
   bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+  if (kDebugMode) isLoggedIn = true;
   runApp(MyApp(isLoggedIn: isLoggedIn));
 }
 
@@ -75,6 +77,7 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   bool _isUnlocked = false;
   late FocusNode _rootFocusNode;
   DateTime? _pausedAt;
@@ -123,8 +126,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   /// Show update dialog with option to download
   void _showUpdateDialog(UpdateInfo updateInfo) {
+    final dialogContext = _navigatorKey.currentContext;
+    if (dialogContext == null || !mounted) return;
+
     showDialog(
-      context: context,
+      context: dialogContext,
       barrierDismissible: false,
       builder: (context) => UpdateDialog(updateInfo: updateInfo),
     );
@@ -141,8 +147,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _isUnlocked = true;
     }
 
-    // Check for updates on startup
-    _checkForUpdatesOnStartup();
+    if (kDebugMode) _isUnlocked = true;
+
+    // Check for updates only after the first frame so Material context is ready.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkForUpdatesOnStartup();
+    });
 
     if (kDebugMode) {
       _debugTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -245,6 +255,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, child) {
           return MaterialApp(
+            navigatorKey: _navigatorKey,
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
               brightness: Brightness.light,

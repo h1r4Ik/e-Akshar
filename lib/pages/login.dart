@@ -17,6 +17,8 @@ class LogIn extends StatefulWidget {
 class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
+
+
   String _status = '';
   bool _isLoading = false;
   late AnimationController _animationController;
