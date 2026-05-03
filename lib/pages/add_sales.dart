@@ -104,44 +104,6 @@ class ModelManager {
   void resetExhausted() => _exhaustedIndices.clear();
 }
 
-/// Vision API Key Manager - Rotates through multiple API keys for Cloud Vision
-class VisionApiKeyManager {
-  static final VisionApiKeyManager _instance = VisionApiKeyManager._internal();
-  factory VisionApiKeyManager() => _instance;
-  VisionApiKeyManager._internal();
-
-  final List<String> _visionApiKeys = [
-    'AIzaSyDGpLALXJx-jOUXXMjjUec51IB8wBM8rEA'
-    'AIzaSyAkBwPITgLEKulzE0nj4dk_T4GujnzmvVk', // Primary
-     // Fallback 2
-  ];
-  int _currentIndex = 0;
-  final Set<int> _exhaustedIndices = <int>{};
-
-  String getNextKey() {
-    int start = _currentIndex;
-    do {
-      if (!_exhaustedIndices.contains(_currentIndex)) {
-        String key = _visionApiKeys[_currentIndex];
-        _currentIndex = (_currentIndex + 1) % _visionApiKeys.length;
-        return key;
-      }
-      _currentIndex = (_currentIndex + 1) % _visionApiKeys.length;
-    } while (_currentIndex != start);
-    throw Exception('All Vision API keys exhausted');
-  }
-
-  void markExhausted(String failedKey) {
-    int index = _visionApiKeys.indexOf(failedKey);
-    if (index != -1) {
-      _exhaustedIndices.add(index);
-      debugPrint('Vision API key[$index] exhausted');
-    }
-  }
-
-  void resetExhausted() => _exhaustedIndices.clear();
-}
-
 class Product {
   final String id = DateTime.now().microsecondsSinceEpoch.toString() +
       (math.Random().nextInt(10000)).toString();
@@ -231,6 +193,104 @@ class _AddBillsState extends State<AddBills> {
   final _roundoffController = TextEditingController(text: '0.00');
   final _grandTotalController = TextEditingController(text: '0');
   final _taxableAmountController = TextEditingController(text: '0');
+
+  Future<String> _callGeminiForText(
+    String prompt, {
+    Uint8List? inlineData,
+    String mimeType = 'image/png',
+    int maxRetries = 3,
+  }) async {
+    String? lastError;
+
+    for (int attempt = 0; attempt < maxRetries; attempt++) {
+      try {
+        final apiKey = ApiKeyManager().getNextKey();
+        final model = ModelManager().getNextModel();
+
+        final parts = <Map<String, dynamic>>[
+          {'text': prompt},
+          if (inlineData != null)
+            {
+              'inlineData': {
+                'mimeType': mimeType,
+                'data': base64Encode(inlineData),
+              }
+            },
+        ];
+
+        final response = await http
+            .post(
+              Uri.parse(
+                  'https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'contents': [
+                  {
+                    'parts': parts,
+                  }
+                ],
+                'generationConfig': {
+                  'temperature': 0,
+                  'topP': 1,
+                  'topK': 1,
+                  'maxOutputTokens': 8192,
+                },
+              }),
+            )
+            .timeout(const Duration(seconds: 60));
+
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          final candidates = data['candidates'] as List<dynamic>?;
+          if (candidates == null || candidates.isEmpty) {
+            return '';
+          }
+
+          final candidate = candidates.first as Map<String, dynamic>;
+          final content = candidate['content'] as Map<String, dynamic>?;
+          final responseParts = content?['parts'] as List<dynamic>?;
+          final text = responseParts
+                  ?.map((part) => (part as Map<String, dynamic>)['text'] as String? ?? '')
+                  .join('\n')
+                  .trim() ??
+              '';
+
+          if (text.isNotEmpty) {
+            ApiKeyManager().resetExhausted();
+            return text;
+          }
+          return '';
+        }
+
+        if (response.statusCode == 429) {
+          ApiKeyManager().markExhausted(apiKey);
+          ModelManager().markExhausted(model);
+          await Future.delayed(const Duration(seconds: 2));
+          lastError = '429 quota exceeded';
+          continue;
+        }
+
+        if (response.statusCode == 400) {
+          ModelManager().markExhausted(model);
+          lastError = '400 bad request';
+          continue;
+        }
+
+        if (response.statusCode == 401 || response.statusCode == 403) {
+          ApiKeyManager().markExhausted(apiKey);
+          lastError = '${response.statusCode} auth failure';
+          continue;
+        }
+
+        lastError = 'Unexpected status ${response.statusCode}';
+      } catch (e) {
+        lastError = e.toString();
+      }
+    }
+
+    debugPrint('Gemini text extraction failed: $lastError');
+    return '';
+  }
 
   String _selectedParentFolder = 'Uncategorized';
   String _selectedVoucherType = 'Sales';
@@ -1694,54 +1754,6 @@ class _AddBillsState extends State<AddBills> {
 //           }
 //         }
 
-//         // Fallback: Google Cloud Vision OCR via REST (cross-platform)
-//         String? visionText;
-//         for (int attempt = 0; attempt < ApiKeyManager()._apiKeys.length; attempt++) {
-//           try {
-//             final apiKey = ApiKeyManager().getNextKey();
-//             final imgBase64 = base64Encode(bytes);
-//             final body = {
-//               'requests': [
-//                 {
-//                   'image': {'content': imgBase64},
-//                   'features': [
-//                     {'type': 'DOCUMENT_TEXT_DETECTION', 'maxResults': 1}
-//                   ]
-//                 }
-//               ]
-//             };
-
-//             final resp = await http.post(
-//               Uri.parse('https://vision.googleapis.com/v1/images:annotate?key=$apiKey'),
-//               headers: {'Content-Type': 'application/json'},
-//               body: jsonEncode(body),
-//             );
-
-//             if (resp.statusCode == 200) {
-//               final Map<String, dynamic> j = jsonDecode(resp.body);
-//               final r = j['responses']?[0];
-//               final text = r?['fullTextAnnotation']?['text'] as String? ??
-//                   (r?['textAnnotations'] != null && r['textAnnotations'].isNotEmpty ? r['textAnnotations'][0]['description'] as String? : null);
-//               if (text != null && text.trim().isNotEmpty) {
-//                 visionText = text;
-//                 break;
-//               }
-//             } else if (resp.statusCode == 429) {
-//               ApiKeyManager().markExhausted(apiKey);
-//               continue;
-//             } else {
-//               debugPrint('Vision API error ${resp.statusCode}: ${resp.body}');
-//             }
-//           } catch (e) {
-//             debugPrint('Vision attempt failed: $e');
-//           }
-//         }
-
-//         if (visionText != null && visionText.trim().isNotEmpty) {
-//           buffer.writeln('\n--- OCR PAGE $i (vision) ---\n');
-//           buffer.writeln(visionText);
-//         }
-
 //         try {
 //           await tmpFile.delete();
 //         } catch (_) {}
@@ -1798,24 +1810,27 @@ class _AddBillsState extends State<AddBills> {
   }
 
 /// === ROBUST OCR FOR IMAGES ===
-// Tries multiple OCR methods with fallbacks
+// Uses Gemini first, with Tesseract as a desktop fallback.
   Future<String> _performOcrOnImage(File imageFile) async {
     debugPrint('🖼️ Starting OCR on image...');
-    
+
     try {
-      // Method 1: Try Google Cloud Vision API (best accuracy, but has quota)
-      debugPrint('📡 Attempting Cloud Vision OCR...');
-      final visionText = await _ocrWithCloudVision(imageFile);
-      if (visionText.isNotEmpty) {
-        debugPrint('✅ Cloud Vision successful: ${visionText.length} chars');
-        return visionText;
+      debugPrint('🤖 Attempting Gemini OCR on image...');
+      final imageBytes = await imageFile.readAsBytes();
+      final geminiText = await _callGeminiForText(
+        'Extract all readable text from this document image. Preserve line breaks and reading order. Return text only.',
+        inlineData: imageBytes,
+        mimeType: 'image/png',
+      );
+      if (geminiText.isNotEmpty) {
+        debugPrint('✅ Gemini OCR successful: ${geminiText.length} chars');
+        return geminiText;
       }
     } catch (e) {
-      debugPrint('⚠️ Cloud Vision failed: $e');
+      debugPrint('⚠️ Gemini OCR failed: $e');
     }
 
     try {
-      // Method 2: Desktop - Try Tesseract (if available on Windows/Linux)
       if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
         debugPrint('🖨️ Attempting Tesseract OCR...');
         final tesseractText = await _ocrWithTesseract(imageFile);
@@ -1832,98 +1847,17 @@ class _AddBillsState extends State<AddBills> {
     return '';
   }
 
-/// Google Cloud Vision API for image OCR (cross-platform, requires API key)
-  Future<String> _ocrWithCloudVision(File imageFile) async {
+  Future<String> _ocrWithGeminiPdf(File pdfFile) async {
     try {
-      final bytes = await imageFile.readAsBytes();
-      final base64Image = base64Encode(bytes);
-      
-      debugPrint('📤 Starting Cloud Vision API OCR...');
-      
-      for (int attempt = 0; attempt < 5; attempt++) { // Max 5 attempts with key rotation
-        try {
-          final apiKey = VisionApiKeyManager().getNextKey();
-          debugPrint('🔑 Vision API attempt ${attempt + 1} with key index ${attempt % 3}');
-          
-          final url = Uri.parse('https://vision.googleapis.com/v1/images:annotate?key=$apiKey');
-          
-          final response = await http.post(
-            url,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'requests': [
-                {
-                  'image': {'content': base64Image},
-                  'features': [
-                    {'type': 'DOCUMENT_TEXT_DETECTION', 'maxResults': 3}
-                  ]
-                }
-              ]
-            }),
-          ).timeout(const Duration(seconds: 30));
-
-          debugPrint('📡 Vision API response: ${response.statusCode}');
-
-          if (response.statusCode == 200) {
-            final data = jsonDecode(response.body);
-            
-            // Check for API errors in response
-            if (data.containsKey('error')) {
-              String errorMsg = data['error']['message'] ?? 'Unknown error';
-              debugPrint('🔴 Vision API error response: $errorMsg');
-              
-              if (errorMsg.contains('RESOURCE_EXHAUSTED') || errorMsg.contains('QUOTA')) {
-                VisionApiKeyManager().markExhausted(apiKey);
-                await Future.delayed(Duration(milliseconds: 500 * (attempt + 1)));
-                continue;
-              }
-              throw Exception(errorMsg);
-            }
-            
-            // Extract text from response
-            if (data.containsKey('responses') && data['responses'].isNotEmpty) {
-              final response0 = data['responses'][0];
-              if (response0.containsKey('fullTextAnnotation')) {
-                final text = response0['fullTextAnnotation']['text'] ?? '';
-                if (text.isNotEmpty) {
-                  debugPrint('✅ Vision API extracted: ${text.length} chars');
-                  return text;
-                }
-              }
-            }
-            debugPrint('⚠️ Vision API returned empty result');
-            return '';
-          } else if (response.statusCode == 429) {
-            // Quota exceeded
-            VisionApiKeyManager().markExhausted(apiKey);
-            int backoffMs = 500 * (attempt + 1);
-            debugPrint('⏳ Rate limited, backing off ${backoffMs}ms...');
-            await Future.delayed(Duration(milliseconds: backoffMs));
-            continue;
-          } else if (response.statusCode == 400) {
-            debugPrint('❌ Bad request: ${response.body}');
-            throw Exception('Bad Vision API request');
-          } else if (response.statusCode == 403) {
-            debugPrint('❌ Forbidden (invalid key?): ${response.body}');
-            VisionApiKeyManager().markExhausted(apiKey);
-            continue;
-          } else {
-            debugPrint('❌ Vision API HTTP error: ${response.statusCode} - ${response.body}');
-            await Future.delayed(Duration(milliseconds: 500 * (attempt + 1)));
-            continue;
-          }
-        } catch (e) {
-          debugPrint('⚠️ Vision API attempt ${attempt + 1} exception: $e');
-          if (attempt < 4) {
-            await Future.delayed(Duration(milliseconds: 500 * (attempt + 1)));
-          }
-        }
-      }
-      
-      debugPrint('❌ Vision API all attempts exhausted');
-      return '';
+      final pdfBytes = await pdfFile.readAsBytes();
+      return _callGeminiForText(
+        'Extract all readable text from this scanned invoice PDF. Preserve line breaks, tables, item rows, quantities, rates, totals, and discount lines. Return text only.',
+        inlineData: pdfBytes,
+        mimeType: 'application/pdf',
+        maxRetries: 3,
+      );
     } catch (e) {
-      debugPrint('❌ Vision API outer error: $e');
+      debugPrint('⚠️ Gemini PDF OCR failed: $e');
       return '';
     }
   }
@@ -2036,41 +1970,18 @@ Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
     debugPrint(
         '📝 First 500 chars: ${pdfText.substring(0, pdfText.length > 500 ? 500 : pdfText.length)}');
 
-    // If text extraction returned very little or empty text, run OCR fallback for scanned PDFs
+    // If text extraction returned very little or empty text, run Gemini OCR fallback for scanned PDFs
     final cleaned = pdfText.replaceAll(RegExp(r"\s+"), '');
     if (cleaned.length < 120) {
       debugPrint('⚠️ PDF appears scanned (text too short) — attempting OCR fallback');
       try {
-        // Convert first page of PDF to image and run OCR
-        final tempDir = Directory.systemTemp;
-        final tempImageDir = Directory('${tempDir.path}/pdf_ocr_temp_${DateTime.now().millisecondsSinceEpoch}');
-        if (!tempImageDir.existsSync()) tempImageDir.createSync(recursive: true);
-
-        // Render first page to get OCR from scanned content
-        final firstPageFile = File('${tempImageDir.path}/page_1.png');
-        debugPrint('🖼️ Rendering PDF page to image for OCR...');
-        
-        // Method: use Vision API directly on rendered pages
-        try {
-          // Simple approach: try OCR on each page
-          for (int pageIdx = 0; pageIdx < (pageCount > 5 ? 5 : pageCount); pageIdx++) {
-            try {
-              final ocrText = await _ocrWithCloudVision(firstPageFile);
-              if (ocrText.isNotEmpty) {
-                pdfText = '$pdfText\n--- OCR PAGE ${pageIdx + 1} ---\n$ocrText';
-                debugPrint('✅ OCR added ${ocrText.length} chars from page ${pageIdx + 1}');
-                break; // Got content from first page
-              }
-            } catch (_) {}
-          }
-        } catch (e) {
-          debugPrint('⚠️ OCR processing failed: $e');
+        final ocrText = await _ocrWithGeminiPdf(pdfFile);
+        if (ocrText.isNotEmpty) {
+          pdfText = '$pdfText\n--- OCR PDF ---\n$ocrText';
+          debugPrint('✅ Gemini OCR added ${ocrText.length} chars from scanned PDF');
+        } else {
+          debugPrint('⚠️ Gemini OCR returned empty text for scanned PDF');
         }
-
-        // Cleanup temp files
-        try {
-          await tempImageDir.delete(recursive: true);
-        } catch (_) {}
       } catch (e) {
         debugPrint('OCR fallback error: $e');
       }

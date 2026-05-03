@@ -229,12 +229,12 @@ Widget _buildFooter() {
         ),
       ),
       const SizedBox(height: 5),
-      const Text('Made With Eager ὠ',
+      const Text('Made With Eager',
           style: TextStyle(
             fontSize: 12,
           )),
       const SizedBox(height: 5),
-      const Text('App Version: v2.2.43',style: TextStyle(
+      const Text('App Version: v2.2.44',style: TextStyle(
             fontSize: 12,
           )),
       const SizedBox(height: 10),
