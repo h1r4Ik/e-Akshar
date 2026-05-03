@@ -78,7 +78,8 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  bool _isUnlocked = false;
+
+  bool _isUnlocked = kDebugMode? true : false;
   late FocusNode _rootFocusNode;
   DateTime? _pausedAt;
   final Duration _pauseLockDelay = const Duration(seconds: 180);

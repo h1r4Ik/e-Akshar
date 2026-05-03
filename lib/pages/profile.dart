@@ -17,6 +17,12 @@ class Profile extends StatefulWidget {
 class _ProfileState extends State<Profile> {
   @override
   Widget build(BuildContext context) {
+  String getUserName() {
+    final user = FirebaseAuth.instance.currentUser;
+    String name = user?.displayName ?? user?.email ?? 'Akshar';
+    if (name.contains('@')) name = name.split('@')[0];
+    return name;
+  }
     return LayoutBuilder(builder: (context, constraints) {
       bool isDesktop = constraints.maxWidth > 1024;
       Widget content = Container(
@@ -53,9 +59,9 @@ class _ProfileState extends State<Profile> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               const SizedBox(width: 15,),
-                              const Text(
-                                'Akshar',
-                                style: TextStyle(
+                              Text(
+                                getUserName(),
+                                style: const TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFF1A2D90),
@@ -234,7 +240,7 @@ Widget _buildFooter() {
             fontSize: 12,
           )),
       const SizedBox(height: 5),
-      const Text('App Version: v2.2.44',style: TextStyle(
+      const Text('App Version: v2.2.45',style: TextStyle(
             fontSize: 12,
           )),
       const SizedBox(height: 10),
