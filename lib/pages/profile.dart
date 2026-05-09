@@ -15,8 +15,55 @@ class Profile extends StatefulWidget {
 }
 
 class _ProfileState extends State<Profile> {
+  Future<void> _showEditNameDialog() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final initial = user?.displayName ?? user?.email?.split('@')[0] ?? '';
+    final controller = TextEditingController(text: initial);
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Edit Name'),
+        content: TextField(
+          controller: controller,
+          decoration: const InputDecoration(hintText: 'Enter name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1A2D90)),
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    if (newName != null && newName.isNotEmpty) {
+      try {
+        await user?.updateDisplayName(newName);
+        await FirebaseAuth.instance.currentUser?.reload();
+        setState(() {});
+        // Optionally persist elsewhere (SharedPreferences / DB) if needed
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update name: $e')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+  String _getUserName() {
+    final user = FirebaseAuth.instance.currentUser;
+    String name = user?.displayName ?? user?.email ?? 'Akshar';
+    if (name.contains('@')) name = name.split('@')[0];
+    return name;
+  }
     return LayoutBuilder(builder: (context, constraints) {
       bool isDesktop = constraints.maxWidth > 1024;
       Widget content = Container(
@@ -53,15 +100,28 @@ class _ProfileState extends State<Profile> {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               const SizedBox(width: 15,),
-                              const Text(
-                                'Akshar',
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF1A2D90),
-                                ),
+                              Row(
+                                children: [
+                                  Text(
+                                    _getUserName(),
+                                    style: const TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF1A2D90),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  GestureDetector(
+                                    onTap: _showEditNameDialog,
+                                    child: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                      color: Color(0xFF1A2D90),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 10,),
+                              const SizedBox(width: 10),
                               Container(
                                 margin: EdgeInsets.only(top: 5),
                                 padding: const EdgeInsets.symmetric(
@@ -138,12 +198,8 @@ class _ProfileState extends State<Profile> {
 
   List<Widget> _buildProfileOptions(BuildContext context) {
     final options = {
-      
-      'Security & Privacy': Icons.security_outlined,
       'Settings': Icons.settings_outlined,
-     
       'Log Out': Icons.logout,
-  
     };
 
     return options.entries.map((entry) {
@@ -164,7 +220,7 @@ class _ProfileState extends State<Profile> {
             : null,
         onTap: () async {
           if (isLogout) {
-            await _confirmDeleteClient(context, '', '');
+            await _confirmLogout(context);
           } else if (entry.key == 'Settings') {
        
             if (isMobile) {
@@ -183,8 +239,7 @@ class _ProfileState extends State<Profile> {
     }).toList();
   }
 
-  Future<void> _confirmDeleteClient(
-      BuildContext context, String clientId, String displayName) async {
+  Future<void> _confirmLogout(BuildContext context) async {
     final shouldLogOut = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

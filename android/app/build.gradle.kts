@@ -10,6 +10,7 @@ plugins {
 
 import java.util.Properties
 import java.io.FileInputStream
+import org.gradle.api.GradleException
 
 android {
     namespace = "com.example.e_akshar"
@@ -20,6 +21,17 @@ android {
     val keystoreProperties = Properties()
     if (keystorePropertiesFile.exists()) {
         keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+    }
+
+    val releaseBuildRequested = gradle.startParameter.taskNames.any {
+        it.contains("Release", ignoreCase = true)
+    }
+
+    if (releaseBuildRequested && !keystorePropertiesFile.exists()) {
+        throw GradleException(
+            "Release APKs must be signed with the same keystore as the installed app. " +
+                "Add android/key.properties before building release updates, otherwise Android will reject the install as a package conflict."
+        )
     }
 
     signingConfigs {
@@ -55,12 +67,7 @@ android {
 
     buildTypes {
         release {
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.getByName("release")
-            } else {
-                // Keep local builds working, but CI/release APKs should provide key.properties.
-                signingConfig = signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

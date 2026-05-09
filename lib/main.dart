@@ -78,7 +78,8 @@ class MyApp extends StatefulWidget {
 
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  bool _isUnlocked = false;
+
+  bool _isUnlocked = kDebugMode? true : false;
   late FocusNode _rootFocusNode;
   DateTime? _pausedAt;
   final Duration _pauseLockDelay = const Duration(seconds: 180);
@@ -339,24 +340,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                       ? Stack(
                           children: [
                             const ResponsiveHome(),
-                            if (!_isUnlocked)
-                              // Strict lock: block all interactions and back button
-                              Positioned.fill(
-                                child: Stack(
-                                  children: [
-                                    // Modal barrier blocks touch and back button
-                                    ModalBarrier(
-                                      dismissible: false,
-                                      color: Colors.black.withOpacity(0.2),
-                                    ),
-                                    AbsorbPointer(
-                                      absorbing: true,
-                                      child:
-                                          PasskeyLock(onUnlock: _handleUnlock),
-                                    ),
-                                  ],
-                                ),
-                              ),
                           ],
                         )
                       : const LogIn(),
