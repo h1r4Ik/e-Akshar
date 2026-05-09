@@ -41,7 +41,7 @@ class AppWidget {
   static TextStyle boldTextFieldStyle({BuildContext? context}) {
     final isDark = context != null && Theme.of(context).brightness == Brightness.dark;
     return TextStyle(
-      fontSize: 23.0,
+      fontSize: 22.0,
       color: isDark ? darkTextLight : lightPrimaryDark,
       fontWeight: FontWeight.normal,
       fontFamily: 'Poppins',

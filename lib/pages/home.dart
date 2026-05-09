@@ -15,6 +15,8 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:e_akshar/pages/scan_and_upload_pdf.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import 'package:firebase_auth/firebase_auth.dart';
+
 import 'package:e_akshar/widget/mobile_billing_page.dart';
 import 'package:e_akshar/widget/mobile_account_page.dart';
 
@@ -29,6 +31,23 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
+  }
+
+  String _getInitials() {
+    final user = FirebaseAuth.instance.currentUser;
+    String name = user?.displayName ?? user?.email ?? 'Akshar Depo';
+    if (name.contains('@')) name = name.split('@')[0];
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty) return '';
+    if (parts.length == 1) {
+      final p = parts[0];
+      return p.length >= 2
+          ? p.substring(0, 2).toUpperCase()
+          : p.substring(0, 1).toUpperCase();
+    }
+    final a = parts[0].isNotEmpty ? parts[0][0] : '';
+    final b = parts[1].isNotEmpty ? parts[1][0] : '';
+    return (a + b).toUpperCase();
   }
 
   String _getInitials() {
@@ -104,6 +123,7 @@ class _HomeState extends State<Home> {
         );
         break;
 
+
       case 'Account Book':
         Navigator.push(
           context,
@@ -113,6 +133,8 @@ class _HomeState extends State<Home> {
 
       case 'Scan Voucher':
         Navigator.push(
+      case 'Scan Voucher':
+        Navigator.push(
           context,
           MaterialPageRoute(builder: (context) => const ScanAndUploadPdf()),
         );
@@ -120,8 +142,12 @@ class _HomeState extends State<Home> {
 
       case 'Recent Transactions':
         Navigator.push(
+      case 'Recent Transactions':
+        Navigator.push(
           context,
           MaterialPageRoute(builder: (context) => const Transactions()),
+        );
+        break;
         );
         break;
     }
@@ -192,10 +218,52 @@ class _HomeState extends State<Home> {
                               ),
                             ),
                           )),
+                          onTap: () {
+                            Navigator.of(context).push(
+                              PageRouteBuilder(
+                                opaque: false,
+                                pageBuilder: (BuildContext context, _, __) =>
+                                    const Profile(),
+                                transitionsBuilder: (context, animation,
+                                    secondaryAnimation, child) {
+                                  const begin = Offset(-1.0, 0.0);
+                                  const end = Offset.zero;
+                                  const curve = Curves.ease;
+                                  var tween = Tween(begin: begin, end: end)
+                                      .chain(CurveTween(curve: curve));
+                                  return SlideTransition(
+                                    position: animation.drive(tween),
+                                    child: child,
+                                  );
+                                },
+                              ),
+                            );
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFF1A2D90),
+                                width: 1.0,
+                              ),
+                            ),
+                            child: CircleAvatar(
+                              radius: 18.0,
+                              backgroundColor: Color.fromARGB(28, 26, 99, 144),
+                              child: Text(
+                                _getInitials(),
+                                style: const TextStyle(
+                                    color: Color(0xFF1A2D90),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15),
+                              ),
+                            ),
+                          )),
                     ],
                   ),
                 ),
                 Container(
+                  margin: const EdgeInsets.only(top: 40.0, right: 50.0),
                   margin: const EdgeInsets.only(top: 40.0, right: 50.0),
                   child: Text(
                     'Akshar Depo',
@@ -204,6 +272,7 @@ class _HomeState extends State<Home> {
                 ),
                 Container(
                   padding: const EdgeInsets.all(3),
+                  margin: const EdgeInsets.only(top: 40.0, left: 10.0),
                   margin: const EdgeInsets.only(top: 40.0, left: 10.0),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(6),
@@ -214,10 +283,16 @@ class _HomeState extends State<Home> {
                       FontAwesomeIcons.magnifyingGlass,
                       color: Color.fromARGB(255, 0, 0, 0),
                       size: 18.0,
+                      FontAwesomeIcons.magnifyingGlass,
+                      color: Color.fromARGB(255, 0, 0, 0),
+                      size: 18.0,
                     ),
                   ),
                 ),
                 Container(
+                  padding: const EdgeInsets.only(right: 3, top: 3, bottom: 3),
+                  margin:
+                      const EdgeInsets.only(top: 40.0, right: 20.0, left: 0),
                   padding: const EdgeInsets.only(right: 3, top: 3, bottom: 3),
                   margin:
                       const EdgeInsets.only(top: 40.0, right: 20.0, left: 0),
@@ -241,6 +316,9 @@ class _HomeState extends State<Home> {
                               FontAwesomeIcons.bell,
                               color: Color.fromARGB(255, 0, 0, 0),
                               size: 20.0,
+                              FontAwesomeIcons.bell,
+                              color: Color.fromARGB(255, 0, 0, 0),
+                              size: 20.0,
                             ),
                           ],
                         ),
@@ -252,8 +330,13 @@ class _HomeState extends State<Home> {
             ),
             // This is the structure you want to create
 
+
             Container(
               // 1. Style the main background container
+              margin: const EdgeInsets.symmetric(horizontal: 30,vertical: 10),
+              
+              padding: const EdgeInsets.only(top: 20),
+
               margin: const EdgeInsets.symmetric(horizontal: 30,vertical: 10),
               
               padding: const EdgeInsets.only(top: 20),
@@ -261,8 +344,10 @@ class _HomeState extends State<Home> {
               // 2. Place your grid of icons inside it
               child: Column(
                
+               
                 children: [
                   // First Row
+  Row(
   Row(
                     children: [
                       Text(
@@ -440,8 +525,15 @@ class _HomeState extends State<Home> {
 
         
               Container(
+
+
+             
+
+        
+              Container(
               margin: const EdgeInsets.symmetric(
                 horizontal: 20.0,
+                vertical: 20.0,
                 vertical: 20.0,
               ),
               child: Row(
@@ -461,10 +553,12 @@ class _HomeState extends State<Home> {
                         padding: const EdgeInsets.all(15),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(25.0),
+                          borderRadius: BorderRadius.circular(25.0),
                           color: Colors.white,
                           // optional: light shadow
 
                           // optional: small background image bottom‑left
+                          
                           
                         ),
                         child: Column(
@@ -495,9 +589,11 @@ class _HomeState extends State<Home> {
                             ),
                             const Spacer(),
 
+
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
+                                Icon(
                                 Icon(
                                   Iconsax.receipt_edit,
                                   color: Color(0xFF8DC6FB),
@@ -536,9 +632,11 @@ class _HomeState extends State<Home> {
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(25.0),
+                                borderRadius: BorderRadius.circular(25.0),
                                 color: Colors.white,
                                 // optional: light shadow
 
+                              
                               
                               ),
                               child: Row(
@@ -592,9 +690,11 @@ class _HomeState extends State<Home> {
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(25.0),
+                                borderRadius: BorderRadius.circular(25.0),
                                 color: Colors.white,
                                 // optional: light shadow
                                 //  ptional: small background image bottom‑left
+                                
                                 
                               ),
                               child: Row(
@@ -642,12 +742,14 @@ class _HomeState extends State<Home> {
             ),
             
                Container(
+               Container(
               // 1. Style the main background container
               margin: const EdgeInsets.symmetric(
                 horizontal: 0.0,
                 vertical: 0.0,
               ),
               decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(25.0),
                 borderRadius: BorderRadius.circular(25.0),
               ),
               child: SingleChildScrollView(
@@ -663,6 +765,7 @@ class _HomeState extends State<Home> {
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: const Color.fromARGB(255, 255, 255, 255),
+                            borderRadius: BorderRadius.circular(25.0),
                             borderRadius: BorderRadius.circular(25.0),
                           ),
                           child: GestureDetector(
@@ -690,6 +793,8 @@ class _HomeState extends State<Home> {
                                     ),
                                     Text(
                                       "Recent Transactions",
+                                      style: AppWidget.subTextFieldStyle()
+                                          .copyWith(fontSize: 13),
                                       style: AppWidget.subTextFieldStyle()
                                           .copyWith(fontSize: 13),
                                     ),
@@ -734,6 +839,8 @@ class _HomeState extends State<Home> {
                                       "Voucher Types",
                                       style: AppWidget.subTextFieldStyle()
                                           .copyWith(fontSize: 13),
+                                      style: AppWidget.subTextFieldStyle()
+                                          .copyWith(fontSize: 13),
                                     ),
                                   ],
                                 ),
@@ -757,6 +864,9 @@ class _HomeState extends State<Home> {
                                   builder: (context) => const SingleGroup(
                                     startWithAdd: true,
                                   ),
+                                  builder: (context) => const SingleGroup(
+                                    startWithAdd: true,
+                                  ),
                                 ),
                               );
                             },
@@ -776,6 +886,8 @@ class _HomeState extends State<Home> {
                                     ),
                                     Text(
                                       "Add Group",
+                                      style: AppWidget.subTextFieldStyle()
+                                          .copyWith(fontSize: 13),
                                       style: AppWidget.subTextFieldStyle()
                                           .copyWith(fontSize: 13),
                                     ),
@@ -802,6 +914,9 @@ class _HomeState extends State<Home> {
                                       const SingleLedgerScreen(
                                     startWithAdd: true,
                                   ),
+                                      const SingleLedgerScreen(
+                                    startWithAdd: true,
+                                  ),
                                 ),
                               );
                             },
@@ -823,6 +938,8 @@ class _HomeState extends State<Home> {
                                       "Add Ledger",
                                       style: AppWidget.subTextFieldStyle()
                                           .copyWith(fontSize: 13),
+                                      style: AppWidget.subTextFieldStyle()
+                                          .copyWith(fontSize: 13),
                                     ),
                                   ],
                                 ),
@@ -840,6 +957,9 @@ class _HomeState extends State<Home> {
 
 
                Container(
+
+
+               Container(
               // 1. Style the main background container
               margin: const EdgeInsets.symmetric(
                 horizontal: 20.0,
@@ -848,6 +968,7 @@ class _HomeState extends State<Home> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               decoration: BoxDecoration(
                 color: Colors.white,
+                borderRadius: BorderRadius.circular(25.0),
                 borderRadius: BorderRadius.circular(25.0),
               ),
               // 2. Place your grid of icons inside it
@@ -861,10 +982,15 @@ class _HomeState extends State<Home> {
                             fontSize: 15,
                             fontFamily: 'Poppins',
                             fontWeight: FontWeight.w600),
+                        style: AppWidget.subTextFieldStyle().copyWith(
+                            fontSize: 15,
+                            fontFamily: 'Poppins',
+                            fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
                   SizedBox(height: 20.0),
+                  // First Row
                   // First Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -877,6 +1003,7 @@ class _HomeState extends State<Home> {
                             context,
                             MaterialPageRoute(
                               builder: (context) => const SingleGroup(),
+                              builder: (context) => const SingleGroup(),
                             ),
                           );
                         },
@@ -884,7 +1011,9 @@ class _HomeState extends State<Home> {
                           children: [
                             const Icon(
                               Iconsax.chart,
+                              Iconsax.chart,
                               color: Color.fromARGB(255, 141, 198, 251),
+                              size: 32.0,
                               size: 32.0,
                             ),
                             SizedBox(
@@ -895,15 +1024,22 @@ class _HomeState extends State<Home> {
                               style: AppWidget.subTextFieldStyle()
                                   .copyWith(fontSize: 13),
                             ),
+                            Text(
+                              "Groups",
+                              style: AppWidget.subTextFieldStyle()
+                                  .copyWith(fontSize: 13),
+                            ),
                           ],
                         ),
                       ),
+
 
                       GestureDetector(
                         onTap: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
+                              builder: (context) => const MultipleGroup(),
                               builder: (context) => const MultipleGroup(),
                             ),
                           );
@@ -912,11 +1048,23 @@ class _HomeState extends State<Home> {
                           children: [
                             const Icon(
                               Iconsax.bag_2,
+                              Iconsax.bag_2,
                               color: Color.fromARGB(255, 141, 198, 251),
+                              size: 32.0,
                               size: 32.0,
                             ),
                             SizedBox(
                               height: 8,
+                            ),
+                            Text(
+                              "Multiple",
+                              style: AppWidget.subTextFieldStyle()
+                                  .copyWith(fontSize: 12),
+                            ),
+                            Text(
+                              "Groups",
+                              style: AppWidget.subTextFieldStyle()
+                                  .copyWith(fontSize: 12),
                             ),
                             Text(
                               "Multiple",
@@ -938,6 +1086,7 @@ class _HomeState extends State<Home> {
                             MaterialPageRoute(
                               builder: (context) =>
                                   const MultipleLedgerScreen(),
+                                  const MultipleLedgerScreen(),
                             ),
                           );
                         },
@@ -945,11 +1094,23 @@ class _HomeState extends State<Home> {
                           children: [
                             const Icon(
                               Iconsax.profile_2user,
+                              Iconsax.profile_2user,
                               color: Color.fromARGB(255, 141, 198, 251),
+                              size: 32.0,
                               size: 32.0,
                             ),
                             SizedBox(
                               height: 8,
+                            ),
+                            Text(
+                              "Multiple",
+                              style: AppWidget.subTextFieldStyle()
+                                  .copyWith(fontSize: 12),
+                            ),
+                            Text(
+                              "Ledgers",
+                              style: AppWidget.subTextFieldStyle()
+                                  .copyWith(fontSize: 12),
                             ),
                             Text(
                               "Multiple",
@@ -970,6 +1131,7 @@ class _HomeState extends State<Home> {
                             context,
                             MaterialPageRoute(
                               builder: (context) => const Transactions(),
+                              builder: (context) => const Transactions(),
                             ),
                           );
                         },
@@ -977,12 +1139,18 @@ class _HomeState extends State<Home> {
                           children: [
                             const Icon(
                               Iconsax.coin,
+                              Iconsax.coin,
                               color: Color.fromARGB(255, 141, 198, 251),
+                              size: 32.0,
                               size: 32.0,
                             ),
                             SizedBox(
                               height: 8,
                             ),
+                            Text(
+                              "Txns",
+                              style: AppWidget.subTextFieldStyle()
+                                  .copyWith(fontSize: 13),
                             Text(
                               "Txns",
                               style: AppWidget.subTextFieldStyle()
@@ -1150,7 +1318,186 @@ class _HomeState extends State<Home> {
           //               ],
           //             ),
           //             const SizedBox(width: 12.0),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
 
+
+           // Container(
+            //   // 1. Style the main background container
+            //   margin: const EdgeInsets.symmetric(
+            //     horizontal: 20.0,
+            //     vertical: 20.0,
+            //   ),
+            //   padding: const EdgeInsets.all(16.0),
+            //   decoration: BoxDecoration(
+            //     color: Colors.white,
+            //     borderRadius: BorderRadius.circular(12.0),
+            //     boxShadow: [
+            //       BoxShadow(
+            //         color: Colors.grey.withAlpha(25),
+            //         spreadRadius: 3,
+            //         blurRadius: 8,
+            //       ),
+            //     ],
+            //   ),
+            //   child: Column(
+            //     children: [
+            //       // First Row
+            //       Row(
+            //         mainAxisAlignment: MainAxisAlignment.start,
+            //         children: [
+            //           const SizedBox(width: 10.0, height: 20.0),
+            //           // 3. The icon and text, now without their own Material background
+            //           Column(
+            //             children: [
+            //               Text(
+            //                 "Next Invoice to be filled",
+            //                 style: AppWidget.lightTextFieldStyle(),
+            //               ),
+            //             ],
+            //           ),
+            //           const SizedBox(width: 90.0),
+            //           Column(
+            //             children: [
+            //               Text("On", style: AppWidget.lightTextFieldStyle()),
+            //             ],
+            //           ),
+            //         ],
+            //       ),
+            //       Row(
+            //         mainAxisAlignment: MainAxisAlignment.start,
+            //         children: [
+            //           const SizedBox(width: 10.0, height: 40.0),
+
+            //           // 3. The icon and text, now without their own Material background
+            //           const Column(
+            //             children: [
+            //               Icon(
+            //                 Iconsax.receipt_2_1,
+            //                 color: Color.fromARGB(255, 141, 198, 251),
+            //                 size: 30.0,
+            //               ),
+            //             ],
+            //           ),
+            //           const SizedBox(width: 20.0),
+            //           Column(
+            //             children: [
+            //               Text(
+            //                 "GSTR-3B",
+            //                 style: AppWidget.boldTextFieldStyle(),
+            //               ),
+            //             ],
+            //           ),
+            //           const SizedBox(width: 65.0),
+            //           Column(
+            //             children: [
+            //               Text(
+            //                 "20 Feb",
+            //                 style: AppWidget.boldTextFieldStyle(),
+            //               ),
+            //             ],
+            //           ),
+            //         ],
+            //       ),
+            //     ],
+            //   ),
+            // ),
+
+         
+         
+          //   Container(
+          //     margin: const EdgeInsets.symmetric(
+          //       horizontal: 20.0,
+          //       vertical: 20.0,
+          //     ),
+          //     padding:
+          //         const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+          //     decoration: BoxDecoration(
+          //       gradient: const LinearGradient(
+          //         colors: [Color(0xFF8DC6FB), Colors.white],
+          //         begin: Alignment.bottomRight,
+          //         end: Alignment.topLeft,
+          //       ),
+          //       border: Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
+          //       borderRadius: BorderRadius.circular(30.0),
+          //       boxShadow: [
+          //         BoxShadow(
+          //           color: Colors.grey.withAlpha(51),
+          //           spreadRadius: 3.0,
+          //           blurRadius: 8.0,
+          //         ),
+          //       ],
+          //     ),
+          //     child: Column(
+          //       children: [
+          //         // First Row
+          //         Row(
+          //           mainAxisAlignment: MainAxisAlignment.start,
+          //           children: [
+          //             // 3. The icon and text, now without their own Material background
+          //             Column(
+          //               children: [
+          //                 Container(
+          //                   margin: const EdgeInsets.symmetric(
+          //                     horizontal: 0.0,
+          //                     vertical: 0.0,
+          //                   ),
+          //                   padding: const EdgeInsets.symmetric(
+          //                     horizontal: 10.0,
+          //                     vertical: 6.0,
+          //                   ),
+          //                   decoration: BoxDecoration(
+          //                     color: Colors.white,
+          //                     border: Border.all(
+          //                       color: const Color(0xFF1A2D90),
+          //                       width: 1.0,
+          //                     ),
+          //                     borderRadius: BorderRadius.circular(25.0),
+          //                     boxShadow: [
+          //                       BoxShadow(
+          //                         color: Colors.grey.withAlpha(51),
+          //                         spreadRadius: 3.0,
+          //                         blurRadius: 8.0,
+          //                       ),
+          //                     ],
+          //                   ),
+          //                   child: const Column(
+          //                     children: [
+          //                       Icon(
+          //                         FontAwesomeIcons.lightbulb,
+          //                         color: Color(0xFF1A2D90),
+          //                         size: 20.0,
+          //                       ),
+          //                     ],
+          //                   ),
+          //                 ),
+          //               ],
+          //             ),
+          //             const SizedBox(width: 12.0),
+
+          //             Expanded(
+          //               child: Column(
+          //                 crossAxisAlignment: CrossAxisAlignment.start,
+          //                 children: [
+          //                   Text(
+          //                     "Keep your records up to date synced with the app for better efficiency",
+          //                     style: AppWidget.subTextFieldStyle(),
+          //                     softWrap: true,
+          //                   ),
+          //                 ],
+          //               ),
+          //             ),
+          //           ],
+          //         ),
+          //       ],
+          //     ),
+          //   ),
           //             Expanded(
           //               child: Column(
           //                 crossAxisAlignment: CrossAxisAlignment.start,
