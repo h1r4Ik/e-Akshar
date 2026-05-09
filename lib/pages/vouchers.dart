@@ -1192,103 +1192,95 @@ class _BillingState extends State<Billing> {
               decoration: BoxDecoration(
                 color: const Color.fromARGB(255, 255, 255, 255),
                 borderRadius: BorderRadius.circular(12),
-
                 boxShadow: [
-                  // Top shadow
                   BoxShadow(
                     color: const Color.fromARGB(200, 0, 0, 0),
                     blurRadius: 4,
-                    spreadRadius:
-                        -4, // Negative spread equal to blur hides the side shadows
-                    offset: Offset(0, -4), // Move it UP
+                    spreadRadius: -4,
+                    offset: Offset(0, -4),
                   ),
-                  // Bottom shadow
                   BoxShadow(
                     color: const Color.fromARGB(200, 0, 0, 0),
                     blurRadius: 4,
-                    spreadRadius:
-                        -4, // Negative spread equal to blur hides the side shadows
-                    offset: Offset(0, 4), // Move it DOWN
+                    spreadRadius: -4,
+                    offset: Offset(0, 4),
                   ),
                 ],
-
-                // border: Border(
-                //     top: BorderSide(
-                //   color: const Color.fromARGB(255, 73, 73, 73),
-                //   width: 1,
-                // )),
-                // border: Border.Only(),
               ),
-                ),
               child: GestureDetector(
                 onSecondaryTap: () => _confirmDeleteVoucher(
                   context,
                   docId,
                   voucherNo,
                   collection,
+                  voucher,
                 ),
-          child: ListTile(
-            
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        clientName,
-                        style: AppWidget.settingTextFieldStyle().copyWith(
-                          fontSize: 18,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    Row(
-                      children: [
-                        Text(
-                          voucherNo,
-                          style: AppWidget.lightTextFieldStyle()
-                              .copyWith(fontSize: 14),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                         ],
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(catagory,
-                        style: AppWidget.settingTextFieldStyle()
-                            .copyWith(fontSize: 12)),
-                    Text("₹ $amount",
-                        style: AppWidget.settingTextFieldStyle()
-                            .copyWith(fontSize: 16)),
-                  ],
-                ),
-              ],
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(date,
-                        style: TextStyle(
-                            fontSize: 12, color: Colors.grey[600])),
-                                      Container(
-                            margin: EdgeInsets.only(
-                              top: 3,
+                child: ListTile(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              clientName,
+                              style: AppWidget.settingTextFieldStyle()
+                                  .copyWith(fontSize: 18),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            padding: EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
+                          ),
+                          Text(
+                            voucherNo,
+                            style: AppWidget.lightTextFieldStyle()
+                                .copyWith(fontSize: 14),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            catagory,
+                            style: AppWidget.settingTextFieldStyle()
+                                .copyWith(fontSize: 12),
+                          ),
+                          Text(
+                            "₹ $amount",
+                            style: AppWidget.settingTextFieldStyle()
+                                .copyWith(fontSize: 16),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            date,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          Container(
+                            margin: const EdgeInsets.only(top: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
-                              border:
-                                  Border.all(color: Colors.black45, width: 0.5),
+                              border: Border.all(
+                                color: Colors.black45,
+                                width: 0.5,
+                              ),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -1298,7 +1290,7 @@ class _BillingState extends State<Billing> {
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
-                          )
+                          ),
                         ],
                       ),
                     ],
@@ -1306,63 +1298,66 @@ class _BillingState extends State<Billing> {
                   onTap: () {
                     final pdfUrl = (voucher['url'] ?? '').toString();
                     final docId = voucher['docId']?.toString();
-                    
-              final voucherType =
-                  voucher['voucherType']?.toString() ?? 'Sales';
+                    final voucherType =
+                        voucher['voucherType']?.toString() ?? 'Sales';
 
-              if (voucherType == 'Payment') {
-                _showPaymentScreenshot(voucher);
-                return;
-              }
+                    if (voucherType == 'Payment') {
+                      _showPaymentScreenshot(voucher);
+                      return;
+                    }
 
-              if (pdfUrl.isNotEmpty) {
-                if (widget.onOpenPdf != null) {
-                  // Desktop path: delegate to parent to handle showing in pane
-                  widget.onOpenPdf!(
-                    pdfUrl,
-                    'Voucher $voucherNo',
-                    docId,
-                    voucherType,
-                  );
-                } else {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PdfViewScreen(
-                        pdfUrl: pdfUrl,
-                        title: 'Voucher $voucherNo',
-                        docId: docId,
-                        voucherData: Map<String, dynamic>.from(voucher),
-                      ),
-                    ),
-                  );
-                }
-              } else {
-                CustomSnackBar.show(
-                  context,
-                  message: 'No PDF attached!',
-                  type: SnackBarType.warning,
-                );
-              }
-            },
-            onLongPress: () {
-              if (docId.isNotEmpty) {
-                _confirmDeleteVoucher(
-                     context, docId, voucherNo, collection);
-              } else {
-                CustomSnackBar.show(
-                  context,
-                  message: 'Cannot delete: missing document id',
-                  type: SnackBarType.warning,
-                );
+                    if (pdfUrl.isNotEmpty) {
+                      if (widget.onOpenPdf != null) {
+                        widget.onOpenPdf!(
+                          pdfUrl,
+                          'Voucher $voucherNo',
+                          docId,
+                          voucherType,
+                        );
+                      } else {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PdfViewScreen(
+                              pdfUrl: pdfUrl,
+                              title: 'Voucher $voucherNo',
+                              docId: docId,
+                              voucherData: Map<String, dynamic>.from(voucher),
+                            ),
+                          ),
+                        );
+                      }
+                    } else {
+                      CustomSnackBar.show(
+                        context,
+                        message: 'No PDF attached!',
+                        type: SnackBarType.warning,
+                      );
+                    }
+                  },
+                  onLongPress: () {
+                    if (docId.isNotEmpty) {
+                      _confirmDeleteVoucher(
+                        context,
+                        docId,
+                        voucherNo,
+                        collection,
+                        voucher,
+                      );
+                    } else {
+                      CustomSnackBar.show(
+                        context,
+                        message: 'Cannot delete: missing document id',
+                        type: SnackBarType.warning,
+                      );
                     }
                   },
                 ),
               ),
-            ),],
+            ),
           ),
-        
+        ],
       ),
-
+    );
   }
 
   void _handleOpenPdf(String pdfUrl, String title) {

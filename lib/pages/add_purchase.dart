@@ -11,21 +11,21 @@ import 'package:e_akshar/widget/widget_support.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
 
-class AddPayment extends StatefulWidget {
-  final String? paymentId;
-  final Map<String, dynamic>? paymentData;
+class PurchaseVoucherScreen extends StatefulWidget {
+  final String? purchaseId;
+  final Map<String, dynamic>? purchaseData;
 
-  const AddPayment({
+  const PurchaseVoucherScreen({
     super.key,
-    this.paymentId,
-    this.paymentData,
+    this.purchaseId,
+    this.purchaseData,
   });
 
   @override
-  State<AddPayment> createState() => _AddPaymentState();
+  State<PurchaseVoucherScreen> createState() => _PurchaseVoucherScreenState();
 }
 
-class _AddPaymentState extends State<AddPayment> {
+class _PurchaseVoucherScreenState extends State<PurchaseVoucherScreen> {
   final _formKey = GlobalKey<FormState>();
   final _voucherNoController = TextEditingController();
   final _dateController = TextEditingController();
@@ -60,7 +60,7 @@ class _AddPaymentState extends State<AddPayment> {
   File? _paymentScreenshotFile;
   String? _paymentScreenshotUrl;
 
-  bool get isEditMode => widget.paymentId != null;
+  bool get isEditMode => widget.purchaseId != null;
 
   @override
   void initState() {
@@ -71,11 +71,11 @@ class _AddPaymentState extends State<AddPayment> {
     _updatedAtController = TextEditingController(text: _formatUpdatedAt());
 
     _loadLedgers().then((_) async {
-      if (isEditMode && widget.paymentData != null) {
-        _loadpaymentData(widget.paymentData!);
+      if (isEditMode && widget.purchaseData != null) {
+        _loadpaymentData(widget.purchaseData!);
 
         //  After ledgers are loaded, re-select ledger to compute outstanding
-        final ledgerId = widget.paymentData!['ledgerId']?.toString() ?? '';
+        final ledgerId = widget.purchaseData!['ledgerId']?.toString() ?? '';
         if (ledgerId.isNotEmpty) {
           final match =
               _ledgers.where((l) => l['id']?.toString() == ledgerId).toList();
@@ -85,7 +85,7 @@ class _AddPaymentState extends State<AddPayment> {
           }
         } else {
           // Fallback: match by clientName
-          final name = widget.paymentData!['clientName']?.toString() ?? '';
+          final name = widget.purchaseData!['clientName']?.toString() ?? '';
           final match = _ledgers
               .where((l) => (l['name']?.toString() ?? '') == name)
               .toList();
@@ -229,9 +229,9 @@ class _AddPaymentState extends State<AddPayment> {
           .get();
 
       // If in edit mode, exclude the current payment from duplicate check
-      if (isEditMode && widget.paymentId != null) {
+      if (isEditMode && widget.purchaseId != null) {
         final filteredDocs =
-            snapshot.docs.where((doc) => doc.id != widget.paymentId).toList();
+            snapshot.docs.where((doc) => doc.id != widget.purchaseId).toList();
         return filteredDocs.isNotEmpty;
       }
 
@@ -460,9 +460,9 @@ class _AddPaymentState extends State<AddPayment> {
       if (isEditMode) {
         await FirebaseFirestore.instance
             .collection('payments')
-            .doc(widget.paymentId)
+            .doc(widget.purchaseId)
             .update(paymentData);
-        paymentDocId = widget.paymentId!;
+        paymentDocId = widget.purchaseId!;
       } else {
         paymentData['createdAt'] = DateTime.now();
         final docRef = await FirebaseFirestore.instance

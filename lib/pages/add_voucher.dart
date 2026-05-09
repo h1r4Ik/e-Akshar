@@ -219,6 +219,7 @@ class _AddVoucherState extends State<AddVoucher> {
       case 'Purchase':
        return PurchaseVoucherScreen(
         purchaseId: widget.voucherId,
+        purchaseData: widget.voucherData,
        );
       case 'Receipt':
         return AddReceipt(
@@ -227,8 +228,8 @@ class _AddVoucherState extends State<AddVoucher> {
         );
       case 'Payment':
         return AddPayment(
-          receiptId: widget.voucherId,
-          receiptData: widget.voucherData,
+          paymentId: widget.voucherId,
+          paymentData: widget.voucherData,
         );
 
       case 'Journal':
