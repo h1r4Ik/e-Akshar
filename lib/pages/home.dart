@@ -633,7 +633,6 @@ class _HomeState extends State<Home> {
               ),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(25.0),
-                borderRadius: BorderRadius.circular(25.0),
               ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -648,7 +647,6 @@ class _HomeState extends State<Home> {
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: const Color.fromARGB(255, 255, 255, 255),
-                            borderRadius: BorderRadius.circular(25.0),
                             borderRadius: BorderRadius.circular(25.0),
                           ),
                           child: GestureDetector(
@@ -973,16 +971,6 @@ class _HomeState extends State<Home> {
                               style: AppWidget.subTextFieldStyle()
                                   .copyWith(fontSize: 13),
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-
            // Container(
             //   // 1. Style the main background container
             //   margin: const EdgeInsets.symmetric(
