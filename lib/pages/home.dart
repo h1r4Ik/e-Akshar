@@ -148,88 +148,48 @@ class _HomeState extends State<Home> {
                   child: Column(
                     children: [
                       GestureDetector(
-                          onTap: () {
-                            Navigator.of(context).push(
-                              PageRouteBuilder(
-                                opaque: false,
-                                pageBuilder: (BuildContext context, _, __) =>
-                                    const Profile(),
-                                transitionsBuilder: (context, animation,
-                                    secondaryAnimation, child) {
-                                  const begin = Offset(-1.0, 0.0);
-                                  const end = Offset.zero;
-                                  const curve = Curves.ease;
-                                  var tween = Tween(begin: begin, end: end)
-                                      .chain(CurveTween(curve: curve));
-                                  return SlideTransition(
-                                    position: animation.drive(tween),
-                                    child: child,
-                                  );
-                                },
-                              ),
-                            );
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFF1A2D90),
-                                width: 1.0,
-                              ),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            PageRouteBuilder(
+                              opaque: false,
+                              pageBuilder: (BuildContext context, _, __) =>
+                                  const Profile(),
+                              transitionsBuilder: (context, animation,
+                                  secondaryAnimation, child) {
+                                const begin = Offset(-1.0, 0.0);
+                                const end = Offset.zero;
+                                const curve = Curves.ease;
+                                var tween = Tween(begin: begin, end: end)
+                                    .chain(CurveTween(curve: curve));
+                                return SlideTransition(
+                                  position: animation.drive(tween),
+                                  child: child,
+                                );
+                              },
                             ),
-                            child: CircleAvatar(
-                              radius: 18.0,
-                              backgroundColor: Color.fromARGB(28, 26, 99, 144),
-                              child: Text(
-                                _getInitials(),
-                                style: const TextStyle(
-                                    color: Color(0xFF1A2D90),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15),
-                              ),
+                          );
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFF1A2D90),
+                              width: 1.0,
                             ),
-                          )),
-                          onTap: () {
-                            Navigator.of(context).push(
-                              PageRouteBuilder(
-                                opaque: false,
-                                pageBuilder: (BuildContext context, _, __) =>
-                                    const Profile(),
-                                transitionsBuilder: (context, animation,
-                                    secondaryAnimation, child) {
-                                  const begin = Offset(-1.0, 0.0);
-                                  const end = Offset.zero;
-                                  const curve = Curves.ease;
-                                  var tween = Tween(begin: begin, end: end)
-                                      .chain(CurveTween(curve: curve));
-                                  return SlideTransition(
-                                    position: animation.drive(tween),
-                                    child: child,
-                                  );
-                                },
-                              ),
-                            );
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFF1A2D90),
-                                width: 1.0,
-                              ),
+                          ),
+                          child: CircleAvatar(
+                            radius: 18.0,
+                            backgroundColor: Color.fromARGB(28, 26, 99, 144),
+                            child: Text(
+                              _getInitials(),
+                              style: const TextStyle(
+                                  color: Color(0xFF1A2D90),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15),
                             ),
-                            child: CircleAvatar(
-                              radius: 18.0,
-                              backgroundColor: Color.fromARGB(28, 26, 99, 144),
-                              child: Text(
-                                _getInitials(),
-                                style: const TextStyle(
-                                    color: Color(0xFF1A2D90),
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15),
-                              ),
-                            ),
-                          )),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -469,18 +429,7 @@ class _HomeState extends State<Home> {
                 ],
               ),
             ),
-
-
-             
-
-        
-              Container(
-
-
-             
-
-        
-              Container(
+            Container(
               margin: const EdgeInsets.symmetric(
                 horizontal: 20.0,
                 vertical: 20.0,
