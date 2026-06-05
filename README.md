@@ -1,4 +1,4 @@
-# e-Akshar 📱
+# e-Akshar
 
 A comprehensive Flutter application for efficient data management of small business enterprises. This app provides complete business management solutions including client management, billing, inventory tracking, and financial reporting.
 
