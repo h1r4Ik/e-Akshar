@@ -1,12 +1,10 @@
 import 'package:e_akshar/pages/login.dart';
-import 'package:e_akshar/widget/widget_support.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/settings.dart';
 
 class Profile extends StatefulWidget {
-  
   final VoidCallback? onTap;
   const Profile({super.key, this.onTap});
 
@@ -26,6 +24,7 @@ class _ProfileState extends State<Profile> {
         title: const Text('Edit Name'),
         content: TextField(
           controller: controller,
+          style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color),
           decoration: const InputDecoration(hintText: 'Enter name'),
         ),
         actions: [
@@ -34,9 +33,10 @@ class _ProfileState extends State<Profile> {
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1A2D90)),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1A2D90)),
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Save'),
+            child: const Text('Save', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -45,7 +45,7 @@ class _ProfileState extends State<Profile> {
     if (newName != null && newName.isNotEmpty) {
       try {
         await user?.updateDisplayName(newName);
-        await FirebaseAuth.instance.currentUser?.reload();
+        // Force a UI update
         setState(() {});
         // Optionally persist elsewhere (SharedPreferences / DB) if needed
       } catch (e) {
@@ -58,121 +58,117 @@ class _ProfileState extends State<Profile> {
 
   @override
   Widget build(BuildContext context) {
-  String _getUserName() {
-    final user = FirebaseAuth.instance.currentUser;
-    String name = user?.displayName ?? user?.email ?? 'Akshar';
-    if (name.contains('@')) name = name.split('@')[0];
-    return name;
-  }
+    String getUserName() {
+      final user = FirebaseAuth.instance.currentUser;
+      String name = user?.displayName ?? user?.email ?? 'Anonymous';
+      if (name.contains('@')) {
+        name = name.split('@')[0];
+      }
+      return name;
+    }
+
     return LayoutBuilder(builder: (context, constraints) {
       bool isDesktop = constraints.maxWidth > 1024;
       Widget content = Container(
-        color: Colors.white,
+        color: Theme.of(context).scaffoldBackgroundColor,
         child: Column(
           children: [
             if (!isDesktop)
               AppBar(
                 elevation: 2,
-                backgroundColor: Colors.white,
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                 leading: IconButton(
-                  icon: const Icon(Icons.arrow_back, color: Color(0xFF1A2D90)),
+                  icon: Icon(Icons.arrow_back,
+                      color: Theme.of(context).colorScheme.primary),
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
                 ),
                 title: Text(
                   'Akshar Depo',
-                  style: AppWidget.boldTextFieldStyle(),
+                  style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
                   textAlign: TextAlign.center,
                 ),
               ),
             Expanded(
-           
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0,vertical: 25),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                  
-                   
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              const SizedBox(width: 15,),
-                              Row(
-                                children: [
-                                  Text(
-                                    _getUserName(),
-                                    style: const TextStyle(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.bold,
-                                      color: Color(0xFF1A2D90),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  GestureDetector(
-                                    onTap: _showEditNameDialog,
-                                    child: const Icon(
-                                      Icons.edit_outlined,
-                                      size: 18,
-                                      color: Color(0xFF1A2D90),
-                                    ),
-                                  ),
-                                ],
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 25),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const SizedBox(width: 15),
+                        Row(
+                          children: [
+                            Text(
+                              getUserName(),
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
-                              const SizedBox(width: 10),
-                              Container(
-                                margin: EdgeInsets.only(top: 5),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color:
-                                      const Color.fromARGB(255, 242, 249, 255),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: const Color(0xFF1A2D90),
-                                    width: 1,
-                                  ),
-                                ),
-                               
-                                child:  Text(
-                                  'Admin',
-                                  style: AppWidget.headerTextFieldStyle().copyWith(fontSize: 9),
-                                ),
+                            ),
+                            const SizedBox(width: 8),
+                            GestureDetector(
+                              onTap: _showEditNameDialog,
+                              child: Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                color: Theme.of(context).secondaryHeaderColor,
                               ),
-                            //     IconButton(
-                            // icon: const Icon(Icons.edit_outlined,size: 18,
-                            //     color: Color.fromARGB(255, 80, 80, 80)),
-                            // onPressed: () {},
-                          // ),
-                        
-                            ],
-                          ),
-                         
-                        
-                      const SizedBox(height: 30),
-                      ..._buildProfileOptions(context),
-                      const Spacer(),
-                      _buildFooter(),
-                    ],
-                  ),
+                            ),
+                          ],
+                        ),
+                        // const SizedBox(width: 10),
+                        // Container(
+                        //   margin: EdgeInsets.only(top: 5),
+                        //   padding:
+                        //       EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                        //   decoration: BoxDecoration(
+                        //     color: Theme.of(context).cardColor,
+                        //     borderRadius: BorderRadius.circular(12),
+                        //     border: Border.all(
+                        //       color: const Color(0xFF1A2D90),
+                        //       width: 1,
+                        //     ),
+                        //   ),
+                        //   child: Text(
+                        //     'Admin',
+                        //     style: Theme.of(context)
+                        //         .textTheme
+                        //         .titleMedium
+                        //         ?.copyWith(fontSize: 9),
+                        //   ),
+                        // ),
+                      ],
+                    ),
+                    const SizedBox(height: 30),
+                    ..._buildProfileOptions(context),
+                    const Spacer(),
+                    _buildFooter(context),
+                  ],
                 ),
               ),
-            
+            ),
           ],
         ),
       );
       if (isDesktop) {
         return Scaffold(
           appBar: AppBar(
-            title: Text('Profile', style: AppWidget.boldTextFieldStyle()),
+            title:
+                Text('Profile', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
           ),
           body: content,
         );
       } else {
         return Scaffold(
-          backgroundColor: Colors.black.withOpacity(0.1),
+          backgroundColor:
+              Theme.of(context).scaffoldBackgroundColor.withOpacity(0.1),
           body: Row(
             children: [
               Container(
@@ -207,27 +203,30 @@ class _ProfileState extends State<Profile> {
       final isLogout = entry.key == 'Log Out';
       final bool isMobile = MediaQuery.of(context).size.width <= 600;
       return ListTile(
-        leading: Icon(entry.value,
-            color: isDestructive ? Colors.red : const Color.fromARGB(255, 65, 65, 65)),
+        leading: Icon(
+          entry.value,
+          color: Theme.of(context).textTheme.titleSmall?.color,
+        ),
+        style: ListTileStyle.drawer,
+        tileColor: Theme.of(context).cardColor,
         title: Text(
           entry.key,
           style: TextStyle(
-              color: isDestructive ? Colors.red : const Color.fromARGB(255, 29, 29, 29)),
-        ),
+             color: Theme.of(context).textTheme.titleSmall?.color,
+        ),),
         trailing: !isDestructive
-            ? const Icon(Icons.arrow_forward_ios,
-                color: Color(0xFF1A2D90), size: 16)
+            ? Icon(Icons.arrow_forward_ios,
+                color: Theme.of(context).iconTheme.color, size: 16)
             : null,
         onTap: () async {
           if (isLogout) {
             await _confirmLogout(context);
           } else if (entry.key == 'Settings') {
-       
             if (isMobile) {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const SettingsScreen(), 
+                  builder: (context) => const SettingsScreen(),
                 ),
               );
             } else {
@@ -271,34 +270,35 @@ class _ProfileState extends State<Profile> {
   }
 }
 
-Widget _buildFooter() {
+Widget _buildFooter(context) {
   return Column(
     children: [
       const Divider(color: Color.fromARGB(255, 76, 76, 76), thickness: 0.5),
-      const Text(
+       Text(
         'Akshar Depo',
         style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-          color: Color(0xFF1A2D90),
-        ),
+            fontSize: 18,
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).primaryColor),
       ),
-      const SizedBox(height: 5),
-      const Text('Made With Eager',
-          style: TextStyle(
-            fontSize: 12,
-          )),
-      const SizedBox(height: 5),
-      const Text('App Version: v2.2.45',style: TextStyle(
-            fontSize: 12,
-          )),
-      const SizedBox(height: 10),
-      TextButton(
-        onPressed: () {},
-        child: const Text(
+      const SizedBox(height:5),
+
+      // const SizedBox(height: 5),
+      //  Text('Made With ❤️',
+      //     style: TextStyle(
+      //       color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,
+      //       fontSize: 12,
+      //     )),
+      // const SizedBox(height: 5),
+      
+      Text('App Version: v2.2.45', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
+      const SizedBox(height: 3),
+      Text(
           'Copyright 2025 | Terms & Conditions',
-          style: TextStyle(color: Colors.blue,fontSize: 12),
-        ),
+          style: TextStyle(            color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey
+, fontSize: 12),
+      
       ),
     ],
   );

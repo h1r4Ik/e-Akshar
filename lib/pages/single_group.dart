@@ -1,7 +1,7 @@
 import 'package:e_akshar/pages/home.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:e_akshar/widget/widget_support.dart';
+import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:jumping_dot/jumping_dot.dart';
@@ -27,9 +27,11 @@ class _SingleGroupState extends State<SingleGroup> {
   String? _loadedGroupId; // Track which group data was loaded
   bool _isLoadingGroupData = false; // Prevent multiple concurrent loads
   RightPaneMode rightPaneMode = RightPaneMode.empty;
+  Map<String, dynamic>? _loadedGroupData;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
   bool _showGroupSearch = false;
+  late FocusNode _searchFocusNode;
 
   // Form controllers
   final TextEditingController nameController = TextEditingController();
@@ -41,11 +43,12 @@ class _SingleGroupState extends State<SingleGroup> {
   @override
   void initState() {
     super.initState();
-     if (widget.startWithAdd) {
+    _searchFocusNode = FocusNode();
+    if (widget.startWithAdd) {
       setState(() {
         rightPaneMode = RightPaneMode.add;
       });
-    } 
+    }
   }
 
   void _loadGroupData(String groupId) async {
@@ -61,6 +64,7 @@ class _SingleGroupState extends State<SingleGroup> {
 
       if (doc.exists && mounted) {
         final data = doc.data()!;
+        _loadedGroupData = Map<String, dynamic>.from(data);
         nameController.text = data['name'] ?? '';
         descriptionController.text = data['description'] ?? '';
         typeController.text = data['type'] ?? '';
@@ -79,6 +83,7 @@ class _SingleGroupState extends State<SingleGroup> {
 
   @override
   void dispose() {
+    _searchFocusNode.dispose();
     searchController.dispose();
     nameController.dispose();
     descriptionController.dispose();
@@ -93,14 +98,14 @@ class _SingleGroupState extends State<SingleGroup> {
         return _emptyState();
       case RightPaneMode.add:
         return Container(
-          color: const Color(0xFFF8FAFF),
+          color:Theme.of(context).scaffoldBackgroundColor,
           padding: const EdgeInsets.all(20),
           child: _buildGroupForm(isEdit: false),
         );
       case RightPaneMode.edit:
         if (selectedGroupId == null) return _emptyState();
         return Container(
-          color: const Color(0xFFF8FAFF),
+          color:Theme.of(context).scaffoldBackgroundColor,
           padding: const EdgeInsets.all(20),
           child: _buildGroupForm(isEdit: true),
         );
@@ -113,11 +118,12 @@ class _SingleGroupState extends State<SingleGroup> {
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return  Center(child:  JumpingDots(
-                            color: Colors.grey,
-numberOfDots : 4,
- innerPadding : 4,
-                              ));
+              return Center(
+                  child: JumpingDots(
+                color: Colors.grey,
+                numberOfDots: 4,
+                innerPadding: 4,
+              ));
             }
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
@@ -125,7 +131,7 @@ numberOfDots : 4,
             final isMobile = MediaQuery.of(context).size.width <= 800;
             final group = snapshot.data!.data() as Map<String, dynamic>;
             return Container(
-               color: const Color(0xFFF8FAFF),
+                color: Theme.of(context).scaffoldBackgroundColor,
                 padding: isMobile
                     ? const EdgeInsets.symmetric(horizontal: 5, vertical: 5)
                     : const EdgeInsets.all(30),
@@ -134,23 +140,18 @@ numberOfDots : 4,
                   children: [
                     isMobile
                         ? const SizedBox.shrink()
-                        : 
-                         
-                           Text('Group Details',
-                                style: AppWidget.headerTextFieldStyle()),
-                          
+                        : Text('Group Details',
+                            style: Theme.of(context).textTheme.titleMedium),
                     const SizedBox(height: 20),
-                  
-                          _buildDetailRow('Name', group['name'] ?? 'N/A'),
-                          _buildDetailRow(
-                              'Description', group['description'] ?? 'N/A'),
-                          _buildDetailRow('Type', group['type'] ?? 'N/A'),
-                          _buildDetailRow(
-                              'Parent Group', group['parentGroup'] ?? 'None'),
-                          _buildDetailRow('Created',
-                              group['createdAt']?.toDate().toString() ?? 'N/A'),
-                       ],
-                      
+                    _buildDetailRow('Name', group['name'] ?? 'N/A'),
+                    _buildDetailRow(
+                        'Description', group['description'] ?? 'N/A'),
+                    _buildDetailRow('Type', group['type'] ?? 'N/A'),
+                    _buildDetailRow(
+                        'Parent Group', group['parentGroup'] ?? 'None'),
+                    _buildDetailRow('Created',
+                        group['createdAt']?.toDate().toString() ?? 'N/A'),
+                  ],
                 ));
           },
         );
@@ -159,7 +160,7 @@ numberOfDots : 4,
 
   Widget _emptyState() {
     return Container(
-      color: const Color(0xFFF8FAFF),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -185,7 +186,7 @@ numberOfDots : 4,
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-              color:  const Color.fromARGB(255, 180, 180, 180), width: 0.5),
+              color: const Color.fromARGB(255, 180, 180, 180), width: 0.5),
         ),
       ),
       child: Row(
@@ -194,11 +195,13 @@ numberOfDots : 4,
           SizedBox(
             width: 160,
             child: Text('$label:',
-                style: AppWidget.settingTextFieldStyle()
-                    .copyWith(color: const Color.fromARGB(255, 22, 22, 22))),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),),
           ),
           Expanded(
-            child: Text(value, style: AppWidget.lightTextFieldStyle()),
+            child: Text(value, style: Theme.of(context).textTheme.bodyLarge),
           ),
         ],
       ),
@@ -207,7 +210,7 @@ numberOfDots : 4,
 
   Widget _buildGroupForm({required bool isEdit}) {
     // Clear form fields when adding new group
- 
+
     if (isEdit &&
         selectedGroupId != null &&
         _loadedGroupId != selectedGroupId &&
@@ -221,10 +224,12 @@ numberOfDots : 4,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(isEdit ? 'Edit Single Group' : 'Add New Single Group',
-              style: AppWidget.headerTextFieldStyle()),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
           const SizedBox(height: 20),
           TextField(
             controller: nameController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'Group Name',
               border: OutlineInputBorder(),
@@ -233,6 +238,8 @@ numberOfDots : 4,
           const SizedBox(height: 15),
           TextField(
             controller: descriptionController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'Description',
               border: OutlineInputBorder(),
@@ -242,6 +249,8 @@ numberOfDots : 4,
           const SizedBox(height: 15),
           TextField(
             controller: typeController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'Group Type',
               border: OutlineInputBorder(),
@@ -261,11 +270,13 @@ numberOfDots : 4,
                 decoration: const InputDecoration(
                   labelText: 'Parent Group (optional)',
                   border: OutlineInputBorder(),
+                  
                 ),
                 items: groupNames.map((name) {
                   return DropdownMenuItem<String>(
                     value: name,
-                    child: Text(name.isEmpty ? 'None (Root Level)' : name),
+                                      
+                    child: Text(name.isEmpty ? 'None (Root Level)' : name,style: TextStyle(fontSize: 16,color: Theme.of(context).textTheme.bodySmall?.color),),
                   );
                 }).toList(),
                 onChanged: (value) {
@@ -275,7 +286,7 @@ numberOfDots : 4,
             },
           ),
           // const SizedBox(height: 20),
-          // Text('Sub Groups:', style: AppWidget.settingTextFieldStyle()),
+          // Text('Sub Groups:', style: Theme.of(context).textTheme.titleMedium),
           // const SizedBox(height: 10),
           // Container(
           //   height: 150,
@@ -324,18 +335,42 @@ numberOfDots : 4,
           //     ],
           //   ),
           // ),
-     ],
+        ],
       ),
     );
   }
-void clearFormFields() {
-  nameController.clear();
-  descriptionController.clear();
-  typeController.clear();
-  parentController.clear();
-  subGroups.clear();
-  selectedGroupId = null;
-}
+
+  void clearFormFields() {
+    nameController.clear();
+    descriptionController.clear();
+    typeController.clear();
+    parentController.clear();
+    subGroups.clear();
+    selectedGroupId = null;
+    _loadedGroupId = null;
+    _loadedGroupData = null;
+  }
+
+  MapEntry<String, String> _changedGroupField(
+      Map<String, dynamic> before, Map<String, dynamic> after) {
+    final trackedFields = <MapEntry<String, String>>[
+      const MapEntry('name', 'Group name'),
+      const MapEntry('description', 'Description'),
+      const MapEntry('type', 'Group type'),
+      const MapEntry('parentGroup', 'Parent group'),
+      const MapEntry('subGroups', 'Sub groups'),
+    ];
+
+    for (final entry in trackedFields) {
+      final beforeValue = before[entry.key]?.toString().trim() ?? '';
+      final afterValue = after[entry.key]?.toString().trim() ?? '';
+      if (beforeValue != afterValue) {
+        return MapEntry(entry.value, afterValue);
+      }
+    }
+
+    return const MapEntry('Details', '');
+  }
 
   // Widget _buildSubGroupDialog() {
   //   final subGroupController = TextEditingController();
@@ -378,579 +413,587 @@ void clearFormFields() {
       return Stack(
         children: [
           Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () {
-              setState(() {
-                rightPaneMode = RightPaneMode.empty;
-                selectedGroupId = null;
-              });
-            },
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  setState(() {
+                    rightPaneMode = RightPaneMode.empty;
+                    selectedGroupId = null;
+                  });
+                },
+              ),
+              title: const Text('Group Details'),
+              backgroundColor: Theme.of(context).appBarTheme.backgroundColor
+            ),
+            body: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: _buildRightPaneContent(),
+              ),
+            ),
           ),
-          title: const Text('Group Details'),
-          backgroundColor: const Color.fromARGB(255, 255, 255, 255),
-        ),
-        body:           
-            
-            SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: _buildRightPaneContent(),
-          ),
-        ),
-
-       
-        
-        ),
-           Positioned(
-              top: 30,
-                 right: 10,
-                  child: 
-                    SizedBox(
-                                height: 40,
-                                width: isEdit || isAdd ? 45 : 90,
-                                child: 
-                               Container(
-                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color.fromARGB(255, 152, 152, 152), width: 1),
-                   ),
-             
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.35),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: Colors.white.withOpacity(0.2)),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.08),
-                                blurRadius: 16,
-                                offset: Offset(0, 4),
+          Positioned(
+            top: 35,
+            right: 10,
+            child: SizedBox(
+              height: 40,
+              width: isEdit || isAdd ? 45 : 90,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                      color: const Color.fromARGB(255, 152, 152, 152),
+                      width: 1),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color:Theme.of(context).scaffoldBackgroundColor.withOpacity(0.35),
+                          borderRadius: BorderRadius.circular(20),
+                          border:
+                              Border.all(color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.2)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.08),
+                              blurRadius: 16,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (isEdit || isAdd)
+                              GestureDetector(
+                                onTap: () => _saveGroup(
+                                    nameController.text,
+                                    descriptionController.text,
+                                    typeController.text,
+                                    parentController.text,
+                                    subGroups,
+                                    isEdit: isEdit),
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 10),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.save,
+                                          size: 20,
+                                          color: Theme.of(context).iconTheme.color),
+                                    ],
+                                  ),
+                                ),
                               ),
-                            ],
-                          ),child:
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.start,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                    
-                                  children: [
-
-                                    if(isEdit || isAdd)
-                                      GestureDetector(
-                                              onTap: () => _saveGroup(
-                                                  nameController.text,
-                                                  descriptionController.text,
-                                                  typeController.text,
-                                                  parentController.text,
-                                                  subGroups,
-                                                  isEdit: isEdit),
-                                              child:
-                                            Container(
-                                              padding: EdgeInsets.symmetric(horizontal: 10),
-                                            
-                                              child:  Row(
-                                                children: [
-                                    
-                                                      Icon(Icons.save, size: 20, color: const Color.fromARGB(255, 39, 39, 39)),
-                                                
-                                                ],
-                                              ),
-                                            ),
-                                              ),
-                                    if(!isEdit && !isAdd)
-                                    GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          rightPaneMode = RightPaneMode.edit;
-                                        });
-                                      },
-                                      child:
-                                    Container(
-                                     padding: EdgeInsets.symmetric(horizontal: 10),
-                                     decoration: BoxDecoration(
-                                      border: Border(right: BorderSide(
+                            if (!isEdit && !isAdd)
+                              GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    rightPaneMode = RightPaneMode.edit;
+                                  });
+                                },
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 10),
+                                  decoration: BoxDecoration(
+                                    border: Border(
+                                      right: BorderSide(
                                         width: 1,
-                                        color: const Color.fromARGB(255, 152, 152, 152),
-                                        
-                                      ),),),
-                                      child:  Row(
-                                        children: [
-                                
-                                          
-                                          Icon(Icons.edit, size: 20, color: const Color.fromARGB(255, 39, 39, 39)),
-                                        ],
+                                        color: const Color.fromARGB(
+                                            255, 152, 152, 152),
                                       ),
                                     ),
-                                      ),
-                                      if(!isEdit && !isAdd)
-                                        GestureDetector(
-                                              onTap: () => _deleteGroup(selectedGroupId!),
-                                              child:
-                                            Container(
-                                              padding: EdgeInsets.symmetric(horizontal: 10),
-                                            
-                                              child:  Row(
-                                                children: [
-                                    
-                                                      Icon(Icons.delete, size: 20, color: const Color.fromARGB(255, 39, 39, 39)),
-                                                
-                                                ],
-                                              ),
-                                            ),
-                                              ),
-                                                    
-               ], ),
-                              )
-                            
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.edit,
+                                          size: 20,
+                                          color: Theme.of(context).iconTheme.color),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (!isEdit && !isAdd)
+                              GestureDetector(
+                                onTap: () => _deleteGroup(selectedGroupId!),
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 10),
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.delete,
+                                          size: 20,
+                                          color:Theme.of(context).iconTheme.color),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      )),
                 ),
-                ),
-                ),
-                    ),
-                ),
-    
-           
-      ],);
+              ),
+            ),
+          ),
+        ],
+      );
     }
 
     return Stack(
       children: [
-    Scaffold(
-      body: Row(
-        children: [
-          // Left Pane - Groups List
-          Expanded(
-            flex: 2,
-            child: Container(
-              color: Colors.white,
-              child: Column(
-                children: [
-                  // Header with Add Button
-                  Container(
-                   margin: MediaQuery.of(context).size.width < 800
-                      ? const EdgeInsets.only(top:30)
-                      : const EdgeInsets.all(0),
-                    padding: const EdgeInsets.all(10),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                          bottom: BorderSide(color: Colors.grey, width: 0.5)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        if (MediaQuery.of(context).size.width < 800)
-                          IconButton(
-                            icon: const Icon(Icons.arrow_back),
-                            onPressed: () {
-                              Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) => const Home()));
-                            },
-                          ),
-                        Text('Single Groups',
-                            style: AppWidget.boldTextFieldStyle()),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
+        Scaffold(
+          body: Row(
+            children: [
+              // Left Pane - Groups List
+              Expanded(
+                flex: 2,
+                child: Container(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  child: Column(
+                    children: [
+                      // Header with Add Button
+                      Container(
+                        margin: MediaQuery.of(context).size.width < 800
+                            ? const EdgeInsets.only(top: 30)
+                            : const EdgeInsets.all(0),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                        color: Theme.of(context).appBarTheme.backgroundColor,
+
+                          border: Border(
+                              bottom:
+                                  BorderSide(color: Colors.grey, width: 0.5)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            IconButton(
-                              icon: const Icon(Icons.search),
-                              onPressed: () {
-                                setState(
-                                    () => _showGroupSearch = !_showGroupSearch);
-                              },
-                            ),
-                            IconButton(
-                              onPressed: () {
-                             clearFormFields();
-                                setState(() {
-                                  rightPaneMode = RightPaneMode.add;
-                                  selectedGroupId = null;
-                                });
-                              },
-                              icon: const Icon(
-                                Iconsax.add,
-                                size: 28,
+                            if (MediaQuery.of(context).size.width < 800)
+                              IconButton(
+                                icon: const Icon(Icons.arrow_back),color: Theme.of(context).iconTheme.color,
+                                onPressed: () {
+                                  Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                          builder: (context) => const Home()));
+                                },
                               ),
-                              color: const Color.fromARGB(255, 45, 45, 45),
+                            _showGroupSearch
+                                ? Expanded(
+                                    child: TextField(
+                                      controller: searchController,
+                                      focusNode: _searchFocusNode,
+                                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface,fontSize: 17),
+                                      onChanged: (value) {
+                                        setState(() {
+                                          searchQuery = value.toLowerCase();
+                                        });
+                                      },
+                                      decoration: InputDecoration(
+                                        hintText: 'Search groups',
+                                        border: InputBorder.none,
+                                        isDense: true,
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      ),
+                                    ),
+                                  )
+                                : Text('Single Groups',
+                                    style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                IconButton(
+                                  icon: Icon(_showGroupSearch ? Icons.close : Icons.search, color: Theme.of(context).iconTheme.color),
+                                  onPressed: () {
+                                    final willShow = !_showGroupSearch;
+                                    setState(() {
+                                      _showGroupSearch = willShow;
+                                      if (!willShow) {
+                                        searchController.clear();
+                                        searchQuery = '';
+                                      }
+                                    });
+                                    if (willShow) {
+                                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                                        _searchFocusNode.requestFocus();
+                                      });
+                                    } else {
+                                      _searchFocusNode.unfocus();
+                                    }
+                                  },
+                                ),
+                              IconButton(
+                                  onPressed: () {
+                                    clearFormFields();
+                                    setState(() {
+                                      rightPaneMode = RightPaneMode.add;
+                                      selectedGroupId = null;
+                                    });
+                                  },
+                                  icon: const Icon(
+                                    Iconsax.add,
+                                    size: 28,
+                                  ),
+                                  color: Theme.of(context).iconTheme.color,
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
 
-                  // Search Bar
-                  if (_showGroupSearch)
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: TextField(
-                        controller: searchController,
-                        onChanged: (value) {
-                          setState(() {
-                            searchQuery = value.toLowerCase();
-                          });
-                        },
-                        decoration: InputDecoration(
-                          hintText: 'Search groups',
-                          border: OutlineInputBorder(
-            borderRadius: isMobile? BorderRadius.circular(25):  BorderRadius.circular(8),
-                              ),
-                          ),
-                        ),
-                    ),
-                  if (!_showGroupSearch) const SizedBox(height: 20),
-                  // Groups List
-                  Expanded(
-                    child: StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('groups')
-                          .where('category', isEqualTo: 'multiple')
-                          .orderBy('name', descending: false)
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return  Center(
-                              child: JumpingDots(
-                            color: Colors.grey,
-numberOfDots : 4,
- innerPadding : 4,
+                      // Search Bar
+                     const SizedBox(height: 20),
+                      // Groups List
+                      Expanded(
+                        child: StreamBuilder<QuerySnapshot>(
+                          stream: FirebaseFirestore.instance
+                              .collection('groups')
+                              .where('category', isEqualTo: 'multiple')
+                              .orderBy('name', descending: false)
+                              .snapshots(),
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState ==
+                                ConnectionState.waiting) {
+                              return Center(
+                                  child: JumpingDots(
+                                color: Colors.grey,
+                                numberOfDots: 4,
+                                innerPadding: 4,
                               ));
-                        }
+                            }
 
-                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-                          return const Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Iconsax.folder_2,
-                                    size: 48, color: Colors.grey),
-                                SizedBox(height: 16),
-                                Text('No groups found',
-                                    style: TextStyle(color: Colors.grey)),
-                              ],
-                            ),
-                          );
-                        }
-
-                        final filteredDocs = snapshot.data!.docs.where((doc) {
-                          final data = doc.data() as Map<String, dynamic>;
-                          final name =
-                              data['name']?.toString().toLowerCase() ?? '';
-                          return name.contains(searchQuery);
-                        }).toList();
-
-                        return ListView.builder(
-                          padding: EdgeInsets.only(top: 0, bottom: 20),
-                          itemCount: filteredDocs.length,
-                          itemBuilder: (context, index) {
-                            final doc = filteredDocs[index];
-                            final data = doc.data() as Map<String, dynamic>;
-                            final isSelected = selectedGroupId == doc.id;
-                            final hasParent = data['parentGroup'] != null &&
-                                data['parentGroup'].isNotEmpty;
-                            final subGroupsCount =
-                                data['subGroups']?.length ?? 0;
-
-                            return Container(
-                              margin: isMobile
-                              ? const EdgeInsets.only(bottom: 10,left: 16,right: 16)
-                              : const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? const Color
-                                    .fromARGB(130, 227, 242, 253)
-                                    : Colors.white,
-                                borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.circular(8),
-                               
-                                border: Border.all(
-                                  color: Colors.grey.shade300,
-                                  width:  1,
+                            if (!snapshot.hasData ||
+                                snapshot.data!.docs.isEmpty) {
+                              return const Center(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Iconsax.folder_2,
+                                        size: 48, color: Colors.grey),
+                                    SizedBox(height: 16),
+                                    Text('No groups found',
+                                        style: TextStyle(color: Colors.grey)),
+                                  ],
                                 ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    flex: 1,
-                                    child: Material(
-                                      elevation: 2,
-                                      color: Colors.black,
-                                       borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.only(
-                                          topRight: Radius.circular(20),
-                                          bottomRight: Radius.circular(20),
-                                          topLeft: Radius.circular(8),
-                                          bottomLeft: Radius.circular(8)),
-                                      shadowColor: Colors.black,
-                                      child: Container(
-                                        margin: EdgeInsets.all(0),
-                                        padding: isMobile
-                                        ?EdgeInsets.symmetric(vertical: 25, horizontal: 10)
-                                        :EdgeInsets.symmetric(vertical: 25, horizontal: 20),
-                                        decoration: BoxDecoration(
-                                            color: const Color.fromARGB(
-                                                255, 216, 216, 216),
-                                            borderRadius: isMobile? BorderRadius.circular(25):BorderRadius.only(
-                                                topRight: Radius.circular(20),
-                                                bottomRight:
-                                                    Radius.circular(20),
-                                                topLeft: Radius.circular(8),
-                                                bottomLeft:
-                                                    Radius.circular(8))),
-                                        child: 
-                                        Icon(
-                                         isSelected ? Iconsax.verify : Iconsax.folder_2,
-                                         
-                                          color: isSelected
-                                              ? const Color.fromARGB(
-                                                  255, 3, 10, 42)
-                                              : Colors.grey,
-                                          size: 25,
-                                        ),
-                                      ),
+                              );
+                            }
+
+                            final filteredDocs =
+                                snapshot.data!.docs.where((doc) {
+                              final data = doc.data() as Map<String, dynamic>;
+                              final name =
+                                  data['name']?.toString().toLowerCase() ?? '';
+                              return name.contains(searchQuery);
+                            }).toList();
+
+                            return ListView.builder(
+                              padding: EdgeInsets.only(top: 0, bottom: 20),
+                              itemCount: filteredDocs.length,
+                              itemBuilder: (context, index) {
+                                final doc = filteredDocs[index];
+                                final data = doc.data() as Map<String, dynamic>;
+                                final isSelected = selectedGroupId == doc.id;
+                                final hasParent = data['parentGroup'] != null &&
+                                    data['parentGroup'].isNotEmpty;
+                                final subGroupsCount =
+                                    data['subGroups']?.length ?? 0;
+
+                                return Container(
+                                  margin: isMobile
+                                      ? const EdgeInsets.only(
+                                          bottom: 10, left: 16, right: 16)
+                                      : const EdgeInsets.symmetric(
+                                          horizontal: 16, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? const Color.fromARGB(
+                                            130, 227, 242, 253)
+                                        : Theme.of(context).scaffoldBackgroundColor,
+                                    borderRadius: isMobile
+                                        ? BorderRadius.circular(25)
+                                        : BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: Theme.of(context).secondaryHeaderColor,
+                                      width: 1,
                                     ),
                                   ),
-                                  Expanded(
-                                    flex: 5,
-                                    child: ListTile(
-                                      title: Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              data['name'] ?? 'Unnamed Group',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.normal,
-                                                color: Colors.black,
-                                              ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        flex: 1,
+                                        child: Material(
+                                          elevation: 2,
+                                          color: Theme.of(context).scaffoldBackgroundColor,
+                                          borderRadius: isMobile
+                                              ? BorderRadius.circular(25)
+                                              : BorderRadius.only(
+                                                  topRight: Radius.circular(20),
+                                                  bottomRight:
+                                                      Radius.circular(20),
+                                                  topLeft: Radius.circular(8),
+                                                  bottomLeft:
+                                                      Radius.circular(8)),
+                                          shadowColor: Colors.black,
+                                          child: Container(
+                                            margin: EdgeInsets.all(0),
+                                            padding: isMobile
+                                                ? EdgeInsets.symmetric(
+                                                    vertical: 25,
+                                                    horizontal: 10)
+                                                : EdgeInsets.symmetric(
+                                                    vertical: 25,
+                                                    horizontal: 20),
+                                            decoration: BoxDecoration(
+                                                color: Theme.of(context).cardColor,
+                                                borderRadius: isMobile
+                                                    ? BorderRadius.circular(25)
+                                                    : BorderRadius.only(
+                                                        topRight:
+                                                            Radius.circular(20),
+                                                        bottomRight:
+                                                            Radius.circular(20),
+                                                        topLeft:
+                                                            Radius.circular(8),
+                                                        bottomLeft:
+                                                            Radius.circular(
+                                                                8))),
+                                            child: Icon(
+                                              isSelected
+                                                  ? Iconsax.verify
+                                                  : Iconsax.folder_2,
+                                              color: isSelected
+                                                  ? const Color.fromARGB(
+                                                      255, 3, 10, 42)
+                                                  : Colors.grey,
+                                              size: 25,
                                             ),
                                           ),
-                                          if (subGroupsCount > 0)
-                                            Material(
-                                              elevation: 2,
-                                              color: Colors.black,
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              shadowColor: Colors.black,
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 5,
-                                                        vertical: 5),
-                                                decoration: BoxDecoration(
-                                                  color: const Color.fromARGB(
-                                                      255, 216, 216, 216),
-                                                  borderRadius:
-                                                      BorderRadius.circular(10),
-                                                ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        flex: 5,
+                                        child: ListTile(
+                                          title: Row(
+                                            children: [
+                                              Expanded(
                                                 child: Text(
-                                                  '+$subGroupsCount',
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                    color: Color.fromARGB(
-                                                        255, 39, 39, 39),
-                                                    fontWeight: FontWeight.bold,
+                                                  data['name'] ??
+                                                      'Unnamed Group',
+                                                  style: TextStyle(
+                                                    fontWeight:
+                                                        FontWeight.normal,
+                                                    color: Theme.of(context).textTheme.bodySmall?.color,
                                                   ),
                                                 ),
                                               ),
-                                            ),
-                                        ],
-                                      ),
-                                      subtitle: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            data['type'] ?? 'No',
-                                            style: TextStyle(
-                                              color: const Color.fromARGB(
-                                                  255, 87, 87, 87),
-                                              fontSize: 12,
-                                            ),
+                                              if (subGroupsCount > 0)
+                                                Material(
+                                                  elevation: 2,
+                                                  color: Colors.black,
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                  shadowColor: Colors.black,
+                                                  child: Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 5,
+                                                        vertical: 5),
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                         Theme.of(context).cardColor,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              10),
+                                                    ),
+                                                    child: Text(
+                                                      '+$subGroupsCount',
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        color:Theme.of(context).textTheme.bodySmall?.color,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
                                           ),
-                                          if (hasParent)
-                                            const SizedBox(width: 10),
-                                          if (hasParent)
-                                            Text('|',
+                                          subtitle: Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                data['type'] ?? 'No',
                                                 style: TextStyle(
-                                                  color: Colors.grey,
-                                                  fontSize: 13,
-                                                )),
-                                          if (hasParent)
-                                            const SizedBox(width: 10),
-                                          if (hasParent)
-                                            Text(
-                                              'Parent: ${data['parentGroup']}',
-                                              style: TextStyle(
-                                                color: Colors.orange,
-                                                fontSize: 12,
+                                                  color:Theme.of(context).secondaryHeaderColor,
+                                                  fontSize: 12,
+                                                ),
                                               ),
-                                            ),
-                                        ],
+                                              if (hasParent)
+                                                const SizedBox(width: 10),
+                                              if (hasParent)
+                                                Text('|',
+                                                    style: TextStyle(
+                                                      color: Theme.of(context).textTheme.bodyMedium?.color,
+                                                      fontSize: 13,
+                                                    )),
+                                              if (hasParent)
+                                                const SizedBox(width: 10),
+                                              if (hasParent)
+                                                Text(
+                                                  'Parent: ${data['parentGroup']}',
+                                                  style: TextStyle(
+                                                    color: Colors.orange,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          onTap: () {
+                                            setState(() {
+                                              selectedGroupId = doc.id;
+                                              rightPaneMode =
+                                                  RightPaneMode.details;
+                                            });
+                                          },
+                                        ),
                                       ),
-                                      onTap: () {
-                                        setState(() {
-                                          selectedGroupId = doc.id;
-                                          rightPaneMode = RightPaneMode.details;
-                                        });
-                                      },
-                                    ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                );
+                              },
                             );
                           },
-                        );
-                      },
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+              ),
+
+              if (MediaQuery.of(context).size.width > 800)
+                // Right Pane - Details/Form (Desktop only)
+                Expanded(
+                  flex: 3,
+                  child: _buildRightPaneContent(),
+                ),
+            ],
+          ),
+        ),
+        if (selectedGroupId != null || rightPaneMode == RightPaneMode.add)
+          Positioned(
+            top: 10,
+            right: 20,
+            child: SizedBox(
+              height: 40,
+              width: isEdit || isAdd ? 80 : 165,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: const Color.fromARGB(255, 152, 152, 152),
+                      width: 1),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.35),
+                          borderRadius: BorderRadius.circular(10),
+                          border:
+                              Border.all(color: Colors.white.withOpacity(0.2)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.08),
+                              blurRadius: 16,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!isEdit && !isAdd)
+                              GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    rightPaneMode = RightPaneMode.edit;
+                                  });
+                                },
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 20),
+                                  decoration: BoxDecoration(
+                                    border: Border(
+                                      right: BorderSide(
+                                        width: 1,
+                                        color: const Color.fromARGB(
+                                            255, 152, 152, 152),
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Text('Edit',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            color: const Color.fromARGB(
+                                                255, 39, 39, 39),
+                                          )),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (isEdit || isAdd)
+                              GestureDetector(
+                                onTap: () => _saveGroup(
+                                    nameController.text,
+                                    descriptionController.text,
+                                    typeController.text,
+                                    parentController.text,
+                                    subGroups,
+                                    isEdit: isEdit),
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 20),
+                                  child: Row(
+                                    children: [
+                                      Text('Save',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            color: const Color.fromARGB(
+                                                255, 39, 39, 39),
+                                          )),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (!isEdit && !isAdd)
+                              GestureDetector(
+                                onTap: () => _deleteGroup(selectedGroupId!),
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(horizontal: 20),
+                                  child: Row(
+                                    children: [
+                                      Text('Delete',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            color: const Color.fromARGB(
+                                                255, 39, 39, 39),
+                                          )),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      )),
+                ),
               ),
             ),
           ),
-
-          if (MediaQuery.of(context).size.width > 800)
-            // Right Pane - Details/Form (Desktop only)
-            Expanded(
-              flex: 3,
-              child: _buildRightPaneContent(),
-            ),
-        ],
-      ),
-    ),
-    if(selectedGroupId != null || rightPaneMode == RightPaneMode.add)
-           Positioned(
-            top: 10,
-                 right: 20,
-                  child: 
-                    SizedBox(
-                                height: 40,
-                                width: isEdit || isAdd ? 80 : 165,
-
-                                child: 
-                               Container(
-                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color.fromARGB(255, 152, 152, 152), width: 1),
-                   ),
-             
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.35),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.white.withOpacity(0.2)),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.08),
-                                blurRadius: 16,
-                                offset: Offset(0, 4),
-                              ),
-                            ],
-                          ),child:
-
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.start,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                    
-                                  children: [
-                                    if(!isEdit && !isAdd)
-                                    GestureDetector(
-                                      onTap: () {
-                                        setState(() {
-                                          rightPaneMode = RightPaneMode.edit;
-                                        });
-                                      },
-                                      child:
-                                    Container(
-                                     padding: EdgeInsets.symmetric(horizontal: 20),
-                                     decoration: BoxDecoration(
-                                      border: Border(right: BorderSide(
-                                        width: 1,
-                                        color: const Color.fromARGB(255, 152, 152, 152),
-                                        
-                                      ),),),
-                                      child:  Row(
-                                        children: [
-                                
-                                          
-                                          Text('Edit',
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                color: const Color.fromARGB(
-                                                    255, 39, 39, 39),
-                                              )),
-                                        ],
-                                      ),
-                                    ),
-                                      ),
-                    if(isEdit || isAdd) 
-                      GestureDetector(
-                          onTap: () => _saveGroup(
-                              nameController.text,
-                              descriptionController.text,
-                              typeController.text,
-                              parentController.text,
-                              subGroups,
-                              isEdit: isEdit),
-                          child:
-                        Container(
-                           padding: EdgeInsets.symmetric(horizontal: 20),
-                         
-                          child:  Row(
-                            children: [
-                 
-                                 
-                              Text('Save',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    color: const Color.fromARGB(
-                                        255, 39, 39, 39),
-                                  )),
-                            ],
-                          ),
-                        ),
-                          ),
-                          
-                  if(!isEdit && !isAdd)
-                     GestureDetector(
-                          onTap: () =>_deleteGroup(selectedGroupId!),
-                          child:
-                        Container(
-                           padding: EdgeInsets.symmetric(horizontal: 20),
-                         
-                          child:  Row(
-                            children: [
-                 
-                                 
-                              Text('Delete',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    color: const Color.fromARGB(
-                                        255, 39, 39, 39),
-                                  )),
-                            ],
-                          ),
-                        ),
-                          ),
-                                
-               ], ),
-                              )
-                            
-                ),
-                ),
-                ),
-                    ),
-                ),
-        
       ],
     );
   }
@@ -975,10 +1018,27 @@ numberOfDots : 4,
       };
 
       if (isEdit && selectedGroupId != null) {
+        final previousData = _loadedGroupData ?? <String, dynamic>{};
+        final changedGroupField = _changedGroupField(previousData, groupData);
         await FirebaseFirestore.instance
             .collection('groups')
             .doc(selectedGroupId)
             .update(groupData);
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.updated,
+          title: 'Group updated',
+          body: 'Group ${groupData['name']} was updated successfully.',
+          source: 'Group Management',
+          payload: {
+            'module': 'group',
+            'entityType': 'Group',
+            'entityName': groupData['name']?.toString(),
+            'identifier': groupData['name']?.toString(),
+            'changedField': changedGroupField.key,
+            'newValue': changedGroupField.value,
+            'entityId': selectedGroupId,
+          },
+        );
         CustomSnackBar.show(
           context,
           message: 'Group Updated successfully!',
@@ -1010,6 +1070,22 @@ numberOfDots : 4,
           }
         }
 
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.created,
+          title: 'Group created',
+          body: 'Group ${groupData['name']} was created successfully.',
+          source: 'Group Management',
+          payload: {
+            'module': 'group',
+            'entityType': 'Group',
+            'entityName': groupData['name']?.toString(),
+            'identifier': groupData['name']?.toString(),
+            'entityId': docRef.id,
+            'primaryDetail': 'Parent group: ${groupData['parentGroup']?.toString().isNotEmpty == true ? groupData['parentGroup'] : 'None'}',
+            'secondaryDetail': 'Type: ${groupData['type']?.toString().isNotEmpty == true ? groupData['type'] : 'Unknown'}',
+          },
+        );
+
         CustomSnackBar.show(
           context,
           message: 'Group Added successfully!',
@@ -1020,6 +1096,7 @@ numberOfDots : 4,
       setState(() {
         rightPaneMode = RightPaneMode.empty;
         selectedGroupId = null;
+        _loadedGroupData = null;
       });
     } catch (e) {
       CustomSnackBar.show(
@@ -1084,6 +1161,18 @@ numberOfDots : 4,
             .collection('groups')
             .doc(groupId)
             .delete();
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.deleted,
+          title: 'Group deleted',
+          body: 'Group $groupId was deleted successfully.',
+          source: 'Group Management',
+          payload: {
+            'module': 'group',
+            'entityType': 'Group',
+            'entityName': groupId,
+            'identifier': groupId,
+          },
+        );
         setState(() {
           rightPaneMode = RightPaneMode.empty;
           selectedGroupId = null;

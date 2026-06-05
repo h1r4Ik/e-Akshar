@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/utils/responsive_utils.dart';
+import 'dart:ui';
+import 'package:loading_animation_widget/loading_animation_widget.dart' ;
 
 class CustomSnackBar {
   static void show(
     BuildContext context, {
     required String message,
     SnackBarType type = SnackBarType.info,
-    Duration duration = const Duration(seconds: 5),
+    Duration duration = const Duration(seconds: 10),
     VoidCallback? onTap,
+    String? actionLabel,
+    VoidCallback? action,
+    Color? foreground,
+    Color? backgroundColor,
   }) {
     final overlay = Overlay.of(context);
     late OverlayEntry overlayEntry;
@@ -19,6 +25,10 @@ class CustomSnackBar {
         type: type,
         duration: duration,
         onTap: onTap,
+        actionLabel: actionLabel,
+        action: action,
+        foreground: foreground,
+        backgroundColor: backgroundColor,
         onDismiss: () {
           overlayEntry.remove();
         },
@@ -49,6 +59,10 @@ class _AnimatedSnackBar extends StatefulWidget {
   final SnackBarType type;
   final Duration duration;
   final VoidCallback? onTap;
+  final String? actionLabel;
+  final VoidCallback? action;
+  final Color? foreground;
+  final Color? backgroundColor;
   final VoidCallback onDismiss;
 
   const _AnimatedSnackBar({
@@ -56,6 +70,10 @@ class _AnimatedSnackBar extends StatefulWidget {
     required this.type,
     required this.duration,
     this.onTap,
+    this.actionLabel,
+    this.action,
+    this.foreground,
+    this.backgroundColor,
     required this.onDismiss,
   });
 
@@ -111,21 +129,6 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
     super.dispose();
   }
 
-  Color _getBackgroundColor() {
-    switch (widget.type) {
-      case SnackBarType.success:
-        return const Color.fromARGB(255, 206, 211, 217);
-      case SnackBarType.error:
-        return const Color.fromARGB(255, 206, 211, 217);
-      case SnackBarType.warning:
-        return const Color.fromARGB(255, 206, 211, 217);
-      case SnackBarType.info:
-        return const Color.fromARGB(255, 206, 211, 217); // Your app theme color
-        case SnackBarType.ai:
-        return const  Color(0xFF8DC6FB);
-    }
-  }
-
   IconData _getIcon() {
     switch (widget.type) {
       case SnackBarType.success:
@@ -136,7 +139,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
         return Icons.info_outline;
       case SnackBarType.info:
         return Icons.info_outline;
-        case SnackBarType.ai:
+      case SnackBarType.ai:
         return Icons.smart_toy_outlined;
     }
   }
@@ -144,8 +147,11 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
   @override
   Widget build(BuildContext context) {
     final isMobile = ResponsiveUtils.isMobile(context);
-    final screenWidth = MediaQuery.of(context).size.width;
     final bottomPadding = MediaQuery.of(context).padding.bottom + 20;
+    final bg =
+        widget.backgroundColor ?? Theme.of(context).cardColor;
+    final Color adaptiveOnSurface = widget.foreground ??
+        (bg.computeLuminance() > 0.5 ? const Color.fromARGB(255, 23, 23, 23) : const Color.fromARGB(255, 246, 246, 246));
 
     return Positioned(
       bottom: bottomPadding,
@@ -155,121 +161,129 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
         position: _slideAnimation,
         child: FadeTransition(
           opacity: _fadeAnimation,
-          child: Material(
-            color: const Color.fromARGB(255, 0, 0, 0),
-            borderRadius: isMobile? BorderRadius.circular(50): BorderRadius.circular(16),
-            child: GestureDetector(
-              onTap: () {
-                widget.onTap?.call();
+          child: GestureDetector(
+            onTap: () {
+              widget.onTap?.call();
+              _controller.reverse().then((_) {
+                widget.onDismiss();
+              });
+            },
+            onHorizontalDragEnd: (details) {
+              if (details.primaryVelocity!.abs() > 500) {
                 _controller.reverse().then((_) {
                   widget.onDismiss();
                 });
-              },
-              onHorizontalDragEnd: (details) {
-                // Swipe to dismiss
-                if (details.primaryVelocity!.abs() > 500) {
-                  _controller.reverse().then((_) {
-                    widget.onDismiss();
-                  });
-                }
-              },
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isMobile ? 12 : 15,
-                  vertical: isMobile ? 20 : 12,
-                ),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      _getBackgroundColor(),
-                      _getBackgroundColor().withOpacity(1),
-                    ],
+              }
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(isMobile ? 10 : 16),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isMobile ? 10 : 15,
+                    vertical: isMobile ? 15 : 12,
                   ),
-             borderRadius: isMobile? BorderRadius.circular(50): BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color.fromARGB(106, 0, 0, 0),
-                      blurRadius: 10,
-                      spreadRadius: 3,
-                      offset: const Offset(0, 4),
+                  decoration: BoxDecoration(
+                    color: bg.withOpacity(0.3),
+                    borderRadius: BorderRadius.circular(isMobile ? 10 : 16),
+                    border: Border.all(
+                      color: adaptiveOnSurface.withOpacity(0.12),
+                      width: 1,
                     ),
-                  ],
-                  border: Border.all(
-                    color:
-                        const Color.fromARGB(255, 27, 27, 27).withOpacity(0.3),
-                    width: 1.5,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    // Icon with animation
-                    TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0.0, end: 1.0),
-                      duration: const Duration(milliseconds: 600),
-                      builder: (context, value, child) {
-                        return Transform.scale(
-                          scale: value,
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: const Color.fromARGB(255, 255, 255, 255)
-                                  .withOpacity(0.8),
-                              shape: BoxShape.circle,
+                  child: Row(
+                    children: [
+                      TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0.0, end: 1.0),
+                        duration: const Duration(milliseconds: 300),
+                        builder: (context, value, child) {
+                          return Transform.scale(
+                            scale: value,
+                            child: Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: adaptiveOnSurface.withOpacity(0.14),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: adaptiveOnSurface.withOpacity(0.16),
+                                ),
+                              ),
+                              child: Icon(
+                                _getIcon(),
+                                color: adaptiveOnSurface,
+                                size: isMobile ? 25 : 22,
+                              ),
                             ),
-                            child: Icon(
-                              _getIcon(),
-                              color: const Color.fromARGB(255, 16, 18, 37),
-                              size: isMobile ? 25 : 22,
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text(
+                          widget.message,
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: adaptiveOnSurface,
+                            fontSize: isMobile ? 15 : 16,
+                            shadows: [
+                              Shadow(
+                                  color: Colors.black.withOpacity(0.6),
+                                  blurRadius: 3),
+                              Shadow(
+                                  color: Colors.white.withOpacity(0.6),
+                                  blurRadius: 2),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (widget.type == SnackBarType.warning &&
+                          widget.message == 'PDF saved to Downloads')
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Icon(
+                            Iconsax.eye,
+                            color: adaptiveOnSurface,
+                            size: 22,
+                          ),
+                        ),
+                      if (widget.actionLabel != null && widget.action != null)
+                        GestureDetector(
+                          onTap: widget.action,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: adaptiveOnSurface.withOpacity(0.3),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: adaptiveOnSurface.withOpacity(0.16),
+                              ),
+                            ),
+                            child: Text(
+                              widget.actionLabel!,
+                              style: TextStyle(
+                                color: adaptiveOnSurface,
+                                fontSize: 14,
+                                fontFamily: 'Roboto',
+                              ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 16),
-                    // Message
-                    Expanded(
-                      child: Text(
-                        widget.message,
-                        style: TextStyle(
-                          color: const Color.fromARGB(255, 16, 18, 37),
-                          fontSize: isMobile ? 15 : 15,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.3,
                         ),
-                      ),
-                    ),
-                    if (SnackBarType == SnackBarType.warning &&
-                        widget.message == 'PDF saved to Downloads')
-                      Expanded(
-                        child: Icon(
-                          Iconsax.eye,
-                          color: const Color.fromARGB(255, 16, 18, 37),
-                          size: 22,
-                        ),
-                      ),
+                      if (widget.actionLabel == null && widget.action == null)
 
-                    // Close button
-                    GestureDetector(
-                      onTap: () {
-                        _controller.reverse().then((_) {
-                          widget.onDismiss();
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: const Color.fromARGB(255, 255, 255, 255)
-                              .withOpacity(0.8),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.close,
-                          color: const Color.fromARGB(255, 16, 18, 37),
-                          size: isMobile ? 20 : 16,
+                      GestureDetector(
+                        onTap: () {
+                          _controller.reverse().then((_) {
+                            widget.onDismiss();
+                          });
+                        },
+                        child: LoadingAnimationWidget.dotsTriangle(
+                          color: adaptiveOnSurface,
+                          size: isMobile ? 20 : 18,
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

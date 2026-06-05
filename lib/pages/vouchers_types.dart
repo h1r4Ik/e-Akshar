@@ -1,10 +1,10 @@
 import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/widget/snackbar.dart';
-import 'package:e_akshar/widget/widget_support.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:jumping_dot/jumping_dot.dart';
+import 'package:e_akshar/widget/shimmer_skeleton.dart';
 
 enum RightPaneMode { empty, details, add, edit }
 
@@ -26,6 +26,7 @@ class _VoucherTypeState extends State<VoucherType> {
   final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
   bool _showVoucherSearch = false;
+  late FocusNode _searchFocusNode;
 
   // form controller
   final TextEditingController nameController = TextEditingController();
@@ -38,6 +39,7 @@ class _VoucherTypeState extends State<VoucherType> {
         rightPaneMode = RightPaneMode.add;
       });
     }
+    _searchFocusNode = FocusNode();
   }
 
   bool get _isMobile => MediaQuery.of(context).size.width <= 800;
@@ -71,6 +73,7 @@ class _VoucherTypeState extends State<VoucherType> {
   @override
   void dispose() {
     searchController.dispose();
+    _searchFocusNode.dispose();
     nameController.dispose();
     super.dispose();
   }
@@ -121,13 +124,13 @@ class _VoucherTypeState extends State<VoucherType> {
             width: 160,
             child: Text(
               '$label:',
-              style: AppWidget
-                  .settingTextFieldStyle()
-                  .copyWith(color: const Color.fromARGB(255, 22, 22, 22)),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium,
             ),
           ),
           Expanded(
-            child: Text(value, style: AppWidget.lightTextFieldStyle()),
+            child: Text(value, style: Theme.of(context).textTheme.bodyLarge),
           ),
         ],
       ),
@@ -147,11 +150,13 @@ class _VoucherTypeState extends State<VoucherType> {
       children: [
         Text(
           isEdit ? 'Edit Voucher Type' : 'Add New Voucher Type',
-          style: AppWidget.headerTextFieldStyle(),
+          style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 20),
         TextField(
           controller: nameController,
+                           style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
           decoration: const InputDecoration(
             labelText: 'Voucher Type',
             border: OutlineInputBorder(),
@@ -167,14 +172,14 @@ class _VoucherTypeState extends State<VoucherType> {
         return _emptyState();
       case RightPaneMode.add:
         return Container(
-          color: const Color(0xFFF8FAFF),
+          color:Theme.of(context).scaffoldBackgroundColor,
           padding: const EdgeInsets.all(20),
           child: _buildVoucherForm(isEdit: false),
         );
       case RightPaneMode.edit:
         if (selectedVoucherId == null) return _emptyState();
         return Container(
-          color: const Color(0xFFF8FAFF),
+          color:Theme.of(context).scaffoldBackgroundColor,
           padding: const EdgeInsets.all(20),
           child: _buildVoucherForm(isEdit: true),
         );
@@ -187,12 +192,30 @@ class _VoucherTypeState extends State<VoucherType> {
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return Center(
-                child: JumpingDots(
-                  color: Colors.grey,
-                  numberOfDots: 4,
-                  innerPadding: 4,
-                ),
+              return ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: 6,
+                itemBuilder: (context, index) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        ShimmerCircle(size: 40),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ShimmerSkeleton.rect(height: 12),
+                              const SizedBox(height: 8),
+                              ShimmerSkeleton.rect(height: 10),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               );
             }
 
@@ -204,7 +227,7 @@ class _VoucherTypeState extends State<VoucherType> {
             final voucher = snapshot.data!.data() as Map<String, dynamic>;
 
             return Container(
-              color: const Color(0xFFF8FAFF),
+              color: Theme.of(context).scaffoldBackgroundColor,
               padding: isMobile
                   ? const EdgeInsets.symmetric(horizontal: 5, vertical: 5)
                   : const EdgeInsets.all(30),
@@ -214,7 +237,7 @@ class _VoucherTypeState extends State<VoucherType> {
                   if (!isMobile)
                     Text(
                       'Voucher Details',
-                      style: AppWidget.headerTextFieldStyle(),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                   const SizedBox(height: 20),
                   _buildDetailRow('Name', voucher['name'] ?? 'N/A'),
@@ -240,12 +263,30 @@ class _VoucherTypeState extends State<VoucherType> {
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Center(
-            child: JumpingDots(
-              color: Colors.grey,
-              numberOfDots: 4,
-              innerPadding: 4,
-            ),
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: 6,
+            itemBuilder: (context, index) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    ShimmerCircle(size: 40),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ShimmerSkeleton.rect(height: 12),
+                          const SizedBox(height: 8),
+                          ShimmerSkeleton.rect(height: 10),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           );
         }
 
@@ -272,7 +313,7 @@ class _VoucherTypeState extends State<VoucherType> {
         }).toList();
 
         return ListView.builder(
-          padding: const EdgeInsets.only(top: 0, bottom: 20),
+          padding: const EdgeInsets.only(top: 20, bottom: 20),
           itemCount: filteredDocs.length,
           itemBuilder: (context, index) {
             final doc = filteredDocs[index];
@@ -281,24 +322,25 @@ class _VoucherTypeState extends State<VoucherType> {
 
             return Container(
               margin: isMobile
-                  ? const EdgeInsets.only(bottom: 10, left: 16, right: 16)
+                  ? const EdgeInsets.only(bottom: 10, left: 16, right: 16,)
                   : const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? const Color.fromARGB(130, 227, 242, 253)
-                    : Colors.white,
-                borderRadius:
-                    isMobile ? BorderRadius.circular(25) : BorderRadius.circular(8),
+                    ? Theme.of(context).secondaryHeaderColor
+                    : Theme.of(context).cardColor,
+                borderRadius: isMobile
+                    ? BorderRadius.circular(25)
+                    : BorderRadius.circular(8),
                 border: Border.all(
-                  color: Colors.grey.shade300,
+                  color: Theme.of(context).secondaryHeaderColor,
                   width: 1,
                 ),
               ),
               child: ListTile(
                 title: Text(
                   data['name'] ?? 'Unnamed Voucher',
-                  style: const TextStyle(
-                    color: Colors.black,
+                  style: TextStyle(
+                    color: Theme.of(context).textTheme.bodySmall?.color,
                   ),
                 ),
                 onTap: () {
@@ -656,8 +698,9 @@ class _VoucherTypeState extends State<VoucherType> {
                   });
                 },
               ),
-              title: const Text('Voucher Details'),
-              backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+              title: Text('Voucher Details',style: TextStyle(color: Theme.of(context).appBarTheme.titleTextStyle?.color),),
+              backgroundColor:Theme.of(context).appBarTheme.backgroundColor,
+              
             ),
             body: SingleChildScrollView(
               child: Padding(
@@ -674,46 +717,57 @@ class _VoucherTypeState extends State<VoucherType> {
     // Mobile main list view, or desktop main layout
     if (isMobile) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('Voucher Types'),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.search),
-              onPressed: () {
-                setState(() => _showVoucherSearch = !_showVoucherSearch);
-              },
-            ),
-            IconButton(
-              onPressed: () {
-                _clearFormFields();
-                setState(() {
-                  rightPaneMode = RightPaneMode.add;
-                });
-              },
-              icon: const Icon(Iconsax.add),
-            ),
-          ],
-        ),
+          appBar: AppBar(
+            title: _showVoucherSearch
+                ? TextField(
+                    controller: searchController,
+                    focusNode: _searchFocusNode,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface,fontSize: 17),
+                    decoration: InputDecoration(
+                      hintText: 'Search voucher type',
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      
+                    ),
+                    onChanged: (value) => setState(() => searchQuery = value.toLowerCase()),
+                  )
+                : const Text('Voucher Types'),
+            actions: [
+              IconButton(
+                icon: Icon(_showVoucherSearch ? Icons.close : Icons.search),
+                onPressed: () {
+                  final willShow = !_showVoucherSearch;
+                  setState(() {
+                    _showVoucherSearch = willShow;
+                    if (!willShow) {
+                      searchController.clear();
+                      searchQuery = '';
+                    }
+                  });
+                  if (willShow) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      _searchFocusNode.requestFocus();
+                    });
+                  } else {
+                    _searchFocusNode.unfocus();
+                  }
+                },
+              ),
+              IconButton(
+                onPressed: () {
+                  _clearFormFields();
+                  setState(() {
+                    rightPaneMode = RightPaneMode.add;
+                  });
+                },
+                icon: const Icon(Iconsax.add),
+              ),
+            ],
+          ),
         body: Column(
           children: [
-            if (_showVoucherSearch)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: TextField(
-                  controller: searchController,
-                  onChanged: (value) {
-                    setState(() {
-                      searchQuery = value.toLowerCase();
-                    });
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Search voucher type',
-                    border: OutlineInputBorder(
-                                      borderRadius: _isMobile? BorderRadius.circular(25) : BorderRadius.circular(8) ,
-                    ),
-                  ),
-                ),
-              ),
+                    
             Expanded(child: _buildVoucherList()),
           ],
         ),
@@ -729,7 +783,7 @@ class _VoucherTypeState extends State<VoucherType> {
               Expanded(
                 flex: 2,
                 child: Container(
-                  color: Colors.white,
+                  color: Theme.of(context).scaffoldBackgroundColor,
                   child: Column(
                     children: [
                       Container(
@@ -744,15 +798,16 @@ class _VoucherTypeState extends State<VoucherType> {
                           children: [
                             Text(
                               'Voucher Types',
-                              style: AppWidget.boldTextFieldStyle(),
+                                                           style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)
+,
                             ),
                             Row(
                               children: [
                                 IconButton(
                                   icon: const Icon(Icons.search),
                                   onPressed: () {
-                                    setState(() =>
-                                        _showVoucherSearch = !_showVoucherSearch);
+                                    setState(() => _showVoucherSearch =
+                                        !_showVoucherSearch);
                                   },
                                 ),
                                 IconButton(
@@ -766,8 +821,7 @@ class _VoucherTypeState extends State<VoucherType> {
                                     Iconsax.add,
                                     size: 28,
                                   ),
-                                  color:
-                                      const Color.fromARGB(255, 45, 45, 45),
+                                  color: const Color.fromARGB(255, 45, 45, 45),
                                 ),
                               ],
                             ),
@@ -779,6 +833,8 @@ class _VoucherTypeState extends State<VoucherType> {
                           padding: const EdgeInsets.all(16),
                           child: TextField(
                             controller: searchController,
+                                    style: TextStyle(color: Theme.of(context).colorScheme.primary),
+
                             onChanged: (value) {
                               setState(() {
                                 searchQuery = value.toLowerCase();
@@ -787,7 +843,9 @@ class _VoucherTypeState extends State<VoucherType> {
                             decoration: InputDecoration(
                               hintText: 'Search voucher type',
                               border: OutlineInputBorder(
-                                                borderRadius: _isMobile? BorderRadius.circular(25) : BorderRadius.circular(8) ,
+                                borderRadius: _isMobile
+                                    ? BorderRadius.circular(25)
+                                    : BorderRadius.circular(8),
                               ),
                             ),
                           ),

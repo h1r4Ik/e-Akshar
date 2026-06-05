@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
-import 'package:e_akshar/widget/widget_support.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/widget/snackbar.dart';
+import 'package:e_akshar/services/app_notification_service.dart';
 import '../services/receipt_pdf_service.dart'; // Adjust path
 import 'package:jumping_dot/jumping_dot.dart';
+import 'package:e_akshar/widget/shimmer_skeleton.dart';
+import 'package:iconsax/iconsax.dart';
+import 'package:dropdown_search/dropdown_search.dart';
 import 'dart:ui';
 
 class AddReceipt extends StatefulWidget {
@@ -52,9 +55,17 @@ class _AddReceiptState extends State<AddReceipt> {
   bool _isLoadingBills = false;
   TextEditingController? _autocompleteController;
   String billAmount = '0';
+  String billParty = '';
   double _ledgerOutstandingBalance = 0;
 
   bool get isEditMode => widget.receiptId != null;
+
+  double _asDouble(dynamic value) {
+    if (value == null) return 0.0;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value.trim()) ?? 0.0;
+    return 0.0;
+  }
 
   @override
   void initState() {
@@ -93,14 +104,16 @@ class _AddReceiptState extends State<AddReceipt> {
     });
   }
 
-  String _formatUpdatedAt() {
-    try {
-      final dt = updatedAt.toDate();
-      return DateFormat('dd/MM/yyyy HH:mm').format(dt);
-    } catch (e) {
-      return DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now());
-    }
+ String _formatUpdatedAt() {
+  try {
+    final dt = DateTime.parse(updatedAt.toString());
+
+    return DateFormat('dd/MM/yyyy hh:mm a').format(dt);
+    // Example: 29/05/2026 03:45 PM
+  } catch (e) {
+    return DateFormat('dd/MM/yyyy hh:mm a').format(DateTime.now());
   }
+}
 
   Future<void> _selectUpdatedAt() async {
     final initial = updatedAt.toDate();
@@ -129,6 +142,16 @@ class _AddReceiptState extends State<AddReceipt> {
       updatedAt = Timestamp.fromDate(combined);
       _updatedAtController.text = _formatUpdatedAt();
     });
+  }
+
+  void _syncUpdatedAtFromController() {
+    try {
+      final parsed = DateFormat('dd/MM/yyyy hh:mm a')
+          .parseStrict(_updatedAtController.text.trim());
+      updatedAt = Timestamp.fromDate(parsed);
+    } catch (e) {
+      debugPrint('Invalid updatedAt value: $e');
+    }
   }
 
   static String formatCityPinState({
@@ -162,9 +185,13 @@ class _AddReceiptState extends State<AddReceipt> {
             'pin': data['pin']?.toString() ?? '',
             'state': data['state']?.toString() ?? '',
             'parentFolder': data['parentFolder']?.toString() ?? 'Uncategorized',
-            'openingBalance': (data['openingBalance'] ?? 0).toDouble(),
+            'openingBalance': _asDouble(data['openingBalance']),
           };
-        }).toList();
+        }).toList()
+          ..sort((a, b) => (a['name'] ?? '')
+              .toString()
+              .toLowerCase()
+              .compareTo((b['name'] ?? '').toString().toLowerCase()));
         _isLoadingClients = false;
       });
     } catch (e) {
@@ -276,7 +303,7 @@ class _AddReceiptState extends State<AddReceipt> {
       // Calculate outstanding per bill
       final billsData = <Map<String, dynamic>>[];
       double totalOutstanding =
-          (ledger['openingBalance'] as num?)?.toDouble() ?? 0;
+          _asDouble(ledger['openingBalance']);
 
       for (var billDoc in billsSnapshot.docs) {
         final bill = billDoc.data();
@@ -285,10 +312,25 @@ class _AddReceiptState extends State<AddReceipt> {
 
         // Check if this bill has any receipts
         double paidAmount = 0;
+        Timestamp? latestTransactionAt;
         for (var receiptDoc in receiptsSnapshot.docs) {
           final receipt = receiptDoc.data();
           if (receipt['billId']?.toString() == billDoc.id) {
-            paidAmount += ((receipt['amount'] as num?)?.toDouble() ?? 0);
+            paidAmount += _asDouble(receipt['amount']);
+
+            final receiptUpdatedAt = receipt['updatedAt'];
+            final receiptCreatedAt = receipt['createdAt'];
+            final candidateTimestamp = receiptUpdatedAt is Timestamp
+                ? receiptUpdatedAt
+                : receiptCreatedAt is Timestamp
+                    ? receiptCreatedAt
+                    : null;
+
+            if (candidateTimestamp != null &&
+                (latestTransactionAt == null ||
+                    candidateTimestamp.compareTo(latestTransactionAt) > 0)) {
+              latestTransactionAt = candidateTimestamp;
+            }
           }
         }
 
@@ -300,11 +342,100 @@ class _AddReceiptState extends State<AddReceipt> {
             'date': bill['date']?.toString() ?? '',
             'amount': billAmount,
             'paid': paidAmount,
+            'party': bill['party']?.toString() ?? '',
             'outstanding': outstanding,
+            'createdAt': bill['createdAt'] is Timestamp
+                ? bill['createdAt'] as Timestamp
+                : bill['updatedAt'] is Timestamp
+                    ? bill['updatedAt'] as Timestamp
+                    : null,
+            'hasRecentActivity': latestTransactionAt != null,
+            'latestTransactionAt': latestTransactionAt ??
+                (bill['updatedAt'] is Timestamp
+                    ? bill['updatedAt'] as Timestamp
+                    : bill['createdAt'] is Timestamp
+                        ? bill['createdAt'] as Timestamp
+                        : null),
           });
           totalOutstanding += outstanding;
         }
       }
+
+      if (isEditMode && _selectedBillId.isNotEmpty) {
+        final alreadyIncluded = billsData.any((bill) =>
+            (bill['id']?.toString() ?? '') == _selectedBillId);
+        if (!alreadyIncluded) {
+          Map<String, dynamic>? selectedBill;
+          String selectedBillDocId = _selectedBillId;
+
+          for (final doc in billsSnapshot.docs) {
+            if (doc.id == _selectedBillId) {
+              selectedBill = doc.data();
+              break;
+            }
+          }
+
+          if (selectedBill == null) {
+            final doc = await FirebaseFirestore.instance
+                .collection('bills')
+                .doc(_selectedBillId)
+                .get();
+            if (doc.exists) {
+              selectedBill = doc.data();
+            }
+          }
+
+          if (selectedBill == null) {
+            debugPrint(' Selected bill not found: $_selectedBillId');
+          } else {
+          final selectedBillAmount =
+              double.tryParse(selectedBill['grandTotal']?.toString() ?? '0') ?? 0;
+          billsData.add({
+            'id': selectedBillDocId,
+            'billNo': selectedBill['billNo']?.toString() ?? 'N/A',
+            'date': selectedBill['date']?.toString() ?? '',
+            'amount': selectedBillAmount,
+            'paid': selectedBillAmount,
+            'outstanding': 0.0,
+            'createdAt': selectedBill['createdAt'] is Timestamp
+                ? selectedBill['createdAt'] as Timestamp
+                : selectedBill['updatedAt'] is Timestamp
+                    ? selectedBill['updatedAt'] as Timestamp
+                    : null,
+            'hasRecentActivity': true,
+            'latestTransactionAt': selectedBill['updatedAt'] is Timestamp
+                ? selectedBill['updatedAt'] as Timestamp
+                : selectedBill['createdAt'] is Timestamp
+                    ? selectedBill['createdAt'] as Timestamp
+                    : null,
+            'isSelectedClosed': true,
+          });
+          }
+        }
+      }
+
+      billsData.sort((a, b) {
+        final aLatest = a['latestTransactionAt'] as Timestamp?;
+        final bLatest = b['latestTransactionAt'] as Timestamp?;
+        final aCreated = a['createdAt'] as Timestamp?;
+        final bCreated = b['createdAt'] as Timestamp?;
+
+        final aHasTransaction = aLatest != null;
+        final bHasTransaction = bLatest != null;
+
+        if (aHasTransaction && bHasTransaction) {
+          return bLatest.compareTo(aLatest);
+        }
+
+        if (aHasTransaction != bHasTransaction) {
+          return aHasTransaction ? -1 : 1;
+        }
+
+        if (aCreated == null && bCreated == null) return 0;
+        if (aCreated == null) return 1;
+        if (bCreated == null) return -1;
+        return aCreated.compareTo(bCreated);
+      });
 
       setState(() {
         _pendingBills = billsData;
@@ -334,9 +465,6 @@ class _AddReceiptState extends State<AddReceipt> {
     _amountController.text = data['amount']?.toString() ?? '';
     _remarksController.text = data['remarks'] ?? '';
     _selectedReceiptMode = data['receiptMode'] ?? 'Cash';
-    updatedAt = data['updatedAt'] ?? Timestamp.now();
-    // Keep the editable controller in sync when loading existing data
-    _updatedAtController.text = _formatUpdatedAt();
     _selectedParentFolder = data['parentFolder'] ?? 'Uncategorized';
     _selectedBillId = data['billId'] ?? '';
   }
@@ -377,6 +505,7 @@ class _AddReceiptState extends State<AddReceipt> {
 
     try {
       final amount = double.parse(_amountController.text);
+      _syncUpdatedAtFromController();
       String billRefNo = 'General Receipt (No Bill)';
 
       if (_selectedBillId.isNotEmpty) {
@@ -384,7 +513,8 @@ class _AddReceiptState extends State<AddReceipt> {
             _pendingBills.where((b) => b['id'] == _selectedBillId).toList();
         if (matchingBill.isNotEmpty) {
           billRefNo = matchingBill.first['billNo']?.toString() ?? 'N/A';
-          billAmount = matchingBill.first['billAmount']?.toString() ?? '0';
+          billAmount = matchingBill.first['amount']?.toString() ?? '0';
+          billParty = matchingBill.first['party']?.toString() ?? '';
         }
       }
 
@@ -392,6 +522,7 @@ class _AddReceiptState extends State<AddReceipt> {
         'receiptNo': _voucherNoController.text,
         'date': _dateController.text,
         'ledgerId': _selectedLedgerId,
+        'party': billParty,
         'clientName': _clientNameController.text,
         'clientGstin': _clientGstinController.text,
         'clientAddress': _clientAddressController.text,
@@ -416,12 +547,48 @@ class _AddReceiptState extends State<AddReceipt> {
             .doc(widget.receiptId)
             .update(receiptData);
         receiptDocId = widget.receiptId!;
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.updated,
+          title: 'Receipt updated',
+          body: 'Receipt ${receiptData['receiptNo']} was updated successfully.',
+          source: 'Receipt Voucher',
+          payload: {
+            'module': 'voucher',
+            'entityType': 'Receipt',
+            'entityName': receiptData['receiptNo']?.toString(),
+            'identifier': receiptData['receiptNo']?.toString(),
+            'partyName': receiptData['clientName']?.toString(),
+            'primaryDetail': '₹$amount',
+            'secondaryDetail': receiptData['date']?.toString() ?? '',
+            'collection': 'receipts',
+            'voucherType': 'Receipt',
+            'voucherId': receiptDocId,
+          },
+        );
       } else {
         receiptData['createdAt'] = DateTime.now();
         final docRef = await FirebaseFirestore.instance
             .collection('receipts')
             .add(receiptData);
         receiptDocId = docRef.id;
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.created,
+          title: 'Receipt created',
+          body: 'Receipt ${receiptData['receiptNo']} was created successfully.',
+          source: 'Receipt Voucher',
+          payload: {
+            'module': 'voucher',
+            'entityType': 'Receipt',
+            'entityName': receiptData['receiptNo']?.toString(),
+            'identifier': receiptData['receiptNo']?.toString(),
+            'partyName': receiptData['clientName']?.toString(),
+            'primaryDetail': '₹$amount',
+            'secondaryDetail': receiptData['date']?.toString() ?? '',
+            'collection': 'receipts',
+            'voucherType': 'Receipt',
+            'voucherId': receiptDocId,
+          },
+        );
       }
 
       // Generate + Upload PDF
@@ -519,6 +686,8 @@ class _AddReceiptState extends State<AddReceipt> {
 
   @override
   Widget build(BuildContext context) {
+        bool isMobile =  MediaQuery.of(context).size.width <= 600;
+
     return Shortcuts(
       shortcuts: <LogicalKeySet, Intent>{
         LogicalKeySet(LogicalKeyboardKey.enter): const NextFocusIntent(),
@@ -545,36 +714,39 @@ class _AddReceiptState extends State<AddReceipt> {
         child: Focus(
           autofocus: true,
           child: Scaffold(
-            backgroundColor: const Color(0xFFf9fdff),
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             // appBar: AppBar(
             //   title: Text(
             //     isEditMode ? 'Edit Payment' : 'Payment Receipt',
-            //     style: AppWidget.boldTextFieldStyle(),
+            //     style: Theme.of(context).textTheme.titleLarge,
             //   ),
-            //   backgroundColor: Colors.white,
+            //   backgroundColor: Theme.of(context).colorScheme.surface,
             //   elevation: 0,
             // ),
             body: Stack(
               children: [
                 SingleChildScrollView(
                   child: Container(
-                    margin: const EdgeInsets.only(
+                   margin: isMobile? const EdgeInsets.only(
+                        left: 10, right: 10):
+                        const EdgeInsets.only(
                         top: 50, left: 20, right: 20, bottom: 16),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Theme.of(context).scaffoldBackgroundColor,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFF8DC6FB),
+                    border:  isMobile?Border.all(width: 0): Border.all(
+                        color: Theme.of(context).colorScheme.secondary,
                         width: 1.5,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.grey.withOpacity(0.15),
-                          blurRadius: 8,
-                          spreadRadius: 2,
-                        ),
-                      ],
+                      
+                      // boxShadow: [
+                      //   BoxShadow(
+                      //     color: Theme.of(context).shadowColor,
+                      //     blurRadius: 8,
+                      //     spreadRadius: 2,
+                      //   ),
+                      // ],
                     ),
                     child: Form(
                       key: _formKey,
@@ -584,55 +756,107 @@ class _AddReceiptState extends State<AddReceipt> {
                           // Voucher Number & Date
                           Row(
                             children: [
-                              Expanded(
-                                child: _buildTextField(
+                                SizedBox(
+                        width: isMobile ? 140 : 180,
+                        child: 
+                               Column(
+                            children: [
+                               Align(
+                                alignment: Alignment.centerLeft,
+                                
+                                child: Text('No.', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
+                              ),),
+                              const SizedBox(height: 6),
+                          _buildTextField(
                                   controller: _voucherNoController,
-                                  label: 'Voucher No.',
+                                  label: '',
                                   validator: (v) => v?.isEmpty ?? true
                                       ? 'Enter voucher no.'
                                       : null,
                                 ),
-                              ),
+                              
+                            ],),
+                                ),
                               const SizedBox(width: 12),
-                              Expanded(
-                                child: _buildTextField(
+                              Expanded(child: 
+                                 SizedBox(
+                                   child: 
+                               Column(
+                            children: [
+                               Align(
+                                alignment: Alignment.centerLeft,
+                                
+                                child: Text('Date', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
+                              ),),
+                              const SizedBox(height: 6),
+                            _buildTextField(
                                   controller: _dateController,
-                                  label: 'Date',
+                                  label: '',
                                   readOnly: false,
-                                  suffixIcon: const Icon(Icons.calendar_today),
+                                  suffixIcon: Icon(Iconsax.calendar, size: 22, color: Theme.of(context).iconTheme.color),
                                   onTap: _selectDate,
                                   validator: (v) =>
                                       v?.isEmpty ?? true ? 'Select date' : null,
                                 ),
-                              ),
+                              
                             ],
                           ),
+                                 )
+                          ),],
+                          ),
+                         
                           const SizedBox(height: 16),
                           // Editable Receipt generated at (date + time) used for PDF
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _updatedAtController,
-                                  decoration: InputDecoration(
-                                    labelText: 'Receipt Generation time',
-                                    filled: true,
-                                    fillColor: const Color(0xFFEFEFEF),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                      borderSide: const BorderSide(
-                                        color: Color(0xFF8DC6FB),
-                                        width: 1.0,
+                       
+                              SizedBox(
+                                child: Column(
+                                  children: [
+                                     Align(
+                                alignment: Alignment.centerLeft,
+                                
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      'Generated At',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
                                       ),
-                                    ),
-                                    suffixIcon: IconButton(
-                                      icon: const Icon(Icons.calendar_today),
-                                      onPressed: _selectUpdatedAt,
+                                ),
+                                  const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    '*',
+                                    style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.error,
+                                      fontSize: 14,
                                     ),
                                   ),
+                                ),],),
+                                     ),
+                                 const SizedBox(height: 6),
+                             TextFormField(
+                                   style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                                  controller: _updatedAtController,
+                                  decoration: InputDecoration(
+                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
+                            ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
+                            filled: true,
+                            suffixIcon: Icon(Iconsax.clock, size: 22, color: Theme.of(context).iconTheme.color
+                            ),
+                             focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.secondary,
+                          width: 0.5,
+                          )
+                      ),
+                            fillColor: Theme.of(context).cardColor,
+                          ),
                                   onFieldSubmitted: (value) {
                                     try {
-                                      final dt = DateFormat('dd/MM/yyyy HH:mm')
+                                      final dt = DateFormat('dd/MM/yyyy')
                                           .parseStrict(value);
                                       setState(() {
                                         updatedAt = Timestamp.fromDate(dt);
@@ -642,92 +866,239 @@ class _AddReceiptState extends State<AddReceipt> {
                                     }
                                   },
                                 ),
+                            ],),
                               ),
-                            ],
-                          ),
+
 
                           const SizedBox(height: 16),
 
                           //  ledger AUTOCOMPLETE (Auto-fetch details)
                           _isLoadingClients
                               ? Center(
-                                  child: JumpingDots(
-                                  color: Colors.grey,
-                                  numberOfDots: 4,
-                                  innerPadding: 4,
-                                ))
-                              : Autocomplete<Map<String, dynamic>>(
-                                  optionsBuilder:
-                                      (TextEditingValue textEditingValue) {
-                                    if (textEditingValue.text.isEmpty) {
-                                      return const Iterable.empty();
-                                    }
-                                    final query =
-                                        textEditingValue.text.toLowerCase();
-                                    return _ledgers.where((ledger) {
-                                      final name = ledger['name']
-                                          .toString()
-                                          .toLowerCase();
-                                      return name.contains(query);
-                                    });
-                                  },
-                                  displayStringForOption: (option) =>
-                                      option['name'].toString(),
-                                  fieldViewBuilder: (context,
-                                      textEditingController,
-                                      focusNode,
-                                      onFieldSubmitted) {
-                                    if (_autocompleteController == null) {
-                                      _autocompleteController =
-                                          textEditingController;
-                                      if (!isEditMode) {
-                                        _autocompleteController!
-                                            .addListener(() {
-                                          _clientNameController.text =
-                                              _autocompleteController!.text;
-                                        });
-                                      }
-                                    }
-                                    return _buildTextField(
-                                      controller: isEditMode
-                                          ? _clientNameController
-                                          : textEditingController,
-                                      label: 'Name',
-                                      focusNode: focusNode,
-                                      validator: (v) => v?.isEmpty ?? true
-                                          ? 'Select Ledger'
-                                          : null,
-                                    );
-                                  },
-                                  onSelected: (selection) {
-                                    _onLedgerSelected(selection);
-                                    _clientNameController.text =
-                                        selection['name']?.toString() ?? '';
-                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8.0),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        ShimmerCircle(size: 28),
+                                        const SizedBox(width: 8),
+                                        SizedBox(width: 160, child: ShimmerSkeleton.rect(height: 12)),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              :   SizedBox(child:
+                            Column(
+                              children: [
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child:
+                                Row(
+                                  children: [
+                                    Text(
+                                      'Ledger Name',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),
                                 ),
+                                  const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    '*',
+                                    style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.error,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),],),),
+                      const SizedBox(height: 6),  DropdownSearch<Map<String, dynamic>>(
+                            items: _ledgers,
+                            itemAsString: (ledger) =>
+                                ledger['name']?.toString() ?? '',
+                            selectedItem: _selectedLedgerId.isEmpty
+                                ? null
+                                : (() {
+                                    try {
+                                      return _ledgers.firstWhere(
+                                        (l) =>
+                                            (l['id']?.toString() ?? '') ==
+                                            _selectedLedgerId,
+                                      );
+                                    } catch (_) {
+                                      return null;
+                                    }
+                                  })(),
+                            compareFn: (a, b) =>
+                                (a['id']?.toString() ?? '') ==
+                                (b['id']?.toString() ?? ''),
+                            dropdownBuilder: (context, selectedItem) {
+                              final text = (selectedItem == null)
+                                  ? 'Select Ledger'
+                                  : (selectedItem['name']?.toString() ?? '');
+                              return Text(
+                                text,
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                  fontSize: 13,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              );
+                            },
+                            dropdownDecoratorProps: DropDownDecoratorProps(
+                              baseStyle: TextStyle(
+                                color:
+                                    Theme.of(context).colorScheme.onSurface,
+                                fontSize: 13,
+                              ),
+                              dropdownSearchDecoration: InputDecoration(
+                                contentPadding:
+                                    const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 0,
+                                ),
+                                filled: true,
+                                fillColor: Theme.of(context).cardColor,
+                                hintText: 'Select supplier',
+                                hintStyle: TextStyle(
+                                  color: Theme.of(context).hintColor,
+                                ),
+                                border: const OutlineInputBorder(
+                                  borderRadius:
+                                      BorderRadius.all(Radius.circular(10)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: const BorderRadius.all(
+                                    Radius.circular(10),
+                                  ),
+                                  borderSide: BorderSide(
+                                    color: Theme.of(context)
+                                        .secondaryHeaderColor,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .secondary,
+                                    width: 0.5,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            popupProps: PopupProps.menu(
+                              showSearchBox: true,
+                              menuProps: MenuProps(
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .surface,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              searchFieldProps: TextFieldProps(
+                                autofocus: true,
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
+                                  fontSize: 13,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: 'Search supplier',
+                                  hintStyle: TextStyle(
+                                    color: Theme.of(context).hintColor,
+                                  ),
+                                ),
+                              ),
+                              itemBuilder: (context, item, isSelected) {
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    item['name']?.toString() ?? '',
+                                    style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            validator: (ledger) =>
+                                ledger == null ? 'Select supplier' : null,
+                            onChanged: (ledger) async {
+                              if (ledger == null) {
+                                setState(() {
+                                  _selectedLedgerId = '';
+                                  _selectedParentFolder = 'Uncategorized';
+                                  _clientNameController.clear();
+                                  _clientGstinController.clear();
+                                  _clientAddressController.clear();
+                                  _clientCityController.clear();
+                                  _clientPinController.clear();
+                                  _clientStateController.clear();
+                                  _clientCPSController.clear();
+                                  _selectedBillId = '';
+                                  _ledgerOutstandingBalance = 0;
+                                  _pendingBills.clear();
+                                });
+                                return;
+                              }
+
+                              await _onLedgerSelected(ledger);
+                            },
+                          ),
+                              ],),),
                           const SizedBox(height: 16),
 
                           //  AUTO-POPULATED FIELDS
                           Row(
                             children: [
-                              Expanded(
-                                child: _buildTextField(
+                               Expanded(
+                          child:
+                               SizedBox(child:
+                            Column(
+                              children: [
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child:
+                                Text('GSTIN',style:  Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),),),
+                      const SizedBox(height: 6), 
+                       
+                             _buildTextField(
                                   controller: _clientGstinController,
                                   label: 'GSTIN',
                                   readOnly: true,
                                 ),
-                              ),
+                              ],),),
+                        ),
                               const SizedBox(width: 12),
-                              if (MediaQuery.of(context).size.width > 600)
+                              if (MediaQuery.of(context).size.width >= 600)
                                 Expanded(
-                                  child: Container(
+                                  child:  SizedBox(child:
+                            Column(
+                              children: [
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child:
+                                Text('GSTIN',style:  Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),),),
+                      const SizedBox(height: 6), 
+                                   Container(
                                     padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEBF5FB),
+                                        color: Theme.of(context)
+                                          .cardColor,
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
-                                        color:
-                                            const Color.fromARGB(255, 0, 0, 0),
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface,
                                       ),
                                     ),
                                     child: Row(
@@ -738,8 +1109,7 @@ class _AddReceiptState extends State<AddReceipt> {
                                       children: [
                                         Text(
                                           'Outstanding Balance',
-                                          style: AppWidget.lightTextFieldStyle()
-                                              .copyWith(
+                                          style: Theme.of(context).textTheme.titleMedium ?.copyWith(
                                             fontSize: 13,
                                           ),
                                         ),
@@ -747,100 +1117,139 @@ class _AddReceiptState extends State<AddReceipt> {
                                           isEditMode
                                               ? '₹ ${_ledgerOutstandingBalance.toDouble()}'
                                               : '₹ ${_ledgerOutstandingBalance.toStringAsFixed(2)}',
-                                          style: AppWidget.boldTextFieldStyle()
-                                              .copyWith(
-                                            color: Color(0xFF1E3A5F),
-                                            fontSize: 17,
-                                          ),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge
+                                              ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                                fontSize: 17,
+                                              ),
                                         ),
                                       ],
                                     ),
                                   ),
+                              ],),),
                                 ),
+                            
                               if (MediaQuery.of(context).size.width < 600)
                                 Expanded(
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
+                                 child:
+                            SizedBox(child:
+                            Column(
+                              children: [
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child:
+                                Text('Outstanding Balance',style:  Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),),),
+                                      const SizedBox(height: 6),
+                                  Container(
+                                    width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFFEBF5FB),
+                                      color: Theme.of(context).cardColor,
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
-                                        color:
-                                            const Color.fromARGB(255, 0, 0, 0),
+                                        color: Theme.of(context)
+                                            .secondaryHeaderColor,
                                       ),
                                     ),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Outstanding Balance',
-                                          style: AppWidget.lightTextFieldStyle()
-                                              .copyWith(
-                                            fontSize: 10,
-                                          ),
-                                        ),
+                                    child:
+                                        
                                         Text(
                                           isEditMode
                                               ? '₹ ${_ledgerOutstandingBalance.toDouble()}'
                                               : '₹ ${_ledgerOutstandingBalance.toStringAsFixed(2)}',
-                                          style: AppWidget.boldTextFieldStyle()
-                                              .copyWith(
-                                            color: Color(0xFF1E3A5F),
-                                            fontSize: 17,
-                                          ),
-                                        ),
-                                      ],
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge
+                                              ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary,
+                                                fontSize: 16,
+                                              ),
+                                      
+                                    
                                     ),
                                   ),
+                              ],),),
                                 ),
                             ],
                           ),
                           const SizedBox(height: 16),
 
                           //  PENDING BILLS DROPDOWN
-                          //  FIXED: Pending bills dropdown with null safety
                           if (_isLoadingBills)
                             Center(
                                 child: JumpingDots(
-                              color: Colors.grey,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withOpacity(0.4),
                               numberOfDots: 4,
                               innerPadding: 4,
                             ))
-                          else if (_pendingBills.isNotEmpty) ...[
-                            DropdownButtonFormField<String>(
+                          else ...[
+                            SizedBox(
+                              child: Column(
+                                children: [
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Row(
+                                  children: [
+                                    Text(
+                                      'Pending Bills',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),
+                                ),
+                                  const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    '*',
+                                    style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.error,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),],),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  DropdownButtonFormField<String>(
                               initialValue: _pendingBills.any((b) =>
                                       (b['id']?.toString() ?? '') ==
                                       _selectedBillId)
                                   ? _selectedBillId
                                   : '',
                               borderRadius: BorderRadius.circular(25),
-                              decoration: InputDecoration(
-                                labelText: 'Against Bill (Optional)',
-                                filled: true,
-                                fillColor: const Color(0xFFEFEFEF),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFF8DC6FB),
-                                    width: 1.5,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                  borderSide: const BorderSide(
-                                    color: Color(0xFF1A2D90),
-                                    width: 1.5,
-                                  ),
-                                ),
-                              ),
+                                
+                          decoration: InputDecoration(
+                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                          
+                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
+                            ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
+                            filled: true,
+                             focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.secondary,
+                          width: 0.5,
+                        )
+                      ),
+                            fillColor: Theme.of(context).cardColor,
+                          ),  
                               items: [
-                                const DropdownMenuItem<String>(
+                                DropdownMenuItem<String>(
                                   value: '',
                                   child: Text(
-                                      'General Receipt (No specific bill)'),
+                                      'General Receipt (No specific bill)',
+                                      style: TextStyle(fontSize: 14,color: Theme.of(context).textTheme.bodySmall?.color),
+                                      ),
                                 ),
                                 ..._pendingBills.map((bill) {
                                   final billRefNo =
@@ -850,12 +1259,20 @@ class _AddReceiptState extends State<AddReceipt> {
                                       (bill['outstanding'] as num?)
                                               ?.toDouble() ??
                                           0;
+                                  final hasRecentActivity =
+                                      bill['hasRecentActivity'] == true;
+                                  final isSelectedClosed =
+                                      bill['isSelectedClosed'] == true;
 
                                   return DropdownMenuItem<String>(
                                     value: bill['id']?.toString() ?? '',
                                     child: Text(
-                                      '$billRefNo - $date | Outstanding: ₹${outstanding.toStringAsFixed(2)}',
-                                      style: const TextStyle(fontSize: 13),
+                                      isSelectedClosed
+                                          ? '$billRefNo - $date | Outstanding:₹${outstanding.toStringAsFixed(2)}Clear'
+                                          : hasRecentActivity
+                                              ? '$billRefNo - $date | Outstanding ₹${outstanding.toStringAsFixed(2)} •'
+                                              : '$billRefNo - $date | Outstanding: ₹${outstanding.toStringAsFixed(2)}',
+                                      style: TextStyle(fontSize: 12,color: Theme.of(context).textTheme.bodySmall?.color),
                                     ),
                                   );
                                 }),
@@ -863,26 +1280,65 @@ class _AddReceiptState extends State<AddReceipt> {
                               onChanged: (value) {
                                 setState(() {
                                   _selectedBillId = value ?? '';
-                                  if (_selectedBillId.isNotEmpty) {
-                                    final matchingBills = _pendingBills
-                                        .where(
-                                            (b) => b['id'] == _selectedBillId)
-                                        .toList();
-                                    if (matchingBills.isNotEmpty) {
-                                      final bill = matchingBills.first;
-                                      final outstanding =
-                                          (bill['outstanding'] as num?)
-                                                  ?.toDouble() ??
-                                              0;
-                                    }
-                                  }
                                 });
                               },
                             ),
+                                  if (_pendingBills.isEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          'No pending bills',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.copyWith(
+                                                color: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall
+                                                    ?.color
+                                                    ?.withOpacity(0.8),
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
                             const SizedBox(height: 16),
                           ],
+                            
+                        
 
-                          // Amount
+                          // Amount  SizedBox(child:
+                            SizedBox(
+                                child: Column(
+                                  children: [
+                                     Align(
+                                alignment: Alignment.centerLeft,
+                                
+                                 child: Row(
+                                  children: [
+                                    Text(
+                                      'Amount',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),
+                                ),
+                                  const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    '*',
+                                    style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.error,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),],),
+                                     ),
+                                 const SizedBox(height: 6),
                           _buildTextField(
                             controller: _amountController,
                             label: 'Amount Received',
@@ -896,24 +1352,43 @@ class _AddReceiptState extends State<AddReceipt> {
                               return null;
                             },
                           ),
+                         ], ),),
                           const SizedBox(height: 16),
 
-                          // Payment Mode
+                          SizedBox(
+                                child: Column(
+                                  children: [
+                                     Align(
+                                alignment: Alignment.centerLeft,
+                                
+                                child: 
+                                    Text(
+                                      'Payment Mode',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),
+                                ),
+                                     ),
+                                 const SizedBox(height: 6),
                           DropdownButtonFormField<String>(
                             initialValue: _selectedReceiptMode,
                             borderRadius: BorderRadius.circular(20),
-                            decoration: InputDecoration(
-                              labelText: 'Payment Mode',
-                              filled: true,
-                              fillColor: const Color(0xFFEFEFEF),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFF8DC6FB),
-                                  width: 1.5,
-                                ),
-                              ),
-                            ),
+                                
+                          decoration: InputDecoration(
+                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                          
+                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
+                            ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
+                            filled: true,
+                             focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.secondary,
+                          width: 0.5,
+                        )
+                      ),
+                            fillColor: Theme.of(context).cardColor,
+                          ),
                             items: [
                               'Cash',
                               'Cheque',
@@ -933,10 +1408,11 @@ class _AddReceiptState extends State<AddReceipt> {
                                         child: Text(
                                           mode,
                                           style:
-                                              AppWidget.settingTextFieldStyle()
-                                                  .copyWith(
+                                             Theme.of(context).textTheme.titleMedium?.copyWith(
                                             fontSize: 15,
-                                            color: Colors.black,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface,
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
@@ -950,11 +1426,28 @@ class _AddReceiptState extends State<AddReceipt> {
                           const SizedBox(height: 16),
 
                           // Remarks
+                          SizedBox(
+                                child: Column(
+                                  children: [
+                                     Align(
+                                alignment: Alignment.centerLeft,
+                                
+                                child: 
+                                    Text(
+                                      'Remarks',
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),
+                                ),
+                                     ),
+                                 const SizedBox(height: 6),
                           _buildTextField(
                             controller: _remarksController,
                             label: 'Remarks',
-                            maxLines: 2,
+                            maxLines: 3,
                           ),
+                                  ],),),
+                                  ],),),
                           const SizedBox(height: 24),
 
                           // Buttons
@@ -983,70 +1476,62 @@ class _AddReceiptState extends State<AddReceipt> {
                     ),
                   ),
                 ),
-                Positioned(
-                  right: 10,
-                  child: SizedBox(
-                    height: 40,
-                    width: 150,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                            color: const Color.fromARGB(255, 152, 152, 152),
-                            width: 1),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              ],
+            ),
+             bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child:ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                       GestureDetector(
+                          onTap: _isGeneratingPdf ? null : _saveReceipt,
                           child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.35),
+                            padding: const EdgeInsets.symmetric(horizontal: 100,vertical: 10),
+                            decoration:  BoxDecoration(
+                              color: Theme.of(context).colorScheme.secondary.withAlpha(60),
+
+                              border: Border.all(width: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                  color: Colors.white.withOpacity(0.2)),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.08),
-                                  blurRadius: 16,
-                                  offset: Offset(0, 4),
+                              
+                            ),
+                            child: 
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (_isGeneratingPdf)
+                                SizedBox(
+                                  width: 100,
+                                  height: 20,
+                                  child: JumpingDots(
+                                    color: Theme.of(context).colorScheme.onSurface,
+                                    numberOfDots: 3,
+                                    innerPadding: 0.7,
+                                  ),
+                                )
+                              else
+                                Text(
+                                  'Generate',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    color: Theme.of(context).colorScheme.onSurface,
+                                  ),
                                 ),
-                              ],
-                            ),
-                            child: GestureDetector(
-                              onTap: _saveReceipt,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  if (_isGeneratingPdf)
-                                    SizedBox(
-                                      width: 100,
-                                      height: 8,
-                                      child: JumpingDots(
-                                        color: const Color.fromARGB(
-                                            255, 56, 56, 56),
-                                        numberOfDots: 4,
-                                        innerPadding: 0.7,
-                                      ),
-                                    )
-                                  else
-                                    Text('Generate',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          color: const Color.fromARGB(
-                                              255, 39, 39, 39),
-                                        )),
-                                ],
-                              ),
-                            ),
+                            ],
                           ),
                         ),
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
+      
           ),
         ),
       ),
@@ -1068,32 +1553,30 @@ class _AddReceiptState extends State<AddReceipt> {
   }) {
     return TextFormField(
       controller: controller,
+       style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
       readOnly: readOnly,
       keyboardType: keyboardType,
       maxLines: maxLines,
       focusNode: focusNode,
       onTap: onTap,
-      decoration: InputDecoration(
-        labelText: label,
+       decoration: InputDecoration(
+          hintText: label,
         prefixText: prefixText,
         suffixIcon: suffixIcon,
-        filled: true,
-        fillColor: const Color(0xFFEFEFEF),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: Color(0xFF8DC6FB),
-            width: 1.5,
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(
-            color: Color(0xFF1A2D90),
-            width: 1.5,
-          ),
-        ),
-      ),
+                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          
+                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
+                            ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
+                            filled: true,
+                             focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.secondary,
+                          width: 0.5,
+                        )
+                      ),
+                      fillColor: Theme.of(context).cardColor,
+       ),
       validator: validator,
     );
   }

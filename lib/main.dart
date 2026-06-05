@@ -1,5 +1,6 @@
 import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
+import 'package:e_akshar/pages/passkey_lock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/pages/vouchers.dart';
@@ -7,15 +8,16 @@ import 'package:e_akshar/pages/single_ledger.dart';
 import 'package:e_akshar/pages/txns.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:e_akshar/firebase_options.dart';
 import 'package:e_akshar/pages/home.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/login.dart';
-import 'package:e_akshar/pages/passkey_lock.dart';
 import 'package:e_akshar/pages/profile.dart';
 import 'package:e_akshar/widget/sidebar.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/nav_provider.dart';
+import 'package:e_akshar/widget/connection_listener.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
 import 'package:e_akshar/pages/single_group.dart';
 import 'package:e_akshar/pages/multiple_group.dart';
@@ -24,11 +26,19 @@ import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:e_akshar/services/temp_file_helper.dart';
 import 'package:e_akshar/services/update_service.dart';
+import 'package:e_akshar/services/app_notification_service.dart';
+
 import 'package:e_akshar/widget/update_dialog.dart';
+import 'package:e_akshar/services/connectivity_service.dart';
 import 'dart:async';
 
 // Global environment variables map
 Map<String, String> envVars = {};
+
+
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+}
 
 Future<void> _loadEnvFile() async {
   try {
@@ -61,16 +71,30 @@ void main() async {
   await _loadEnvFile();
   await cleanupOldTempPdfs();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  await AppNotificationService.instance.initialize();
+  
   SharedPreferences prefs = await SharedPreferences.getInstance();
   bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+  bool hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
   if (kDebugMode) isLoggedIn = true;
-  runApp(MyApp(isLoggedIn: isLoggedIn));
+  runApp(
+    MyApp(
+      isLoggedIn: isLoggedIn,
+      hasSeenOnboarding: hasSeenOnboarding,
+    ),
+  );
 }
 
 class MyApp extends StatefulWidget {
   final bool isLoggedIn;
-  const MyApp({super.key, required this.isLoggedIn});
+  final bool hasSeenOnboarding;
+
+  const MyApp({
+    super.key,
+    required this.isLoggedIn,
+    required this.hasSeenOnboarding,
+  });
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -79,15 +103,66 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
-  bool _isUnlocked = kDebugMode? true : false;
+  bool _isUnlocked =  false;
+  late bool _hasSeenOnboarding;
   late FocusNode _rootFocusNode;
-  DateTime? _pausedAt;
-  final Duration _pauseLockDelay = const Duration(seconds: 180);
   Timer? _pauseLockTimer;
-  Timer? _inactivityTimer;
-  final Duration _inactivityDelay = const Duration(seconds: 500);
-  DateTime _lastActivity = DateTime.now();
+  final Duration _pauseLockDelay = const Duration(seconds: 80);
+   
+  // Timer? _inactivityTimer;
+  // final Duration _inactivityDelay = const Duration(seconds: 500);
+  // DateTime _lastActivity = DateTime.now();
+  DateTime _appPauseTime = DateTime.now();
   Timer? _debugTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _rootFocusNode = FocusNode();
+    _hasSeenOnboarding = widget.hasSeenOnboarding;
+    
+    if (widget.isLoggedIn) {
+      _isUnlocked = false;
+    } else {
+      _isUnlocked = true;
+    }
+
+    // Apply saved passkey preference: if passkey lock is disabled, mark unlocked
+    _applyPasskeyPreference();
+
+    AppNotificationService.instance.onNotificationTap = _handleNotificationTap;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleLaunchNotification();
+      _checkForUpdatesOnStartup();
+    });
+
+    if (kDebugMode) {
+      _debugTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (_pauseLockTimer != null && _pauseLockTimer!.isActive) {
+          // final elapsed = DateTime.now().difference(_lastActivity);
+      
+          final pauseElapsed = DateTime.now().difference(_appPauseTime);
+          debugPrint('[Debug] App pause timer : ${pauseElapsed.inSeconds}s');
+        }
+      });
+    }
+  }
+
+  Future<void> _applyPasskeyPreference() async {
+    try {
+   final prefs = await SharedPreferences.getInstance();
+      final passkeyEnabled = prefs.getBool('passkey_enabled') ?? true;
+      if (!passkeyEnabled) {
+        setState(() {
+          _isUnlocked = true;
+        });
+      }
+    } catch (e) {
+      debugPrint('Failed to load passkey preference: $e');
+    }
+  }
 
   void _handleUnlock() {
     if (!_isUnlocked) {
@@ -97,8 +172,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       setState(() {
         _isUnlocked = true;
       });
-      _lastActivity = DateTime.now();
-      _startInactivityTimer();
+      // _lastActivity = DateTime.now();
+      // _startInactivityTimer();
     } else {
       if (kDebugMode) {
         debugPrint('[Lock] Unlock called but app already unlocked; skipping');
@@ -137,39 +212,23 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     );
   }
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _rootFocusNode = FocusNode();
-    if (widget.isLoggedIn) {
-      _isUnlocked = false;
-    } else {
-      _isUnlocked = true;
+  Future<void> _handleLaunchNotification() async {
+    final payload = await AppNotificationService.instance.getLaunchPayload();
+    if (payload != null) {
+      _handleNotificationTap(payload);
     }
+  }
 
-    if (kDebugMode) _isUnlocked = true;
-
-    // Check for updates only after the first frame so Material context is ready.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkForUpdatesOnStartup();
-    });
-
-    if (kDebugMode) {
-      _debugTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (_isUnlocked) {
-          final elapsed = DateTime.now().difference(_lastActivity);
-          debugPrint(
-              '[Timer] periodic check: ${elapsed.inSeconds}s since last activity');
-        }
-      });
-    }
+  Future<void> _handleNotificationTap(String? payload) async {
+    final context = _navigatorKey.currentContext;
+    if (context == null) return;
+    await AppNotificationService.instance.openNotification(context, payload);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _cancelInactivityTimer();
+    // _cancelInactivityTimer();
     _pauseLockTimer?.cancel();
     _debugTimer?.cancel();
     _rootFocusNode.dispose();
@@ -177,19 +236,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
+  void didChangeAppLifecycleState(AppLifecycleState state) async {
     super.didChangeAppLifecycleState(state);
+      final prefs = await SharedPreferences.getInstance();
+      final passkeyEnabled = prefs.getBool('passkey_enabled') ?? true;
 
     if (!widget.isLoggedIn) return;
 
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
-      _pausedAt = DateTime.now();
+    if ((state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) && passkeyEnabled) {
       if (_isUnlocked) {
+        _appPauseTime = DateTime.now();
         if (kDebugMode) {
           debugPrint(
-              '[Lock] App paused/inactive. Starting ${_pauseLockDelay.inMilliseconds}ms lock timer.');
+              '[Lock] App paused/detached. Starting ${_pauseLockDelay.inMilliseconds}ms lock timer.');
         }
+        _cancelPauseTimer();
         _pauseLockTimer = Timer(_pauseLockDelay, () {
           if (mounted && _isUnlocked) {
             if (kDebugMode) {
@@ -201,7 +263,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           }
         });
       }
-      _cancelInactivityTimer();
+      // _cancelInactivityTimer();
     } else if (state == AppLifecycleState.resumed) {
       if (_pauseLockTimer?.isActive ?? false) {
         _pauseLockTimer!.cancel();
@@ -210,23 +272,41 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         }
       }
 
-      if (_isUnlocked) {
-        _lastActivity = DateTime.now();
-        _resetInactivityTimer();
-      }
+      // if (_isUnlocked) {
+      //   _lastActivity = DateTime.now();
+      //   // _resetInactivityTimer();
+      // }
     }
   }
 
-  void _startInactivityTimer() {
-    _cancelInactivityTimer();
+  // void _startInactivityTimer() {
+  //   _cancelInactivityTimer();
+  //   if (kDebugMode) {
+  //     debugPrint(
+  //         '[Lock] Starting inactivity timer: ${_inactivityDelay.inSeconds}s');
+  //   }
+  //   _inactivityTimer = Timer(_inactivityDelay, () {
+  //     if (mounted && _isUnlocked) {
+  //       if (kDebugMode) {
+  //         debugPrint('[Lock] Inactivity timer fired. Locking app.');
+  //       }
+  //       setState(() {
+  //         _isUnlocked = false;
+  //       });
+  //     }
+  //   });
+  // }
+
+void _startPauseTimer() {
+    _cancelPauseTimer();
     if (kDebugMode) {
       debugPrint(
-          '[Lock] Starting inactivity timer: ${_inactivityDelay.inSeconds}s');
+          '[Lock] Starting pause timer: ${_pauseLockDelay.inSeconds}s');
     }
-    _inactivityTimer = Timer(_inactivityDelay, () {
+    _pauseLockTimer = Timer(_pauseLockDelay, () {
       if (mounted && _isUnlocked) {
         if (kDebugMode) {
-          debugPrint('[Lock] Inactivity timer fired. Locking app.');
+          debugPrint('[Lock] Pause timer fired. Locking app.');
         }
         setState(() {
           _isUnlocked = false;
@@ -235,18 +315,36 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     });
   }
 
-  void _resetInactivityTimer() {
-    if (!_isUnlocked) return;
-    if (kDebugMode) {
-      debugPrint('[Lock] User activity detected. Resetting timer.');
-    }
-    _lastActivity = DateTime.now();
-    _startInactivityTimer();
-  }
+  // void _resetInactivityTimer() {
+  //   if (!_isUnlocked) return;
+  //   if (kDebugMode) {
+  //     debugPrint('[Lock] User activity detected. Resetting timer.');
+  //   }
+  //   _lastActivity = DateTime.now();
+  //   _startInactivityTimer();
+  // }
 
-  void _cancelInactivityTimer() {
-    _inactivityTimer?.cancel();
-    _inactivityTimer = null;
+
+  // void _cancelInactivityTimer() {
+  //   _inactivityTimer?.cancel();
+  //   _inactivityTimer = null;
+  // }
+
+  void _cancelPauseTimer() {
+    if (kDebugMode && _pauseLockTimer != null) {
+      debugPrint(
+          '[Lock] Cancelling pause timer (active=${_pauseLockTimer!.isActive})');
+    }
+    _pauseLockTimer?.cancel();
+    _pauseLockTimer = null;
+  }
+  Future<void> _completeOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('hasSeenOnboarding', true);
+    if (!mounted) return;
+    setState(() {
+      _hasSeenOnboarding = true;
+    });
   }
 
   @override
@@ -260,71 +358,181 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
               brightness: Brightness.light,
-              scaffoldBackgroundColor: const Color(0xFFf9fdff),
-              primaryColor: const Color(0xFF8DC6FB),
-              cardColor: Colors.white,
+              scaffoldBackgroundColor: Color.fromARGB(255, 239, 239, 239),
+              secondaryHeaderColor: Color.fromRGBO(71, 71, 71, 1),
+              primaryColor: Color.fromARGB(255, 26, 54, 144),
+              cardColor: const Color.fromARGB(255, 255, 255, 255),
+            
+              snackBarTheme: SnackBarThemeData(
+                backgroundColor: const Color.fromARGB(255, 206, 211, 217),
+              ),
               appBarTheme: const AppBarTheme(
-                backgroundColor: Color(0xFFf9fdff),
-                elevation: 0,
-                iconTheme: IconThemeData(color: Color(0xFF4F5056)),
+                backgroundColor: Color.fromARGB(255, 187, 187, 187),
+                elevation: 2,
+                iconTheme: IconThemeData(color: Color.fromARGB(255, 0, 0, 0)),
                 titleTextStyle: TextStyle(
-                  color: Color(0xFF1E3A5F),
+                  color: Color.fromARGB(255, 0, 0, 0),
                   fontWeight: FontWeight.bold,
                   fontSize: 22,
+                  fontFamily: 'Poppins'
                 ),
               ),
-              iconTheme: const IconThemeData(color: Color(0xFF4F5056)),
+              iconTheme:
+                  const IconThemeData(color:  Color.fromARGB(255, 0, 0, 0)),
               colorScheme: const ColorScheme.light(
-                secondary: Color(0xFF8DC6FB),
-                tertiary: Color(0xFF4F5056),
-                primary: Color(0xFF1E3A5F),
+                secondary: Color.fromARGB(255, 114, 208, 237),
+                tertiary: Color.fromRGBO(126, 128, 138, 1),
+                primary: Color.fromARGB(255, 26, 54, 144),
                 surface: Colors.white,
+              ),
+              textTheme: TextTheme(
+                // displayLarge: TextStyle(fontSize: 57, fontWeight: FontWeight.bold),
+                // displayMedium: TextStyle(fontSize: 45, fontWeight: FontWeight.bold),
+                // displaySmall: TextStyle(fontSize: 36, fontWeight: FontWeight.w600),
+                // headlineLarge: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                // headlineMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.w600),
+                // headlineSmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+                titleLarge: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.normal,
+                    color: Color.fromARGB(255, 26, 54, 144),
+                    fontFamily: 'Roboto'),
+                titleMedium: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.normal,
+                    color: Color.fromARGB(255, 26, 54, 144),
+                    fontFamily: 'Roboto'),
+                titleSmall: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w400,
+                    color: Color.fromRGBO(0, 0, 0, 1),
+                    fontFamily: 'Roboto'),
+                bodyLarge: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w400,
+                    color: Color.fromRGBO(84, 84, 84, 1),
+                    fontFamily: 'Roboto'),
+                bodyMedium: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w400,
+                    color: Theme.of(context).colorScheme.secondary,
+                    fontFamily: 'Roboto'),
+                bodySmall: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: Colors.black,
+                    fontFamily: 'Roboto'),
+                labelLarge: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w400,
+                    color: Color.fromRGBO(84, 84, 84, 1),
+                    fontFamily: 'Roboto'),
+                labelMedium:
+                    TextStyle(fontSize: 12, fontWeight: FontWeight.w500,fontFamily: 'Roboto'),
+                labelSmall:
+                    TextStyle(fontSize: 11, fontWeight: FontWeight.w500,fontFamily: 'Roboto'),
               ),
             ),
             darkTheme: ThemeData(
               brightness: Brightness.dark,
-              scaffoldBackgroundColor: const Color(0xFF121212),
-              primaryColor: const Color(0xFF8DC6FB),
-              cardColor: const Color(0xFF1E1E1E),
+              scaffoldBackgroundColor: const Color.fromARGB(255, 13, 13, 13),
+              secondaryHeaderColor: Color.fromRGBO(121, 121, 121, 1),
+              primaryColor: Color(0xFF006fc0),
+              cardColor: const Color(0xFF1C1C1E),
+              snackBarTheme: SnackBarThemeData(
+                backgroundColor: const Color.fromARGB(255, 33, 33, 33),
+              ),
               appBarTheme: const AppBarTheme(
-                backgroundColor: Color(0xFF1E1E1E),
-                elevation: 0,
-                iconTheme: IconThemeData(color: Color(0xFFE0E0E0)),
+                backgroundColor: Color.fromARGB(255, 18, 18, 18),
+                elevation: 2,
+                iconTheme:
+                    IconThemeData(color: Color.fromARGB(255, 224, 224, 224)),
                 titleTextStyle: TextStyle(
-                  color: Color(0xFF8DC6FB),
+                  color: Color.fromARGB(255, 255, 255, 255),
                   fontWeight: FontWeight.bold,
                   fontSize: 22,
+                  fontFamily: 'Poppins',
                 ),
               ),
-              iconTheme: const IconThemeData(color: Color(0xFFE0E0E0)),
+              iconTheme: const IconThemeData(
+                  color: Color.fromARGB(255, 239, 239, 239)),
               colorScheme: const ColorScheme.dark(
-                secondary: Color(0xFF8DC6FB),
-                tertiary: Color(0xFF5B7EAA),
-                primary: Color(0xFF8DC6FB),
-                surface: Color(0xFF1E1E1E),
+                primary: Colors.white,
+                secondary: Color.fromARGB(255, 141, 222, 251),
+                tertiary: Color.fromRGBO(164, 166, 175, 1),
+                surface: Color.fromARGB(255, 0, 0, 0),
+              ),
+              textTheme: TextTheme(
+                // displayLarge: TextStyle(fontSize: 57, fontWeight: FontWeight.bold),
+                // displayMedium: TextStyle(fontSize: 45, fontWeight: FontWeight.bold),
+                // displaySmall: TextStyle(fontSize: 36, fontWeight: FontWeight.w600),
+                // headlineLarge: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+                // headlineMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.w600),
+                // headlineSmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+                titleLarge: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.normal,
+                    color: Color(0xFF006fc0),
+                    fontFamily: 'Roboto'),
+                titleMedium: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.normal,
+                    color: Color(0xFF006fc0),
+                    fontFamily: 'Roboto'),
+                titleSmall: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w400,
+                    color: Color.fromRGBO(242, 244, 244, 1),
+                    fontFamily: 'Roboto'),
+                bodyLarge: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w400,
+                    color: Color.fromRGBO(106, 106, 106, 1),
+                    fontFamily: 'Roboto'),
+                bodyMedium: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w400,
+                    color: Theme.of(context).colorScheme.secondary,
+                    fontFamily: 'Roboto'),
+                bodySmall: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w200,
+                    color: Color.fromRGBO(244, 244, 244, 1),
+                    fontFamily: 'Roboto'),
+                labelLarge: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w400,
+                    color: Color.fromRGBO(106, 106, 106, 1),
+                    fontFamily: 'Roboto'),
+                labelMedium:
+                    TextStyle(fontSize: 12, fontWeight: FontWeight.w500, fontFamily: 'Roboto'),
+                labelSmall:
+                    TextStyle(fontSize: 11, fontWeight: FontWeight.w500, fontFamily: 'Roboto' ),
               ),
             ),
             themeMode:
                 themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
             builder: (context, child) {
-              return Listener(
-                onPointerDown: (_) => _resetInactivityTimer(),
-                child: RawKeyboardListener(
-                  focusNode: _rootFocusNode,
-                  autofocus: true,
-                  onKey: (event) {
-                    if (event is RawKeyDownEvent &&
-                        event.logicalKey.keyLabel == 'Escape') {
-                      FocusScope.of(context).unfocus();
-                      ScaffoldMessenger.of(context).clearSnackBars();
-                    }
-                  },
-                  child: Stack(
-                    children: [
-                      child ?? const SizedBox.shrink(),
-                      if (widget.isLoggedIn && !_isUnlocked)
-                        PasskeyLock(onUnlock: _handleUnlock),
-                    ],
+              return ConnectionListener(
+                child: Listener(
+                  // onPointerDown: (_) => _resetInactivityTimer(),
+                  child: RawKeyboardListener(
+                    focusNode: _rootFocusNode,
+                    autofocus: true,
+                    onKey: (event) {
+                      if (event is RawKeyDownEvent &&
+                          event.logicalKey.keyLabel == 'Escape') {
+                        FocusScope.of(context).unfocus();
+                        ScaffoldMessenger.of(context).clearSnackBars();
+                      }
+                    },
+                    child: Stack(
+                      children: [
+                        child ?? const SizedBox.shrink(),
+                        if (widget.isLoggedIn && !_isUnlocked)
+                          PasskeyLock(onUnlock: _handleUnlock),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -336,13 +544,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     // Use the Builder's context (inside MaterialApp) so showDialog can find a Navigator
                     return await _confirmExit(context);
                   },
-                  child: widget.isLoggedIn
-                      ? Stack(
-                          children: [
-                            const ResponsiveHome(),
-                          ],
-                        )
-                      : const LogIn(),
+                  child:widget.isLoggedIn
+                          ? Stack(
+                              children: [
+                                const ResponsiveHome(),
+                              ],
+                            )
+                          : const LogIn(),
                 );
               },
             ),
@@ -393,7 +601,7 @@ class ResponsiveScaffold extends StatelessWidget {
             return Row(
               children: [
                 Material(
-                  color: const Color(0xFF1E3A5F),
+                  color: Color.fromARGB(255, 26, 54, 144),
                   child: DesktopSidebar(),
                 ),
                 Expanded(
@@ -407,7 +615,7 @@ class ResponsiveScaffold extends StatelessWidget {
                         case 6:
                           return AddVoucher();
                         case 7:
-                          return Billing();
+                          return Vouchers();
                         case 8:
                           return SingleLedgerScreen();
                         case 9:
@@ -422,7 +630,7 @@ class ResponsiveScaffold extends StatelessWidget {
                           return Profile();
 
                         default:
-                          return Billing();
+                          return Vouchers();
                       }
                     },
                   ),

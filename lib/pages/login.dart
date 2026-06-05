@@ -1,4 +1,4 @@
-import 'package:e_akshar/main.dart';
+import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:jumping_dot/jumping_dot.dart';
@@ -38,7 +38,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const ResponsiveScaffold()),
+        MaterialPageRoute(builder: (context) => const ResponsiveHome()),
       );
     } on FirebaseAuthException catch (e) {
       setState(() => _status = e.message ?? 'Authentication failed');

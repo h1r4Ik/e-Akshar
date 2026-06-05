@@ -1,14 +1,15 @@
 import 'package:e_akshar/pages/home.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:e_akshar/widget/widget_support.dart';
+import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
 
 class MultipleGroup extends StatefulWidget {
-  const MultipleGroup({super.key});
+  final String? initialGroupId;
+  const MultipleGroup({super.key, this.initialGroupId});
 
   @override
   State<MultipleGroup> createState() => _MultipleGroupState();
@@ -26,9 +27,11 @@ class _MultipleGroupState extends State<MultipleGroup> {
   String? _loadedGroupId; // Track which group data was loaded
   bool _isLoadingGroupData = false;
   RightPaneMode rightPaneMode = RightPaneMode.empty;
+  Map<String, dynamic>? _loadedGroupData;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
   bool _showGroupSearch = false;
+  late FocusNode _searchFocusNode;
 
   // Form controllers
   final TextEditingController nameController = TextEditingController();
@@ -40,6 +43,16 @@ class _MultipleGroupState extends State<MultipleGroup> {
   @override
   void initState() {
     super.initState();
+    _searchFocusNode = FocusNode();
+    if (widget.initialGroupId != null && widget.initialGroupId!.isNotEmpty) {
+      selectedGroupId = widget.initialGroupId;
+      rightPaneMode = RightPaneMode.details;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && selectedGroupId != null) {
+          _loadGroupData(selectedGroupId!);
+        }
+      });
+    }
   }
 
   void _loadGroupData(String groupId) async {
@@ -55,6 +68,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
 
       if (doc.exists && mounted) {
         final data = doc.data()!;
+        _loadedGroupData = Map<String, dynamic>.from(data);
         nameController.text = data['name'] ?? '';
         descriptionController.text = data['description'] ?? '';
         typeController.text = data['type'] ?? '';
@@ -73,6 +87,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
 
   @override
   void dispose() {
+    _searchFocusNode.dispose();
     searchController.dispose();
     nameController.dispose();
     descriptionController.dispose();
@@ -81,13 +96,35 @@ class _MultipleGroupState extends State<MultipleGroup> {
     super.dispose();
   }
 
+  MapEntry<String, String> _changedGroupField(
+      Map<String, dynamic> before, Map<String, dynamic> after) {
+    final trackedFields = <MapEntry<String, String>>[
+      const MapEntry('name', 'Group name'),
+      const MapEntry('description', 'Description'),
+      const MapEntry('type', 'Group type'),
+      const MapEntry('parentGroup', 'Parent group'),
+      const MapEntry('subGroups', 'Sub groups'),
+    ];
+
+    for (final entry in trackedFields) {
+      final beforeValue = before[entry.key]?.toString().trim() ?? '';
+      final afterValue = after[entry.key]?.toString().trim() ?? '';
+      if (beforeValue != afterValue) {
+        return MapEntry(entry.value, afterValue);
+      }
+    }
+
+    return const MapEntry('Details', '');
+  }
+
   Widget _buildRightPaneContent() {
     switch (rightPaneMode) {
       case RightPaneMode.empty:
         return _emptyState();
       case RightPaneMode.add:
         return Container(
-          color: const Color(0xFFF8FAFF),
+                   color:Theme.of(context).scaffoldBackgroundColor,
+
           padding: const EdgeInsets.all(40),
           child: _buildGroupForm(isEdit: false),
         );
@@ -95,7 +132,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
         if (selectedGroupId == null) return _emptyState();
         final isMobile = MediaQuery.of(context).size.width <= 800;
         return Container(
-          color: const Color(0xFFF8FAFF),
+          color:Theme.of(context).scaffoldBackgroundColor,
           padding: isMobile
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
               : const EdgeInsets.all(40),
@@ -126,14 +163,14 @@ class _MultipleGroupState extends State<MultipleGroup> {
 
             return SingleChildScrollView(
               child: Container(
-                color: const Color(0xFFF8FAFF),
+                color:Theme.of(context).scaffoldBackgroundColor,
                 padding: const EdgeInsets.all(30),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     !isMobile
                         ? Text('Group Details',
-                            style: AppWidget.headerTextFieldStyle())
+                            style: Theme.of(context).textTheme.titleMedium)
                         : Container(),
                     const SizedBox(height: 20),
                     _buildDetailRow('Name', group['name'] ?? 'N/A'),
@@ -191,30 +228,27 @@ class _MultipleGroupState extends State<MultipleGroup> {
                             }).toList();
 
                             return ListView.builder(
-                                padding: EdgeInsets.only(top: 0, bottom: 20),
+                              padding: EdgeInsets.only(top: 0, bottom: 20),
                               itemCount: filteredDocs.length,
                               itemBuilder: (context, index) {
                                 final doc = filteredDocs[index];
                                 final data = doc.data() as Map<String, dynamic>;
                                 final isSelected = selectedGroupId == doc.id;
-                                final hasParent = data['parentGroup'] != null &&
-                                    data['parentGroup'].isNotEmpty;
                                 final subGroupsCount =
                                     data['subGroups']?.length ?? 0;
 
                                 return Container(
-                                  margin:
-                                       const EdgeInsets.symmetric(
-                                          horizontal: 20, vertical: 6),
-                                   
+                                  margin: const EdgeInsets.symmetric(
+                                      horizontal: 20, vertical: 6),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? const Color.fromARGB(
-                                            130, 227, 242, 253)
-                                        : Colors.white,
-                                    borderRadius: isMobile? BorderRadius.circular(25):BorderRadius.circular(8),
+                                        ?Theme.of(context).secondaryHeaderColor
+                                        :Theme.of(context).scaffoldBackgroundColor,
+                                    borderRadius: isMobile
+                                        ? BorderRadius.circular(25)
+                                        : BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: Colors.grey.shade300,
+                                      color: Theme.of(context).secondaryHeaderColor,
                                       width: isSelected ? 1 : 1,
                                     ),
                                   ),
@@ -225,11 +259,15 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                         child: Material(
                                           elevation: 2,
                                           color: Colors.black,
-                                           borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.only(
-                                              topRight: Radius.circular(20),
-                                              bottomRight: Radius.circular(20),
-                                              topLeft: Radius.circular(8),
-                                              bottomLeft: Radius.circular(8)),
+                                          borderRadius: isMobile
+                                              ? BorderRadius.circular(25)
+                                              : BorderRadius.only(
+                                                  topRight: Radius.circular(20),
+                                                  bottomRight:
+                                                      Radius.circular(20),
+                                                  topLeft: Radius.circular(8),
+                                                  bottomLeft:
+                                                      Radius.circular(8)),
                                           shadowColor: Colors.black,
                                           child: Container(
                                             margin: EdgeInsets.all(0),
@@ -238,14 +276,18 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                             decoration: BoxDecoration(
                                                 color: const Color.fromARGB(
                                                     255, 216, 216, 216),
-                                                borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.only(
-                                                    topRight:
-                                                        Radius.circular(20),
-                                                    bottomRight:
-                                                        Radius.circular(20),
-                                                    topLeft: Radius.circular(8),
-                                                    bottomLeft:
-                                                        Radius.circular(8))),
+                                                borderRadius: isMobile
+                                                    ? BorderRadius.circular(25)
+                                                    : BorderRadius.only(
+                                                        topRight:
+                                                            Radius.circular(20),
+                                                        bottomRight:
+                                                            Radius.circular(20),
+                                                        topLeft:
+                                                            Radius.circular(8),
+                                                        bottomLeft:
+                                                            Radius.circular(
+                                                                8))),
                                             child: Icon(
                                               isSelected
                                                   ? Iconsax.verify
@@ -369,11 +411,12 @@ class _MultipleGroupState extends State<MultipleGroup> {
           SizedBox(
             width: 160,
             child: Text('$label:',
-                style: AppWidget.settingTextFieldStyle()
-                    .copyWith(color: Colors.black)),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
           ),
           Expanded(
-            child: Text(value, style: AppWidget.lightTextFieldStyle()),
+            child: Text(value, style: Theme.of(context).textTheme.bodyLarge),
           ),
         ],
       ),
@@ -381,7 +424,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
   }
 
   Widget _buildGroupForm({required bool isEdit}) {
-  if (isEdit &&
+    if (isEdit &&
         selectedGroupId != null &&
         _loadedGroupId != selectedGroupId &&
         !_isLoadingGroupData) {
@@ -393,10 +436,12 @@ class _MultipleGroupState extends State<MultipleGroup> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(isEdit ? 'Edit Group' : 'Add New Group',
-            style: AppWidget.headerTextFieldStyle()),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
         const SizedBox(height: 20),
         TextField(
           controller: nameController,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
           decoration: const InputDecoration(
             labelText: 'Group Name',
             border: OutlineInputBorder(),
@@ -405,6 +450,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
         const SizedBox(height: 15),
         TextField(
           controller: descriptionController,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
           decoration: const InputDecoration(
             labelText: 'Description',
             border: OutlineInputBorder(),
@@ -414,6 +461,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
         const SizedBox(height: 15),
         TextField(
           controller: typeController,
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
           decoration: const InputDecoration(
             labelText: 'Group Type',
             border: OutlineInputBorder(),
@@ -437,7 +486,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
               items: groupNames.map((name) {
                 return DropdownMenuItem<String>(
                   value: name,
-                  child: Text(name.isEmpty ? 'None (Root Level)' : name),
+                  child: Text(name.isEmpty ? 'None (Root Level)' : name,                                      style: TextStyle(fontSize: 16,color: Theme.of(context).textTheme.bodySmall?.color),
+),
                 );
               }).toList(),
               onChanged: (value) {
@@ -451,13 +501,14 @@ class _MultipleGroupState extends State<MultipleGroup> {
   }
 
   void clearFormFields() {
-  nameController.clear();
-  descriptionController.clear();
-  typeController.clear();
-  parentController.clear();
-  subGroups.clear();
-  selectedGroupId = null;
-}
+    nameController.clear();
+    descriptionController.clear();
+    typeController.clear();
+    parentController.clear();
+    subGroups.clear();
+    selectedGroupId = null;
+  }
+
   Widget _emptyState() {
     return Container(
       color: const Color(0xFFF8FAFF),
@@ -487,7 +538,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
           Scaffold(
             appBar: AppBar(
               leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
+                icon: const Icon(Icons.arrow_back),color: Theme.of(context).iconTheme.color,
                 onPressed: () {
                   setState(() {
                     rightPaneMode = RightPaneMode.empty;
@@ -496,7 +547,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
                 },
               ),
               title: const Text('Group Details'),
-              backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+              backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
+
             ),
             body: SingleChildScrollView(
               child: _buildRightPaneContent(),
@@ -504,7 +556,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
           ),
           Positioned(
             right: 10,
-            top: 30,
+            top: 35,
             child: SizedBox(
               height: 40,
               width: isEdit || isAdd ? 45 : 90,
@@ -521,7 +573,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.35),
+                          color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.35),
                           borderRadius: BorderRadius.circular(20),
                           border:
                               Border.all(color: Colors.white.withOpacity(0.2)),
@@ -551,8 +603,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                     children: [
                                       Icon(Icons.save,
                                           size: 20,
-                                          color: const Color.fromARGB(
-                                              255, 39, 39, 39)),
+                                          color: Theme.of(context).iconTheme.color),
                                     ],
                                   ),
                                 ),
@@ -579,8 +630,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                     children: [
                                       Icon(Icons.edit,
                                           size: 20,
-                                          color: const Color.fromARGB(
-                                              255, 39, 39, 39)),
+                                          color: Theme.of(context).iconTheme.color),
                                     ],
                                   ),
                                 ),
@@ -594,8 +644,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                     children: [
                                       Icon(Icons.delete,
                                           size: 20,
-                                          color: const Color.fromARGB(
-                                              255, 39, 39, 39)),
+                                          color: Theme.of(context).iconTheme.color),
                                     ],
                                   ),
                                 ),
@@ -619,17 +668,19 @@ class _MultipleGroupState extends State<MultipleGroup> {
               Expanded(
                 flex: 2,
                 child: Container(
-                  color: Colors.white,
+                  color:Theme.of(context).scaffoldBackgroundColor,
                   child: Column(
                     children: [
                       // Header with Add Button
 
                       Container(
+
                         margin: MediaQuery.of(context).size.width < 800
                             ? const EdgeInsets.only(top: 30)
                             : const EdgeInsets.all(0),
                         padding: const EdgeInsets.all(10),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).appBarTheme.backgroundColor,
                           border: Border(
                               bottom:
                                   BorderSide(color: Colors.grey, width: 0.5)),
@@ -639,7 +690,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                           children: [
                             if (MediaQuery.of(context).size.width < 800)
                               IconButton(
-                                icon: const Icon(Icons.arrow_back),
+                                icon: const Icon(Icons.arrow_back),color: Theme.of(context).iconTheme.color,
                                 onPressed: () {
                                   Navigator.push(
                                       context,
@@ -647,16 +698,47 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                           builder: (context) => const Home()));
                                 },
                               ),
-                            Text('Multiple Groups',
-                                style: AppWidget.boldTextFieldStyle()),
+                            _showGroupSearch
+                                ? Expanded(
+                                    child: TextField(
+                                      controller: searchController,
+                                      focusNode: _searchFocusNode,
+                                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface,fontSize: 17),
+                                      onChanged: (value) {
+                                        setState(() {
+                                          searchQuery = value.toLowerCase();
+                                        });
+                                      },
+                                      decoration: InputDecoration(
+                                        hintText: 'Search groups',
+                                        border: InputBorder.none,
+                                        isDense: true,
+                                        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      ),
+                                    ),
+                                  )
+                                : Text('Multiple Groups',
+                                    style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.search),
+                                                                  icon: _showGroupSearch ? const Icon(Icons.close) : const Icon(Icons.search),
+
                                   onPressed: () {
-                                    setState(() =>
-                                        _showGroupSearch = !_showGroupSearch);
+                                    final willShow = !_showGroupSearch;
+                                    setState(() => _showGroupSearch = willShow);
+                                    if (!willShow) {
+                                      searchController.clear();
+                                      searchQuery = '';
+                                    }
+                                    if (willShow) {
+                                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                                        _searchFocusNode.requestFocus();
+                                      });
+                                    } else {
+                                      _searchFocusNode.unfocus();
+                                    }
                                   },
                                 ),
                                 IconButton(
@@ -687,33 +769,14 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                     Iconsax.add,
                                     size: 28,
                                   ),
-                                  color: const Color.fromARGB(255, 45, 45, 45),
+                                 color: Theme.of(context).iconTheme.color,
                                 ),
                               ],
                             ),
                           ],
                         ),
                       ),
-                      if (_showGroupSearch)
-                        // Search Bar
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: TextField(
-                            controller: searchController,
-                            onChanged: (value) {
-                              setState(() {
-                                searchQuery = value.toLowerCase();
-                              });
-                            },
-                            decoration: InputDecoration(
-                              hintText: 'Search groups',
-                              border: OutlineInputBorder(
-                                borderRadius: isMobile? BorderRadius.circular(25):  BorderRadius.circular(8),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (!_showGroupSearch) const SizedBox(height: 20),
+                     const SizedBox(height: 20),
 
                       // Groups List with Hierarchy
                       Expanded(
@@ -766,22 +829,25 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                 final data = doc.data() as Map<String, dynamic>;
                                 final isSelected = selectedGroupId == doc.id;
                                 final hasParent = data['parentGroup'] != null &&
-                                    data['parentGroup'].isNotEmpty;
+                                  data['parentGroup'].isNotEmpty;
                                 final subGroupsCount =
                                     data['subGroups']?.length ?? 0;
 
                                 return Container(
                                   margin: isMobile
-                                  ? const EdgeInsets.only(bottom: 10,left: 16,right: 16)
-                                  :const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                      ? const EdgeInsets.only(
+                                          bottom: 10, left: 16, right: 16)
+                                      : const EdgeInsets.symmetric(
+                                          horizontal: 16, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? const Color.fromARGB(
-                                            130, 227, 242, 253)
-                                        : Colors.white,
-                                    borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.circular(8),
+                                        ?Theme.of(context).secondaryHeaderColor
+                                        : Theme.of(context).scaffoldBackgroundColor,
+                                    borderRadius: isMobile
+                                        ? BorderRadius.circular(25)
+                                        : BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: Colors.grey.shade300,
+                                      color: Theme.of(context).secondaryHeaderColor,
                                       width: isSelected ? 1 : 1,
                                     ),
                                   ),
@@ -791,35 +857,41 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                         flex: 1,
                                         child: Material(
                                           elevation: 2,
-                                          color: Colors.black,
-                                          borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.only(
-                                              topRight: Radius.circular(20),
-                                              bottomRight: Radius.circular(20),
-                                              topLeft: Radius.circular(8),
-                                              bottomLeft: Radius.circular(8)),
+                                          color:Theme.of(context).scaffoldBackgroundColor,
+                                          borderRadius: isMobile
+                                              ? BorderRadius.circular(25)
+                                              : BorderRadius.only(
+                                                  topRight: Radius.circular(20),
+                                                  bottomRight:
+                                                      Radius.circular(20),
+                                                  topLeft: Radius.circular(8),
+                                                  bottomLeft:
+                                                      Radius.circular(8)),
                                           shadowColor: Colors.black,
                                           child: Container(
                                             margin: EdgeInsets.all(0),
                                             padding: EdgeInsets.symmetric(
                                                 vertical: 25, horizontal: 0),
                                             decoration: BoxDecoration(
-                                                color: const Color.fromARGB(
-                                                    255, 216, 216, 216),
-                                                borderRadius: isMobile? BorderRadius.circular(25): BorderRadius.only(
-                                                    topRight:
-                                                        Radius.circular(20),
-                                                    bottomRight:
-                                                        Radius.circular(20),
-                                                    topLeft: Radius.circular(8),
-                                                    bottomLeft:
-                                                        Radius.circular(8))),
+                                                color: Theme.of(context).cardColor,
+                                                borderRadius: isMobile
+                                                    ? BorderRadius.circular(25)
+                                                    : BorderRadius.only(
+                                                        topRight:
+                                                            Radius.circular(20),
+                                                        bottomRight:
+                                                            Radius.circular(20),
+                                                        topLeft:
+                                                            Radius.circular(8),
+                                                        bottomLeft:
+                                                            Radius.circular(
+                                                                8))),
                                             child: Icon(
                                               isSelected
                                                   ? Iconsax.verify
                                                   : Iconsax.folder_2,
                                               color: isSelected
-                                                  ? const Color.fromARGB(
-                                                      255, 3, 10, 42)
+                                                  ?Theme.of(context).scaffoldBackgroundColor
                                                   : Colors.grey,
                                               size: 25,
                                             ),
@@ -838,7 +910,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                                   style: TextStyle(
                                                     fontWeight:
                                                         FontWeight.normal,
-                                                    color: Colors.black,
+                                                    color: Theme.of(context).textTheme.bodySmall?.color
                                                   ),
                                                 ),
                                               ),
@@ -1083,10 +1155,27 @@ class _MultipleGroupState extends State<MultipleGroup> {
       };
 
       if (isEdit && selectedGroupId != null) {
+        final previousData = _loadedGroupData ?? <String, dynamic>{};
+        final changedGroupField = _changedGroupField(previousData, groupData);
         await FirebaseFirestore.instance
             .collection('groups')
             .doc(selectedGroupId)
             .update(groupData);
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.updated,
+          title: 'Group updated',
+          body: 'Group ${groupData['name']} was updated successfully.',
+          source: 'Group Management',
+          payload: {
+            'module': 'group',
+            'entityType': 'Group',
+            'entityName': groupData['name']?.toString(),
+            'identifier': groupData['name']?.toString(),
+            'entityId': selectedGroupId,
+            'changedField': changedGroupField.key,
+            'newValue': changedGroupField.value,
+          },
+        );
         CustomSnackBar.show(
           context,
           message: 'Group Added Succesfully',
@@ -1119,6 +1208,22 @@ class _MultipleGroupState extends State<MultipleGroup> {
           }
         }
 
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.created,
+          title: 'Group created',
+          body: 'Group ${groupData['name']} was created successfully.',
+          source: 'Group Management',
+          payload: {
+            'module': 'group',
+            'entityType': 'Group',
+            'entityName': groupData['name']?.toString(),
+            'identifier': groupData['name']?.toString(),
+            'entityId': docRef.id,
+            'primaryDetail': 'Parent group: ${groupData['parentGroup']?.toString().isNotEmpty == true ? groupData['parentGroup'] : 'None'}',
+            'secondaryDetail': 'Type: ${groupData['type']?.toString().isNotEmpty == true ? groupData['type'] : 'Unknown'}',
+          },
+        );
+
         CustomSnackBar.show(
           context,
           message: isEdit
@@ -1131,6 +1236,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
       setState(() {
         rightPaneMode = RightPaneMode.empty;
         selectedGroupId = null;
+        _loadedGroupData = null;
       });
     } catch (e) {
       CustomSnackBar.show(
@@ -1197,6 +1303,18 @@ class _MultipleGroupState extends State<MultipleGroup> {
             .collection('groups')
             .doc(groupId)
             .delete();
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.deleted,
+          title: 'Group deleted',
+          body: 'Group $groupId was deleted successfully.',
+          source: 'Group Management',
+          payload: {
+            'module': 'group',
+            'entityType': 'Group',
+            'entityName': groupId,
+            'identifier': groupId,
+          },
+        );
         setState(() {
           rightPaneMode = RightPaneMode.empty;
           selectedGroupId = null;

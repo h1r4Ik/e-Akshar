@@ -87,12 +87,12 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
 
     Widget content;
 
-    // Example: index 7 = "Display" → show Billing list
+    // Example: index 7 = "Display" → show Vouchers list
     //          index 100 = internal "PDF view" page
     // ✅ DEFAULT: Vouchers screen on startup (index 7)
     if (navProvider.currentIndex == 7 || navProvider.currentIndex == 0) {
 // In DesktopHome _DesktopHomeShellState build method
-      content = Billing(
+      content = Vouchers(
         onOpenPdf: (pdfUrl, title, docId, voucherType) {
           setState(() {
             _selectedPdfUrl = pdfUrl;
@@ -184,7 +184,7 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
                     : null, 
               );
             case 7:
-              return Billing();
+              return Vouchers();
             case 8:
               return SingleLedgerScreen();
             case 9:
@@ -198,7 +198,7 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
             case 13:
               return Profile();
             default:
-              return Billing();
+              return Vouchers();
           }
         },
       );

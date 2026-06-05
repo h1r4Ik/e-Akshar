@@ -368,7 +368,7 @@ class ReceiptPdfService {
     required String remarks,
     required String billRefNo,
     required String billAmount,
-    required Timestamp updatedAt,
+    required  updatedAt,
   }) async {
     final pdf = pw.Document();
     final formattedAmount =

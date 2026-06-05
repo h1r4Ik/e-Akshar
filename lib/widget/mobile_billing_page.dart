@@ -3,15 +3,15 @@ import 'package:e_akshar/pages/vouchers.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Mobile-friendly Billing wrapper that handles PDF opening
-class MobileBillingPage extends StatefulWidget {
-  const MobileBillingPage({super.key});
+/// Mobile-friendly Vouchers wrapper that handles PDF opening
+class MobileVouchersPage extends StatefulWidget {
+  const MobileVouchersPage({super.key});
 
   @override
-  State<MobileBillingPage> createState() => _MobileBillingPageState();
+  State<MobileVouchersPage> createState() => _MobileVouchersPageState();
 }
 
-class _MobileBillingPageState extends State<MobileBillingPage> {
+class _MobileVouchersPageState extends State<MobileVouchersPage> {
   /// Opens PDF in a new screen on mobile
 void _handleOpenPdf(String pdfUrl, String title, String? docId, String? voucherType) async {
   Map<String, dynamic>? voucherData;
@@ -46,7 +46,7 @@ String _collectionForVoucherType(String? t) {
 }
   @override
   Widget build(BuildContext context) {
-    return Billing(
+    return Vouchers(
       onOpenPdf: _handleOpenPdf,
     );
   }

@@ -44,7 +44,7 @@ class AppWidget {
       fontSize: 22.0,
       color: isDark ? darkTextLight : lightPrimaryDark,
       fontWeight: FontWeight.normal,
-      fontFamily: 'Poppins',
+      fontFamily: 'Roboto',
     );
   }
 
@@ -54,7 +54,7 @@ class AppWidget {
       fontSize: 18.0,
       color: isDark ? darkTextLight : lightPrimaryDark,
       fontWeight: FontWeight.normal,
-      fontFamily: 'Poppins',
+      fontFamily: 'Roboto',
     );
   }
 
@@ -64,6 +64,7 @@ class AppWidget {
       fontSize: 18.0,
       color: isDark ? darkTextLight : lightPrimaryDark,
       fontWeight: FontWeight.w400,
+      fontFamily: 'Roboto'
     );
   }
 
@@ -73,6 +74,7 @@ class AppWidget {
       fontSize: 14.0,
       color: isDark ? darkAccent : lightAccent,
       fontWeight: FontWeight.w400,
+      fontFamily: 'Roboto'
     );
   }
 
@@ -82,6 +84,7 @@ class AppWidget {
       fontSize: 15.0,
       color: isDark ? darkSecondary : lightSecondary,
       fontWeight: FontWeight.normal,
+      fontFamily: 'Roboto'
     );
   }
 
@@ -91,6 +94,7 @@ class AppWidget {
       fontSize: 12.0,
       color: isDark ? darkTextLight : lightTextDark,
       fontWeight: FontWeight.normal,
+      fontFamily: 'Roboto'
     );
   }
 
@@ -100,6 +104,7 @@ class AppWidget {
       fontSize: 16.0,
       color: isDark ? darkTextLight : lightPrimaryDark,
       fontWeight: FontWeight.normal,
+      fontFamily: 'Roboto'
     );
   }
 } 

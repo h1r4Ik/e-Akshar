@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:e_akshar/services/update_service.dart';
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
 
 /// Dialog widget for displaying and handling update notifications
 class UpdateDialog extends StatefulWidget {
@@ -100,11 +101,12 @@ class _UpdateDialogState extends State<UpdateDialog> {
         ElevatedButton(
           onPressed: _isDownloading ? null : _handleUpdate,
           child: _isDownloading
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+                ? const JumpingDotsLoader(
+                    dotSize: 8,
+                    spacing: 5,
+                    primaryColor: Color(0xFF2563EB),
+                    secondaryColor: Color(0xFFF59E0B),
+                  )
               : const Text('Update Now'),
         ),
       ],

@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dart:math' as math;
 import 'package:jumping_dot/jumping_dot.dart';
+import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:ui';
 
@@ -193,6 +194,7 @@ class _AddBillsState extends State<AddBills> {
   final _roundoffController = TextEditingController(text: '0.00');
   final _grandTotalController = TextEditingController(text: '0');
   final _taxableAmountController = TextEditingController(text: '0');
+  
 
   Future<String> _callGeminiForText(
     String prompt, {
@@ -329,6 +331,10 @@ class _AddBillsState extends State<AddBills> {
 
   List<Map<String, dynamic>> _ledgers = [];
   List<Product> products = [];
+  TextEditingController? _demoController;
+
+
+
 
   @override
   void initState() {
@@ -337,7 +343,7 @@ class _AddBillsState extends State<AddBills> {
 
     // Default date
     _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
-
+_demoController = TextEditingController();
     // Start with few rows like tally
     products = [Product()];
     _setupProductListeners(products[0]);
@@ -444,183 +450,6 @@ class _AddBillsState extends State<AddBills> {
     return words;
   }
 
-  Widget _buildTermsAndSign() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-      decoration: BoxDecoration(
-        border: Border.all(width: 1, color: Colors.black),
-      ),
-      child: Column(
-        //  Changed from Row to Column
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Terms section
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Left: Terms & Conditions
-              Expanded(
-                flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Terms & Condition :',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      '> Goods Once Sold Will Not Be Accepted Back.',
-                      style: const TextStyle(fontSize: 10),
-                    ),
-                    Text(
-                      '> To Pay Aangadiya Will Not Be Accepted.',
-                      style: const TextStyle(fontSize: 10),
-                    ),
-                    Text(
-                      '> If Payment Will Be Made After 45 Days, Then 24% Interest Will Be Charged.',
-                      style: const TextStyle(fontSize: 10),
-                    ),
-                    Text(
-                      '> Sunday & All Holiday\'s Are Closed.',
-                      style: const TextStyle(fontSize: 10),
-                    ),
-                    Text(
-                      '> Subject To Ahmedabad Jurisdiction.',
-                      style: const TextStyle(fontSize: 10),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: 20),
-              // Right: Logo signature
-              Expanded(
-                flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      'For,',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    if (logoImage != null)
-                      Image(
-                          image: logoImage!,
-                          width: 120,
-                          height: 40,
-                          fit: BoxFit.contain)
-                    else
-                      SizedBox(width: 120, height: 40, child: Placeholder()),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 8),
-          // Bottom: Computer generated message
-          Center(
-            child: Text(
-              'This is a Computer Generated Bill and Does Not Require Signature.',
-              style: const TextStyle(
-                fontSize: 10,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(width: 1, color: Colors.black),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'GSTIN: 24APMPM3119F1Z2',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(
-                  '|| Swami-Shreeji ||',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ]),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Pranav - 9879929270',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    'Aakash - 9408890989',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (logoImage != null)
-                Image(
-                    image: logoImage!,
-                    width: 300,
-                    height: 100,
-                    fit: BoxFit.contain)
-              else
-                SizedBox(width: 300, height: 100, child: Placeholder()),
-            ],
-          ),
-          Container(
-            padding: EdgeInsets.only(
-              top: 4,
-            ),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(width: 1, color: Colors.black)),
-            ),
-            child: Center(
-              child: Text(
-                'F-135, Sumel-11, Opp. Namaskar Circle, Shahibaug, Ahmedabad-380004.',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   static String formatCityPinState({
     String city = '',
     String pin = '',
@@ -654,7 +483,11 @@ class _AddBillsState extends State<AddBills> {
             'billFormat': data['billFormat'],
             'parentFolder': data['parentFolder']?.toString() ?? 'Uncategorized',
           };
-        }).toList();
+        }).toList()
+          ..sort((a, b) => (a['name'] ?? '')
+              .toString()
+              .toLowerCase()
+              .compareTo((b['name'] ?? '').toString().toLowerCase()));
         _isLoadingClients = false;
         debugPrint('ledgers loaded successfully!');
       });
@@ -881,7 +714,7 @@ class _AddBillsState extends State<AddBills> {
         p.descriptionController.text =
             (productData['description'] ?? '').toString();
         p.hsnController.text = (productData['hsn'] ?? '').toString();
-        p.qtyController.text = (productData['qty'] ?? '0').toString();
+        p.qtyController.text = productData['qty'] ?? '0'.toString();
         p.boxController.text = (productData['box'] ?? '').toString();
         p.rateController.text = (productData['rate'] ?? '0').toString();
         p.discountIntController.text =
@@ -1042,13 +875,24 @@ class _AddBillsState extends State<AddBills> {
   }
 
   Widget _ledgerAutocomplete() {
+    final isMobile = MediaQuery.of(context).size.width <= 600;
     if (_isLoadingClients) {
       return Center(
-        child: Padding(
-          padding: EdgeInsets.all(8),
-          child: JumpingDots(
-            color: const Color.fromARGB(145, 158, 158, 158),
-            numberOfDots: 4,
+          child: Padding(
+          padding:isMobile ? const EdgeInsets.all(3) : const EdgeInsets.all(8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if(!isMobile)
+              ShimmerCircle(size: 28),
+               if(!isMobile)
+              const SizedBox(width: 8),
+               if(!isMobile)
+              SizedBox(
+                width: 160,
+                child: ShimmerSkeleton.rect(height: 12),
+              ),
+            ],
           ),
         ),
       );
@@ -1085,7 +929,7 @@ class _AddBillsState extends State<AddBills> {
           readOnly: false, //  MUST be false to allow typing
           style: TextStyle(
               fontSize:
-                  FontWidget.getNameSize(_clientNameController.text, 13, 9),fontWeight: FontWeight.bold),
+                  FontWidget.getNameSize(_clientNameController.text, isMobile?9:12, 9),fontWeight: FontWeight.bold),
           decoration: const InputDecoration(
             border: InputBorder.none,
             isDense: true,
@@ -1126,7 +970,8 @@ class _AddBillsState extends State<AddBills> {
   }
 
   Widget _partyAutocomplete() {
-    if (_isLoadingClients) {
+    final isMobile = MediaQuery.of(context).size.width <= 600;
+    if (_isLoadingClients && !isMobile) {
       return Center(
         child: Padding(
           padding: EdgeInsets.all(8),
@@ -1168,7 +1013,7 @@ class _AddBillsState extends State<AddBills> {
           readOnly: false,
           style: TextStyle(
               fontSize:
-                  FontWidget.getNameSize(_clientNameController.text, 13, 9)),
+                  FontWidget.getNameSize(_clientNameController.text,isMobile?8:12, 9)),
           decoration: const InputDecoration(
             border: InputBorder.none,
             isDense: true,
@@ -1209,6 +1054,7 @@ class _AddBillsState extends State<AddBills> {
 
   @override
   void dispose() {
+     _demoController?.dispose();
     _billNoController.dispose();
     _partyController.dispose();
     _lrNoController.dispose();
@@ -2147,7 +1993,7 @@ $pdfText'''
 
         for (var p in jsonProducts) {
           final description = (p['description'] ?? '').toString().trim();
-          final qty = (p['qty'] ?? '0').toString().trim();
+          final qty = int.tryParse(p['qty'] ?? '0').toString().trim();
           final rate = (p['rate'] ?? '0').toString().trim();
           final discountInt = (p['discountInt'] ?? '0').toString().trim();
 
@@ -2804,12 +2650,14 @@ $pdfText'''
 //         rate >= 0;
 //   }
 
-  static Widget _headerCell(String text) {
+Widget _headerCell(String text) {
+        final isMobile = MediaQuery.of(context).size.width <= 600;
+
     return Container(
-      height: 30,
-      margin: const EdgeInsets.all(4),
+      height: isMobile? 15: 30,
+      margin: isMobile? const EdgeInsets.all(4): const EdgeInsets.all(4),
       alignment: Alignment.center,
-      padding: const EdgeInsets.all(4),
+      padding:isMobile? const EdgeInsets.all(1): const EdgeInsets.all(4),
       decoration: const BoxDecoration(
           border: Border(
         bottom: BorderSide(width: 1, color: Colors.black),
@@ -2817,7 +2665,7 @@ $pdfText'''
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+        style:  TextStyle(fontSize:  isMobile? 9: 13, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -2834,21 +2682,23 @@ $pdfText'''
     }
   }
 
-  static TableRow _taxRow(
+   TableRow _taxRow(
+        
       String label, String rightSmall, TextEditingController controller) {
+      final isMobile = MediaQuery.of(context).size.width <= 600;
     final bool isDiscount = label == 'Discount';
     return TableRow(
       children: [
         Padding(
-          padding: const EdgeInsets.all(4),
+          padding:  EdgeInsets.all(isMobile?2:4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label, style: const TextStyle(fontSize: 15)),
+              Text(label, style:  TextStyle(fontSize: isMobile?8:12)),
               if (isDiscount)
                 TextField(
                   controller: controller,
-                  style: const TextStyle(fontSize: 15),
+                  style:TextStyle(fontSize: isMobile?7:12),
                   readOnly: false,
                   decoration: const InputDecoration(
                     border: InputBorder.none,
@@ -2856,16 +2706,16 @@ $pdfText'''
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
-              Text(rightSmall, style: const TextStyle(fontSize: 15)),
+              Text(rightSmall, style:  TextStyle(fontSize: isMobile?8:12)),
             ],
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(2),
           child: TextField(
             controller: controller,
             style: TextStyle(
-                fontSize: FontWidget.getFooterSize(controller.text, 13, 8)),
+                fontSize: FontWidget.getFooterSize(controller.text, isMobile?8:12, isMobile?8:12)),
             readOnly: false,
             decoration: const InputDecoration(
               border: InputBorder.none,
@@ -2878,32 +2728,33 @@ $pdfText'''
     );
   }
 
-  static TableRow _taxDiscRow(
+ TableRow _taxDiscRow(
     String label,
     TextEditingController percentController, // _discountIntController
     TextEditingController amountController,
     // _discountedAmountController
   ) {
+    final isMobile = MediaQuery.of(context).size.width <= 600;
     return TableRow(
       children: [
         Padding(
-          padding: const EdgeInsets.all(4),
+          padding:  EdgeInsets.all(isMobile?2:4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 label,
-                style: const TextStyle(fontSize: 15),
+                style:  TextStyle(fontSize: isMobile?8:12),
               ),
               SizedBox(
-                width: 60, // Narrow percent field
+                width: 35, // Narrow percent field
                 child: Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: percentController,
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontSize: 15),
+                        style:  TextStyle(fontSize: isMobile?8:12),
                         decoration: const InputDecoration(
                           border: InputBorder.none,
                           isDense: true,
@@ -2911,7 +2762,7 @@ $pdfText'''
                         ),
                       ),
                     ),
-                    Text('%', style: TextStyle(fontSize: 15)),
+                    Text('%', style: TextStyle(fontSize: isMobile?8:12)),
                   ],
                 ),
               ),
@@ -2919,7 +2770,7 @@ $pdfText'''
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(4),
+          padding:  EdgeInsets.all(isMobile?2:4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -2930,7 +2781,7 @@ $pdfText'''
                   controller: amountController,
                   style: TextStyle(
                       fontSize: FontWidget.getFooterSize(
-                          amountController.text, 13, 8)),
+                          amountController.text, isMobile?8:12, isMobile?8:12)),
                   decoration: const InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
@@ -2977,7 +2828,8 @@ $pdfText'''
     for (final p in products) {
       p.dispose();
     }
-    products = [Product()];
+    products = [Product(
+    )];
     _setupProductListeners(products[0]);
 
     // Get next bill number for the next entry
@@ -3029,10 +2881,199 @@ $pdfText'''
             DateTime.now().millisecondsSinceEpoch.toString().substring(7);
       });
     }
+    
   }
+    Widget _buildHeader() {
+        final isMobile = MediaQuery.of(context).size.width <= 600;
+
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(width: 1, color: Colors.black),
+      ),
+      padding: isMobile ? const EdgeInsets.symmetric(vertical: 2, horizontal: 2) : const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'GSTIN: 24APMPM3119F1Z2',
+                style: TextStyle(
+                  fontSize: isMobile?6:11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(
+                  '|| Swami - Shreeji ||',
+                  style: TextStyle(
+                    fontSize: isMobile?8:12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ]),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'Pranav - 9879929270',
+                    style: TextStyle(
+                      fontSize: isMobile?7:11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'Aakash - 9408890989',
+                    style: TextStyle(
+                      fontSize: isMobile?7:11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (logoImage != null)
+                Image(
+                    image: logoImage!,
+                    width: isMobile ? 200 : 300,
+                    height: isMobile ? 40 : 100,
+                    fit: BoxFit.contain)
+              else
+                SizedBox(width: isMobile ? 200 : 300, height: isMobile ? 60 : 100, child: Placeholder()),
+            ],
+          ),
+          Container(
+            padding: EdgeInsets.only(
+              top: 4,
+            ),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(width: 1, color: Colors.black)),
+            ),
+            child: Center(
+              child: Text(
+                'F-135, Sumel-11, Opp. Namaskar Circle, Shahibaug, Ahmedabad-380004.',
+                style: TextStyle(fontSize: isMobile ? 8 : 13, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+
+  Widget _buildTermsAndSign() {
+    final isMobile = MediaQuery.of(context).size.width <= 600;
+    return Container(
+      padding:isMobile? const EdgeInsets.symmetric(horizontal: 2, vertical: 6):const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+      decoration: BoxDecoration(
+        border: Border.all(width: 1, color: Colors.black),
+      ),
+      child: Column(
+        //  Changed from Row to Column
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Terms section
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // Left: Terms & Conditions
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Terms & Condition :',
+                      style: TextStyle(
+                        fontSize: isMobile ? 8 : 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      '> Goods Once Sold Will Not Be Accepted Back.',
+                      style: TextStyle(fontSize: isMobile ? 6 : 10),
+                    ),
+                    Text(
+                      '> To Pay Aangadiya Will Not Be Accepted.',
+                      style: TextStyle(fontSize: isMobile ? 6 : 10),
+                    ),
+                    Text(
+                      '> If Payment Will Be Made After 45 Days, Then 24% Interest Will Be Charged.',
+                      style: TextStyle(fontSize: isMobile ? 6 : 10),
+                    ),
+                    Text(
+                      '> Sunday & All Holiday\'s Are Closed.',
+                      style: TextStyle(fontSize: isMobile ? 6 : 10),
+                    ),
+                    Text(
+                      '> Subject To Ahmedabad Jurisdiction.',
+                      style: TextStyle(fontSize: isMobile ? 6 : 10),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: isMobile ? 10 : 20),
+              // Right: Logo signature
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'For,',
+                      style: TextStyle(
+                        fontSize: isMobile ? 8 : 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    if (logoImage != null)
+                      Image(
+                          image: logoImage!,
+                          width: isMobile ? 100 : 120,
+                          height: isMobile ? 10 : 40,
+                          fit: BoxFit.contain)
+                    else
+                      SizedBox(width: isMobile ? 100 : 120, height: isMobile ? 30 : 40, child: Placeholder()),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 8),
+          // Bottom: Computer generated message
+          Center(
+            child: Text(
+              'This is a Computer Generated Bill and Does Not Require Signature.',
+              style:  TextStyle(
+                fontSize: isMobile ? 8 : 10,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.of(context).size.width <= 600;
+  double rowHeight = isMobile?18:50;
+
+final int totalRows = isMobile ? (235 / rowHeight).floor() : (700 / rowHeight).floor();
+
+final int emptyRows =
+    totalRows > products.length ? totalRows - products.length : 0;
     // Enter behaves like Tab (Tally-like)
     return Shortcuts(
       shortcuts: <LogicalKeySet, Intent>{
@@ -3081,21 +3122,21 @@ $pdfText'''
         child: Focus(
           autofocus: true,
           child: Scaffold(
-            backgroundColor: Colors.white,
+            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
          
             body: Stack(
               children: [
                 Form(
                   key: _formKey,
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.all(10),  
+                    padding:  isMobile ? const EdgeInsets.only(top: 10) : const EdgeInsets.all( 10),
                     child: Column(
                       
                       children: [
                         Center(
                           child: Container(
                             width: 800,
-                            padding: const EdgeInsets.all(20),
+                            padding:isMobile ? const EdgeInsets.all(5) : const EdgeInsets.all( 20),
                             decoration: BoxDecoration(
                               color: const Color.fromARGB(215, 252, 252, 252),
                               border: Border.all(width: 1, color: Colors.black),
@@ -3107,7 +3148,7 @@ $pdfText'''
                                 _buildHeader(),
                                 // Top section with client info and bill details
                                 Container(
-                                  padding:
+                                  padding: isMobile? const EdgeInsets.only(top: 4, bottom: 4) :
                                       const EdgeInsets.only(top: 6, bottom: 6),
                                   child: Row(
                                     crossAxisAlignment:
@@ -3121,10 +3162,12 @@ $pdfText'''
                                             border: Border.all(
                                                 width: 1, color: Colors.black),
                                           ),
-                                          margin:
+                                          margin:isMobile ? const EdgeInsets.only(right: 4) :
                                               const EdgeInsets.only(right: 6),
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 8, vertical: 12),
+                                          padding: isMobile ? const EdgeInsets.symmetric(
+                                              horizontal: 4, vertical: 6) :
+                                              const EdgeInsets.symmetric(
+                                                  horizontal: 8, vertical: 12),
                                           child: Column(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
@@ -3132,15 +3175,15 @@ $pdfText'''
                                               // Ms. with Autocomplete
                                               Row(
                                                 children: [
-                                                  const Text(
+                                                   Text(
                                                     "M/s.",
                                                     style: TextStyle(
-                                                      fontSize: 15,
+                                                      fontSize: isMobile ? 9 : 13,
                                                       fontWeight:
                                                           FontWeight.bold,
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 10),
+                                                SizedBox(width: isMobile ? 4 : 10),
                                                   Expanded(
                                                     child:
                                                         _ledgerAutocomplete(), //  Auto-complete
@@ -3150,12 +3193,12 @@ $pdfText'''
                                               Container(
                                                   height: 0.5,
                                                   color: Colors.black),
-                                              const SizedBox(height: 8),
+                                              SizedBox(height: isMobile ? 4 : 8),
 
                                               // Address (auto-filled)
                                               Row(
                                                 children: [
-                                                  const SizedBox(width: 40),
+                                                   SizedBox(width: isMobile ? 25 : 40),
                                                   Expanded(
                                                     child: TextField(
                                                       controller:
@@ -3170,7 +3213,8 @@ $pdfText'''
                                                               .getCitySize(
                                                                   _clientAdressController
                                                                       .text,
-                                                                  13,
+                                                                      isMobile ? 7 : 10
+                                                                  ,
                                                                   9),
                                                           overflow: TextOverflow
                                                               .ellipsis),
@@ -3191,10 +3235,10 @@ $pdfText'''
                                               Container(
                                                   height: 0.5,
                                                   color: Colors.black),
-                                              const SizedBox(height: 8),
+                                              SizedBox(height: isMobile ? 4 : 8),
                                               Row(
                                                 children: [
-                                                  const SizedBox(width: 40),
+                                                  SizedBox(width: isMobile ? 25 : 40),
                                                   Expanded(
                                                     child: TextField(
                                                       controller:
@@ -3208,7 +3252,7 @@ $pdfText'''
                                                             .getCitySize(
                                                                 _clientCPSController
                                                                     .text,
-                                                                13,
+                                                                 isMobile ? 7 : 10,
                                                                 9),
                                                       ),
                                                       decoration:
@@ -3226,26 +3270,26 @@ $pdfText'''
                                               Container(
                                                   height: 0.5,
                                                   color: Colors.black),
-                                              const SizedBox(height: 8),
+                                              SizedBox(height: isMobile ? 4 : 8),
 
                                               // Buyer's GSTIN (auto-filled)
                                               Row(
                                                 children: [
-                                                  const Text(
+                                                   Text(
                                                     "GSTIN. ",
                                                     style: TextStyle(
-                                                      fontSize: 13,
+                                                      fontSize: isMobile ? 8 : 13,
                                                       fontWeight:
                                                           FontWeight.bold,
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 10),
+                                                  SizedBox(width: isMobile ? 3 : 10),
                                                   Expanded(
                                                     child: TextField(
                                                       controller:
                                                           _clientGstinController,
-                                                      style: const TextStyle(
-                                                          fontSize: 13),
+                                                      style: TextStyle(
+                                                          fontSize: isMobile ? 8 : 13),
                                                       readOnly: true,
                                                       decoration:
                                                           const InputDecoration(
@@ -3275,31 +3319,37 @@ $pdfText'''
                                               CrossAxisAlignment.stretch,
                                           children: [
                                             Container(
-                                              padding:
+                                              padding:isMobile?const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 2):
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
                                                       vertical: 6),
                                               decoration: BoxDecoration(
-                                                border: Border.all(
-                                                    width: 1,
+                                                border: Border(top:BorderSide(
+                                                                                                        width: 1,
+
                                                     color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                ),
                                               ),
                                               child: Row(
                                                 mainAxisAlignment:
                                                     MainAxisAlignment
                                                         .spaceBetween,
                                                 children: [
-                                                  const Text(
+                                                   Text(
                                                     'Bill No. ',
                                                     style:
-                                                        TextStyle(fontSize: 13),
+                                                        TextStyle(fontSize: isMobile?9:13),
                                                   ),
                                                   Expanded(
                                                     child: TextField(
                                                       controller:
                                                           _billNoController,
-                                                      style: const TextStyle(
-                                                          fontSize: 13),
+                                                      style: TextStyle(
+                                                          fontSize: isMobile?9:13),
                                                       readOnly: false,
                                                       decoration:
                                                           const InputDecoration(
@@ -3315,29 +3365,36 @@ $pdfText'''
                                               ),
                                             ),
                                             Container(
-                                              padding:
+                                                  padding:isMobile?const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 2):
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
                                                       vertical: 6),
+                                            
                                               decoration: BoxDecoration(
-                                                border: Border.all(
-                                                    width: 1,
+                                               border: Border(top:BorderSide(
+                                                                                                        width: 1,
+
                                                     color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                ),
                                               ),
                                               child: Row(
                                                 mainAxisAlignment:
                                                     MainAxisAlignment
                                                         .spaceBetween,
                                                 children: [
-                                                  const Text('Date : ',
+                                                   Text('Date : ',
                                                       style: TextStyle(
-                                                          fontSize: 13)),
+                                                          fontSize: isMobile?9:13)),
                                                   Expanded(
                                                     child: TextField(
                                                       controller:
                                                           _dateController,
-                                                      style: const TextStyle(
-                                                          fontSize: 13),
+                                                      style: TextStyle(
+                                                          fontSize: isMobile?9:13),
                                                       readOnly:
                                                           false, //  Allow manual typing
                                                       decoration:
@@ -3354,12 +3411,14 @@ $pdfText'''
                                                   //  Calendar icon button
                                                   InkWell(
                                                     onTap: _selectDate,
-                                                    child: const Padding(
-                                                      padding: EdgeInsets.only(
+                                                    child:Padding(
+                                                      padding:isMobile?EdgeInsets.only(
+                                                          left: 1):
+                                                      EdgeInsets.only(
                                                           left: 4),
                                                       child: Icon(
                                                         Icons.calendar_today,
-                                                        size: 16,
+                                                        size: 14,
                                                         color: Color.fromARGB(
                                                             255, 63, 63, 63),
                                                       ),
@@ -3369,24 +3428,29 @@ $pdfText'''
                                               ),
                                             ),
                                             Container(
-                                              padding:
+                                                 padding:isMobile?const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 2):
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
                                                       vertical: 6),
-                                              decoration: BoxDecoration(
-                                                border: Border.all(
-                                                    width: 1,
+                                             decoration: BoxDecoration(
+                                                border: Border(top:BorderSide(
+                                                                                                        width: 1,
+
                                                     color: Colors.black),
-                                              ),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                ),),
                                               child: Row(
                                                 mainAxisAlignment:
                                                     MainAxisAlignment
                                                         .spaceBetween,
                                                 children: [
-                                                  const Text(
+                                                Text(
                                                     'L.R. No. ',
                                                     style:
-                                                        TextStyle(fontSize: 13),
+                                                        TextStyle(fontSize: isMobile?9:13),
                                                   ),
                                                   Expanded(
                                                     child: TextField(
@@ -3397,7 +3461,7 @@ $pdfText'''
                                                               .getLRSize(
                                                                   _lrNoController
                                                                       .text,
-                                                                  15,
+                                                                  isMobile?9:13,
                                                                   11)),
                                                       readOnly: false,
                                                       decoration:
@@ -3414,24 +3478,32 @@ $pdfText'''
                                               ),
                                             ),
                                             Container(
-                                              padding:
+                                                 padding:isMobile?const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 2):
                                                   const EdgeInsets.symmetric(
                                                       horizontal: 8,
                                                       vertical: 6),
+                                            
                                               decoration: BoxDecoration(
-                                                border: Border.all(
-                                                    width: 1,
+                                               border: Border(top:BorderSide(
+                                                                                                        width: 1,
+
                                                     color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                    bottom: BorderSide(color:  Colors.black, width:1),
+                                                ),
                                               ),
                                               child: Row(
                                                 mainAxisAlignment:
                                                     MainAxisAlignment
                                                         .spaceBetween,
                                                 children: [
-                                                  const Text(
+                                                  Text(
                                                     'Party : ',
                                                     style:
-                                                        TextStyle(fontSize: 13),
+                                                        TextStyle(fontSize: isMobile ? 9 : 13),
                                                   ),
                                                   Expanded(
                                                     child: _partyAutocomplete(),
@@ -3445,46 +3517,148 @@ $pdfText'''
                                     ],
                                   ),
                                 ),
-                                const SizedBox(height: 20),
+                                 SizedBox( height:isMobile? 4: 20),
 
                                 // Products table (horizontal scroll to avoid overflow)
-                                SingleChildScrollView(
-                                  child: Row(
+                                 Row(
+                                  
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                        children: [
+                                           Container(
+                                        width: isMobile?25: 40,
+                                        decoration: BoxDecoration(
+                                          border:Border(top:BorderSide(
+                                                                                                        width: 1,
+
+                                                    color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                ),),
+                                        child: 
+                                            _headerCell('No.'),
+                                           ),
+                                            Expanded(
+                                        flex: 3,
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            border: Border(top:BorderSide(
+                                                                                                        width: 1,
+
+                                                    color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                ),),
+                                        
+                                        child: 
+                                            _headerCell('Products'),
+                                           ),
+                                            ),
+                                           Container(
+                                        width:isMobile? 40: 75,
+                                        decoration: BoxDecoration(
+                                            border: Border(top:BorderSide(
+                                                                                                        width: 1,
+
+                                                    color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                ),),
+                                        child: 
+                                            _headerCell('HSN'),
+                                           ),
+                                           Container(
+                                        width: isMobile?30: 75,
+                                        decoration: BoxDecoration(
+                                            border: Border(top:BorderSide(
+                                                                                                        width: 1,
+
+                                                    color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                ),),
+                                        child: 
+                                            _headerCell('Qty.'),
+                                           ),
+                                           Container(
+                                        width: isMobile?40:80,
+                                        decoration: BoxDecoration(
+                                            border:Border(top:BorderSide(
+                                                                                                        width: 1,
+
+                                                    color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                ),),
+                                        child: 
+                                            _headerCell('Rate'),
+                                           ),
+                                           if(_selectedFormat == 2)
+                                             Container(
+                                        width: isMobile?40: 80,
+                                        decoration: BoxDecoration(
+                                            border:Border(top:BorderSide(
+                                                                                                        width: 1,
+
+                                                    color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                ),),
+                                        child: 
+                                            _headerCell('Disc. (%)'),
+                                           ),
+                                           Container(
+                                        width: isMobile?50: 90,
+                                        decoration: BoxDecoration(
+                                            border:Border(top:BorderSide(
+                                                                                                        width: 1,
+
+                                                    color: Colors.black),
+                                                    left: BorderSide(color:  Colors.black, width:1),
+                                                    right: BorderSide(color:  Colors.black, width:1),
+                                                )),
+                                        child: 
+                                            _headerCell('Amount'),
+                                           ),
+                                        ]
+                                 ),
+                                  SizedBox(
+                                    height: isMobile? 230: 700,
+                                    child: SingleChildScrollView( child:
+                                   Row(
+                                  
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
                                       // Left narrow column: No.
-                                      Container(
-                                        width: 40,
-                                        decoration: BoxDecoration(
-                                            border: Border.all(
-                                          width: 1,
-                                          color: Colors.black,
-                                        )),
-                                        child: Column(
-                                          children: [
-                                            _headerCell('No.'),
-                                            ...products
-                                                .asMap()
-                                                .entries
-                                                .map((entry) {
-                                              int index = entry.key +
-                                                  1; // 1-based numbering
-                                              return Container(
-                                                height:
-                                                    50, // Fixed row height for consistency
-                                                alignment: Alignment.center,
-                                                child: Text(
-                                                  '$index',
-                                                  style: const TextStyle(
-                                                      fontSize: 15),
+                                    Container(
+  width: isMobile ? 25 : 40,
+  decoration: BoxDecoration(
+    border: Border.all(width: 1, color: Colors.black),
+  ),
+  child: Column(
+    children: [
+      ...products.asMap().entries.map((entry) {
+        return Container(
+          height: rowHeight,
+          alignment: Alignment.center,
+          child: Text(
+                                                  '${entry.key + 1}',
+                                                  style: TextStyle(
+                                                      fontSize: isMobile ? 8 : 13),
                                                 ),
-                                              );
-                                            }),
-                                          ],
-                                        ),
-                                      ),
-                                      // Products column
+        );
+      }),
+
+      ...List.generate(
+        emptyRows,
+        (_) => Container(
+          height: rowHeight,
+        ),
+      ),
+    ],
+  ),
+), // Products column
                                       Expanded(
                                         flex: 3,
                                         child: Container(
@@ -3496,10 +3670,10 @@ $pdfText'''
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
                                             children: [
-                                              _headerCell('Products'),
                                               ...products.map((product) {
                                                 return Container(
-                                                  height: 50,
+                                                 height:
+                                                  rowHeight,
                                                   padding:
                                                       const EdgeInsets.all(4),
                                                   alignment:
@@ -3513,7 +3687,7 @@ $pdfText'''
                                                                 product
                                                                     .descriptionController
                                                                     .text,
-                                                                14,
+                                                                isMobile ? 7 : 11,
                                                                 10)),
                                                     readOnly: false,
                                                     decoration:
@@ -3526,23 +3700,27 @@ $pdfText'''
                                                   ),
                                                 );
                                               }),
+                                               ...List.generate(
+          emptyRows,
+          (_) => Container(
+            height: rowHeight,
+          ),),
                                             ],
                                           ),
                                         ),
                                       ),
                                       // HSN
                                       Container(
-                                        width: 75,
+                                        width:isMobile? 40: 75,
                                         decoration: BoxDecoration(
                                           border: Border.all(
                                               width: 1, color: Colors.black),
                                         ),
                                         child: Column(
                                           children: [
-                                            _headerCell('HSN'),
                                             ...products.map((product) {
                                               return Container(
-                                                height: 50,
+                                                height: isMobile ? 18 : 50,
                                                 alignment: Alignment.center,
                                                 child: TextField(
                                                   controller:
@@ -3553,7 +3731,7 @@ $pdfText'''
                                                               product
                                                                   .hsnController
                                                                   .text,
-                                                              14,
+                                                              isMobile?6: 14,
                                                               9)),
                                                   readOnly: false,
                                                   decoration:
@@ -3566,22 +3744,29 @@ $pdfText'''
                                                 ),
                                               );
                                             }),
+                                              ...List.generate(
+        emptyRows,
+        (_) => Container(
+          height: rowHeight,
+        ),
+      )
                                           ],
                                         ),
                                       ),
                                       // Qty
                                       Container(
-                                        width: 50,
+                                                                               width:isMobile? 30: 75,
+
                                         decoration: BoxDecoration(
                                           border: Border.all(
                                               width: 1, color: Colors.black),
                                         ),
                                         child: Column(
                                           children: [
-                                            _headerCell('Qty.'),
                                             ...products.map((product) {
                                               return Container(
-                                                height: 50,
+                                                 height:
+                                                   rowHeight,
                                                 alignment: Alignment.center,
                                                 child: TextField(
                                                   controller:
@@ -3592,7 +3777,7 @@ $pdfText'''
                                                               product
                                                                   .qtyController
                                                                   .text,
-                                                              14,
+                                                              isMobile?8: 14,
                                                               10)),
                                                   readOnly: false,
                                                   decoration:
@@ -3605,22 +3790,28 @@ $pdfText'''
                                                 ),
                                               );
                                             }),
+                                              ...List.generate(
+        emptyRows,
+        (_) => Container(
+          height: rowHeight,
+        ),
+      )
                                           ],
                                         ),
                                       ),
                                       // Rate
                                       Container(
-                                        width: 70,
+                                                                               width:isMobile? 40: 75,
+
                                         decoration: BoxDecoration(
                                           border: Border.all(
                                               width: 1, color: Colors.black),
                                         ),
                                         child: Column(
                                           children: [
-                                            _headerCell('Rate'),
                                             ...products.map((product) {
                                               return Container(
-                                                height: 50,
+                                                height: rowHeight,
                                                 alignment: Alignment.center,
                                                 child: TextField(
                                                   controller:
@@ -3631,7 +3822,7 @@ $pdfText'''
                                                               product
                                                                   .rateController
                                                                   .text,
-                                                              14,
+                                                              isMobile?8: 14,
                                                               10)),
                                                   readOnly: false,
                                                   decoration:
@@ -3644,22 +3835,28 @@ $pdfText'''
                                                 ),
                                               );
                                             }),
+                                              ...List.generate(
+        emptyRows,
+        (_) => Container(
+          height: rowHeight,
+        ),
+      )
                                           ],
                                         ),
                                       ),
                                       if (_selectedFormat == 2)
                                         Container(
-                                          width: 80,
+                                                                                 width:isMobile? 40: 80,
+
                                           decoration: BoxDecoration(
                                             border: Border.all(
                                                 width: 1, color: Colors.black),
                                           ),
                                           child: Column(
                                             children: [
-                                              _headerCell('Disc. (%)'),
                                               ...products.map((product) {
                                                 return Container(
-                                                  height: 50,
+                                                  height: rowHeight,
                                                   alignment: Alignment.center,
                                                   child: TextField(
                                                     controller: product.
@@ -3670,7 +3867,7 @@ $pdfText'''
                                                                 product
                                                                     .discountIntController
                                                                     .text,
-                                                                14,
+                                                                isMobile?8: 14,
                                                                 10)),
                                                     readOnly: false,
                                                     decoration:
@@ -3683,23 +3880,29 @@ $pdfText'''
                                                   ),
                                                 );
                                               }),
+                                                ...List.generate(
+        emptyRows,
+        (_) => Container(
+          height: rowHeight,
+        ),
+      )
                                             ],
                                           ),
                                         ),
 
                                       // Amount Rs Ps
                                       Container(
-                                        width: 90,
+                                                                                width:isMobile? 50: 90,
+
                                         decoration: BoxDecoration(
                                           border: Border.all(
                                               width: 1, color: Colors.black),
                                         ),
                                         child: Column(
                                           children: [
-                                            _headerCell('Amount\nRs.     Ps.'),
                                             ...products.map((product) {
                                               return Container(
-                                                height: 50,
+                                                height: rowHeight,
                                                 alignment: Alignment.center,
                                                 child: TextField(
                                                   controller:
@@ -3710,7 +3913,7 @@ $pdfText'''
                                                               product
                                                                   .amountController
                                                                   .text,
-                                                              14,
+                                                              isMobile?8: 14,
                                                               10)),
                                                   readOnly: true,
                                                   decoration:
@@ -3723,24 +3926,31 @@ $pdfText'''
                                                 ),
                                               );
                                             }),
+                                              ...List.generate(
+        emptyRows,
+        (_) => Container(
+          height: rowHeight,
+        ),
+      )
                                           ],
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-                                const SizedBox(height: 20),
+                                ),),
+                                SizedBox(height: isMobile ? 4: 20),
                                 if (_selectedFormat == 2)
                                   SizedBox(
-                                    height: 213,
+                                    height: isMobile? 130: 160,
                                     child: Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
                                         // Left: Bank details and amount in words
                                         Expanded(
-                                          flex: 2,
+                                            flex: isMobile? 1:2,
                                           child: Container(
+                                            width: isMobile? 300: 350,
                                             margin: const EdgeInsets.only(
                                                 top: 0, right: 6, bottom: 0),
                                             decoration: BoxDecoration(
@@ -3772,9 +3982,9 @@ $pdfText'''
                                                   style: const TextStyle(
                                                       fontSize: 13),
                                                 ),
-                                                Spacer(),
+                                                const SizedBox(height: 4),
                                                 Container(
-                                                  height: 50,
+                                                  height: isMobile ? 80 : 50,
                                                   decoration: BoxDecoration(
                                                     border: Border.all(
                                                         width: 1,
@@ -3919,16 +4129,19 @@ $pdfText'''
                                   ),
                                 if (_selectedFormat != 2)
                                   SizedBox(
-                                    height: 248,
+                                    height: isMobile? 130: 210,
                                     child: Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
                                         // Left: Bank details and amount in words
                                         Expanded(
-                                          flex: 2,
+                                          flex: isMobile? 1:2,
                                           child: Container(
-                                            margin: const EdgeInsets.only(
+                                          
+
+                                            margin:isMobile? const EdgeInsets.only(
+                                                top: 0, right: 4, bottom: 0): const EdgeInsets.only(
                                                 top: 0, right: 6, bottom: 0),
                                             decoration: BoxDecoration(
                                               border: Border.all(
@@ -3943,21 +4156,21 @@ $pdfText'''
                                                 Text(
                                                   'KOTAK MAHINDRA BANK',
                                                   style: TextStyle(
-                                                    fontSize: 15,
+                                                    fontSize: isMobile? 10: 15,
                                                     fontWeight: FontWeight.bold,
                                                   ),
                                                 ),
                                                 SizedBox(height: 4),
                                                 Text(
                                                   'A/C No. : 9150233955',
-                                                  style: const TextStyle(
-                                                      fontSize: 13),
+                                                  style: TextStyle(
+                                                      fontSize: isMobile? 7: 15,),
                                                 ),
                                                 SizedBox(height: 2),
                                                 Text(
                                                   'IFSC Code : KKBK0000827',
-                                                  style: const TextStyle(
-                                                      fontSize: 13),
+                                                  style: TextStyle(
+                                                      fontSize: isMobile? 7: 15),
                                                 ),
                                                 Spacer(),
                                                 Container(
@@ -3967,7 +4180,10 @@ $pdfText'''
                                                         width: 1,
                                                         color: Colors.black),
                                                   ),
-                                                  padding: const EdgeInsets
+                                                  padding:isMobile? const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2): const EdgeInsets
                                                       .symmetric(
                                                       horizontal: 12,
                                                       vertical: 3),
@@ -3978,13 +4194,13 @@ $pdfText'''
                                                     children: [
                                                       Text(
                                                         'Rupees: ',
-                                                        style: const TextStyle(
-                                                            fontSize: 15,
+                                                        style: TextStyle(
+                                                           fontSize: isMobile? 10: 15,
                                                             fontWeight:
                                                                 FontWeight
                                                                     .bold),
                                                       ),
-                                                      SizedBox(width: 10),
+                                                      SizedBox(width: isMobile? 5: 10),
                                                       Expanded(
                                                         child: Text(
                                                           convertToWords(
@@ -3995,8 +4211,8 @@ $pdfText'''
                                                                   : _grandTotalController
                                                                       .text),
                                                           style:
-                                                              const TextStyle(
-                                                                  fontSize: 13),
+                                                              TextStyle(
+                                                                  fontSize: isMobile? 8: 15),
                                                           overflow: TextOverflow
                                                               .visible,
                                                         ),
@@ -4011,7 +4227,7 @@ $pdfText'''
 
                                         // Bottom section with bank details and tax calculations
                                         Expanded(
-                                          flex: 1,
+                                           flex: 1,
                                           child: Row(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
@@ -4057,13 +4273,13 @@ $pdfText'''
                                                               color:
                                                                   Colors.grey),
                                                       children: [
-                                                        const Padding(
+                                                         Padding(
                                                           padding:
-                                                              EdgeInsets.all(4),
+                                                              EdgeInsets.all(isMobile? 2: 4),
                                                           child: Text(
                                                             'G.Total',
                                                             style: TextStyle(
-                                                              fontSize: 15,
+                                                              fontSize: isMobile? 9: 13,
                                                               fontWeight:
                                                                   FontWeight
                                                                       .bold,
@@ -4072,8 +4288,8 @@ $pdfText'''
                                                         ),
                                                         Padding(
                                                           padding:
-                                                              const EdgeInsets
-                                                                  .all(4),
+                                                              EdgeInsets
+                                                                  .all(isMobile? 2: 4),
                                                           child: TextField(
                                                             controller:
                                                                 _grandTotalController,
@@ -4082,8 +4298,8 @@ $pdfText'''
                                                                     .getFooterSize(
                                                                         _grandTotalController
                                                                             .text,
-                                                                        13,
-                                                                        8)),
+                                                                        isMobile? 8: 12,
+                                                                        isMobile? 8: 12)),
                                                             readOnly: false,
                                                             decoration:
                                                                 const InputDecoration(
@@ -4109,7 +4325,7 @@ $pdfText'''
                                     ),
                                   ),
                                 SizedBox(
-                                  height: 10,
+                                  height: isMobile? 4: 10,
                                 ),
                                 _buildTermsAndSign(),
                               ],
@@ -4120,212 +4336,379 @@ $pdfText'''
                     ),
                   ),
                 ),
-                Positioned(
-                  right: 10,
-                  child: SizedBox(
-                    height: 40,
-                    width: 380,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                            color: const Color.fromARGB(255, 152, 152, 152),
-                            width: 1),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.35),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                    color: Colors.white.withOpacity(0.2)),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.08),
-                                    blurRadius: 16,
-                                    offset: Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  GestureDetector(
-                                    onTap: _importFromPdf,
-                                    child: Container(
-                                      padding:
-                                          EdgeInsets.symmetric(horizontal: 20),
-                                      decoration: BoxDecoration(
-                                        border: Border(
-                                          right: BorderSide(
-                                            width: 1,
-                                            color: const Color.fromARGB(
-                                                255, 152, 152, 152),
-                                          ),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          if (_isProcessingPdf)
-                                            SizedBox(
-                                                width: 50,
-                                                height: 8,
-                                                child: JumpingDots(
-                                                  color: const Color.fromARGB(
-                                                      255, 104, 104, 104),
-                                                  numberOfDots: 4,
-                                                  innerPadding: 0.6,
-                                                )),
-                                          if (!_isProcessingPdf)
-                                            Text('Import',
-                                                style: TextStyle(
-                                                  fontSize: 15,
-                                                  color: const Color.fromARGB(
-                                                      255, 39, 39, 39),
-                                                )),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  // ElevatedButton(
-                                  //     onPressed: _generateBill,
-                                  //     style: ElevatedButton.styleFrom(
-                                  //       backgroundColor:
-                                  //           const Color.fromARGB(255, 191, 191, 191),
-                                  //       foregroundColor: const Color.fromARGB(255, 36, 36, 36),
-                                  //       padding: const EdgeInsets.symmetric(
-                                  //         horizontal: 14,
-                                  //         vertical: 12,
-                                  //       ),
-                                  //       shape: RoundedRectangleBorder(
-                                  //         borderRadius:
-                                  //             BorderRadius.circular(10),
-                                  //       ),
-                                  //     ),
-                                  //     child: Text(
-                                  //         isEditMode ? 'Update' : 'Generate'),
-                                  //   ),
-                                  //   ElevatedButton.icon(
-                                  //     onPressed: _clearForm,
-                                  //     icon: Icon(Icons.refresh),
-                                  //     label: Text('Reset'),
-                                  //     style: ElevatedButton.styleFrom(
-                                  //       backgroundColor:
-                                  //           const Color.fromARGB(115, 220, 100, 100),
-                                  //       foregroundColor: Colors.white,
-                                  //       padding: const EdgeInsets.symmetric(
-                                  //         horizontal: 14,
-                                  //         vertical: 12,
-                                  //       ),
-                                  //       shape: RoundedRectangleBorder(
-                                  //         borderRadius:
-                                  //             BorderRadius.circular(10),
-                                  //       ),
-                                  //     ),
-                                  //   ),
-                                  // ],
+              //   Positioned(
+              //     right: 10,
+              //     child: SizedBox(
+              //       height: 40,
+              //       width: 380,
+              //       child: Container(
+              //         decoration: BoxDecoration(
+              //           borderRadius: BorderRadius.circular(10),
+              //           border: Border.all(
+              //               color: const Color.fromARGB(255, 152, 152, 152),
+              //               width: 1),
+              //         ),
+              //         child: ClipRRect(
+              //           borderRadius: BorderRadius.circular(10),
+              //           child: BackdropFilter(
+              //               filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              //               child: Container(
+              //                 decoration: BoxDecoration(
+              //                   color: Colors.white.withOpacity(0.35),
+              //                   borderRadius: BorderRadius.circular(10),
+              //                   border: Border.all(
+              //                       color: Colors.white.withOpacity(0.2)),
+              //                   boxShadow: [
+              //                     BoxShadow(
+              //                       color: Colors.black.withOpacity(0.08),
+              //                       blurRadius: 16,
+              //                       offset: Offset(0, 4),
+              //                     ),
+              //                   ],
+              //                 ),
+              //                 child: Row(
+              //                   mainAxisAlignment: MainAxisAlignment.start,
+              //                   crossAxisAlignment: CrossAxisAlignment.stretch,
+              //                   children: [
+              //                     GestureDetector(
+              //                       onTap: _importFromPdf,
+              //                       child: Container(
+              //                         padding:
+              //                             EdgeInsets.symmetric(horizontal: 20),
+              //                         decoration: BoxDecoration(
+              //                           border: Border(
+              //                             right: BorderSide(
+              //                               width: 1,
+              //                               color: const Color.fromARGB(
+              //                                   255, 152, 152, 152),
+              //                             ),
+              //                           ),
+              //                         ),
+              //                         child: Row(
+              //                           children: [
+              //                             if (_isProcessingPdf)
+              //                               SizedBox(
+              //                                   width: 50,
+              //                                   height: 8,
+              //                                   child: JumpingDots(
+              //                                     color: const Color.fromARGB(
+              //                                         255, 104, 104, 104),
+              //                                     numberOfDots: 4,
+              //                                     innerPadding: 0.6,
+              //                                   )),
+              //                             if (!_isProcessingPdf)
+              //                               Text('Import',
+              //                                   style: TextStyle(
+              //                                     fontSize: 15,
+              //                                     color: const Color.fromARGB(
+              //                                         255, 39, 39, 39),
+              //                                   )),
+              //                           ],
+              //                         ),
+              //                       ),
+              //                     ),
+              //                     // ElevatedButton(
+              //                     //     onPressed: _generateBill,
+              //                     //     style: ElevatedButton.styleFrom(
+              //                     //       backgroundColor:
+              //                     //           const Color.fromARGB(255, 191, 191, 191),
+              //                     //       foregroundColor: const Color.fromARGB(255, 36, 36, 36),
+              //                     //       padding: const EdgeInsets.symmetric(
+              //                     //         horizontal: 14,
+              //                     //         vertical: 12,
+              //                     //       ),
+              //                     //       shape: RoundedRectangleBorder(
+              //                     //         borderRadius:
+              //                     //             BorderRadius.circular(10),
+              //                     //       ),
+              //                     //     ),
+              //                     //     child: Text(
+              //                     //         isEditMode ? 'Update' : 'Generate'),
+              //                     //   ),
+              //                     //   ElevatedButton.icon(
+              //                     //     onPressed: _clearForm,
+              //                     //     icon: Icon(Icons.refresh),
+              //                     //     label: Text('Reset'),
+              //                     //     style: ElevatedButton.styleFrom(
+              //                     //       backgroundColor:
+              //                     //           const Color.fromARGB(115, 220, 100, 100),
+              //                     //       foregroundColor: Colors.white,
+              //                     //       padding: const EdgeInsets.symmetric(
+              //                     //         horizontal: 14,
+              //                     //         vertical: 12,
+              //                     //       ),
+              //                     //       shape: RoundedRectangleBorder(
+              //                     //         borderRadius:
+              //                     //             BorderRadius.circular(10),
+              //                     //       ),
+              //                     //     ),
+              //                     //   ),
+              //                     // ],
 
-                                  GestureDetector(
-                                    onTap: _generateBill,
-                                    child: Container(
-                                      padding:
-                                          EdgeInsets.symmetric(horizontal: 20),
-                                      decoration: BoxDecoration(
-                                        border: Border(
-                                          right: BorderSide(
-                                            width: 1,
-                                            color: const Color.fromARGB(
-                                                255, 152, 152, 152),
-                                          ),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          if (_isGeneratingPdf)
-                                            SizedBox(
-                                              width: 50,
-                                              height: 8,
-                                              child: JumpingDots(
-                                                color: const Color.fromARGB(
-                                                    255, 56, 56, 56),
-                                                numberOfDots: 4,
-                                                innerPadding: 0.7,
-                                              ),
-                                            )
-                                          else
-                                            Text('Generate',
-                                                style: TextStyle(
-                                                  fontSize: 15,
-                                                  color: const Color.fromARGB(
-                                                      255, 39, 39, 39),
-                                                )),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: () => setState(() {}),
-                                    child: Container(
-                                      padding:
-                                          EdgeInsets.symmetric(horizontal: 20),
-                                      decoration: BoxDecoration(
-                                        border: Border(
-                                          right: BorderSide(
-                                            width: 1,
-                                            color: const Color.fromARGB(
-                                                255, 152, 152, 152),
-                                          ),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Text('Reload',
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                color: const Color.fromARGB(
-                                                    255, 39, 39, 39),
-                                              )),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
+              //                     GestureDetector(
+              //                       onTap: _generateBill,
+              //                       child: Container(
+              //                         padding:
+              //                             EdgeInsets.symmetric(horizontal: 20),
+              //                         decoration: BoxDecoration(
+              //                           border: Border(
+              //                             right: BorderSide(
+              //                               width: 1,
+              //                               color: const Color.fromARGB(
+              //                                   255, 152, 152, 152),
+              //                             ),
+              //                           ),
+              //                         ),
+              //                         child: Row(
+              //                           children: [
+              //                             if (_isGeneratingPdf)
+              //                               SizedBox(
+              //                                 width: 50,
+              //                                 height: 8,
+              //                                 child: JumpingDots(
+              //                                   color: const Color.fromARGB(
+              //                                       255, 56, 56, 56),
+              //                                   numberOfDots: 4,
+              //                                   innerPadding: 0.7,
+              //                                 ),
+              //                               )
+              //                             else
+              //                               Text('Generate',
+              //                                   style: TextStyle(
+              //                                     fontSize: 15,
+              //                                     color: const Color.fromARGB(
+              //                                         255, 39, 39, 39),
+              //                                   )),
+              //                           ],
+              //                         ),
+              //                       ),
+              //                     ),
+              //                     GestureDetector(
+              //                       onTap: () => setState(() {}),
+              //                       child: Container(
+              //                         padding:
+              //                             EdgeInsets.symmetric(horizontal: 20),
+              //                         decoration: BoxDecoration(
+              //                           border: Border(
+              //                             right: BorderSide(
+              //                               width: 1,
+              //                               color: const Color.fromARGB(
+              //                                   255, 152, 152, 152),
+              //                             ),
+              //                           ),
+              //                         ),
+              //                         child: Row(
+              //                           children: [
+              //                             Text('Reload',
+              //                                 style: TextStyle(
+              //                                   fontSize: 15,
+              //                                   color: const Color.fromARGB(
+              //                                       255, 39, 39, 39),
+              //                                 )),
+              //                           ],
+              //                         ),
+              //                       ),
+              //                     ),
 
-                                  GestureDetector(
-                                    onTap: _clearForm,
-                                    child: Container(
-                                      padding:
-                                          EdgeInsets.symmetric(horizontal: 20),
-                                      child: Row(
-                                        children: [
-                                          Text('Reset',
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                color: const Color.fromARGB(
-                                                    255, 39, 39, 39),
-                                              )),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
+              //                     GestureDetector(
+              //                       onTap: _clearForm,
+              //                       child: Container(
+              //                         padding:
+              //                             EdgeInsets.symmetric(horizontal: 20),
+              //                         child: Row(
+              //                           children: [
+              //                             Text('Reset',
+              //                                 style: TextStyle(
+              //                                   fontSize: 15,
+              //                                   color: const Color.fromARGB(
+              //                                       255, 39, 39, 39),
+              //                                 )),
+              //                           ],
+              //                         ),
+              //                       ),
+              //                     ),
+              //                   ],
+              //                 ),
+              //               )),
+              //         ),
+              //       ),
+              //     ),
+              //   ),
+               ],
+            ),
+              bottomNavigationBar: 
+              SafeArea(
+                
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 8, 6, 15),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                         Expanded(flex:1,child:
+                        GestureDetector(
+                          onTap: _importFromPdf,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal:10,vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.secondary.withAlpha(60),
+                              border: Border.all(
+                                width: 1,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withOpacity(0.6),
                               ),
-                            )),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: 
+                          Text(
+                              'Import',
+                              style: TextStyle(
+                                fontSize: 15,
+                              
+                                color:
+                                    Theme.of(context).colorScheme.onSurface,
+                                
+                              ),
+                              textAlign: TextAlign.center,
+                            
+                            ),
+                          
+                        ),
+                        ),
+                         ),
+                        const SizedBox(width: 4),
+                        Expanded(flex:1,child:
+                         GestureDetector(
+                          onTap: _generateBill,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal:10,vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.secondary.withAlpha(60),
+
+                              border: Border.all(
+                                width: 1,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withOpacity(0.6),
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: 
+                          Text(
+                              'Generate',
+                              style: TextStyle(
+                                fontSize: 15,
+                                color:
+                                    Theme.of(context).colorScheme.onSurface,
+                                
+                              ),
+                              textAlign: TextAlign.center,
+                            
+                            ),
+                          
+                        ),
+                        ),
+                        
                       ),
+                       const SizedBox(width: 4),
+                        Expanded(flex:1,child:
+                         GestureDetector(
+                          onTap: () => setState(() {}),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal:10,vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.secondary.withAlpha(60),
+
+                              border: Border.all(
+                                width: 1,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withOpacity(0.6),
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: 
+                          Text(
+                              'Reload',
+                              style: TextStyle(
+                                fontSize: 15,
+                                color:
+                                    Theme.of(context).colorScheme.onSurface,
+                                
+                              ),
+                              textAlign: TextAlign.center,
+                            
+                            ),
+                          
+                        ),
+                        ),
+                        
+                      ),
+                        const SizedBox(width: 4),
+                        Expanded(flex:1,child:
+                         GestureDetector(
+                          onTap:_clearForm ,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal:10,vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.secondary.withAlpha(60),
+
+                              border: Border.all(
+                                width: 1,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withOpacity(0.6),
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: 
+                          Text(
+                              'Reset',
+                              style: TextStyle(
+                                fontSize: 15,
+                                color:
+                                    Theme.of(context).colorScheme.onSurface,
+                                
+                              ),
+                              textAlign: TextAlign.center,
+                            
+                            ),
+                          
+                        ),
+                        ),
+                        
+                      ),
+                     
+                      ],
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
+         
           ),
         ),
       ),
     );
   }
 }
+
 
 class ProductData {
   final String description;

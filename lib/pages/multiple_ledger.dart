@@ -1,14 +1,15 @@
 import 'package:e_akshar/pages/home.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:e_akshar/widget/widget_support.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/widget/snackbar.dart';
+import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
 
 class MultipleLedgerScreen extends StatefulWidget {
-  const MultipleLedgerScreen({super.key});
+  final String? initialLedgerId;
+  const MultipleLedgerScreen({super.key, this.initialLedgerId});
 
   @override
   State<MultipleLedgerScreen> createState() => _MultipleLedgerScreenState();
@@ -31,13 +32,14 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
   String ledgerSearchQuery = '';
   VoidCallback? _mobileRebuildCallback;
   bool _ledgerDataLoaded = false;
+  Map<String, dynamic>? _loadedLedgerData;
 
   // Form controllers
   final TextEditingController nameController = TextEditingController();
   final TextEditingController addressController = TextEditingController();
   final TextEditingController cityController = TextEditingController();
   final TextEditingController stateController = TextEditingController();
-    final TextEditingController billFormatController = TextEditingController();
+  final TextEditingController billFormatController = TextEditingController();
   final TextEditingController pinController = TextEditingController();
   final TextEditingController panItController = TextEditingController();
   final TextEditingController salesTaxController = TextEditingController();
@@ -47,22 +49,37 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
   final TextEditingController emailController = TextEditingController();
   bool _showLedgerSearch = false;
   bool _showGroupSearch = false;
+  late FocusNode _groupSearchFocusNode;
+  late FocusNode _ledgerSearchFocusNode;
 
   final TextEditingController openingBalanceController =
       TextEditingController();
   String? selectedParentFolder;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialLedgerId != null && widget.initialLedgerId!.isNotEmpty) {
+      selectedLedgerId = widget.initialLedgerId;
+      rightPaneMode = RightPaneMode.details;
+    }
+    _groupSearchFocusNode = FocusNode();
+    _ledgerSearchFocusNode = FocusNode();
+  }
+
+  @override
   void dispose() {
     groupSearchController.dispose();
     ledgerSearchController.dispose();
+    _groupSearchFocusNode.dispose();
+    _ledgerSearchFocusNode.dispose();
     nameController.dispose();
     addressController.dispose();
     cityController.dispose();
     stateController.dispose();
     billFormatController.dispose();
     pinController.dispose();
-    
+
     panItController.dispose();
     salesTaxController.dispose();
     bankAcController.dispose();
@@ -107,11 +124,12 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
         .get();
     if (!doc.exists) return;
     final data = doc.data()!;
+    _loadedLedgerData = Map<String, dynamic>.from(data);
     nameController.text = data['name'] ?? '';
     addressController.text = data['address'] ?? '';
     cityController.text = data['city'] ?? '';
     stateController.text = data['state'] ?? '';
-     billFormatController.text =  data['billFormat']?.toString() ?? '1';
+    billFormatController.text = data['billFormat']?.toString() ?? '1';
     pinController.text = data['pin'] ?? '';
     panItController.text = data['panItNo'] ?? '';
     salesTaxController.text = data['salesTaxNo'] ?? '';
@@ -124,18 +142,46 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
     setState(() {});
   }
 
-  Widget _buildRightPaneContent() {
-    isMobile() {
-      return MediaQuery.of(context).size.width <= 800;
+  MapEntry<String, String> _changedLedgerField(
+      Map<String, dynamic> before, Map<String, dynamic> after) {
+    final trackedFields = <MapEntry<String, String>>[
+      const MapEntry('name', 'Name'),
+      const MapEntry('parentFolder', 'Parent folder'),
+      const MapEntry('address', 'Address'),
+      const MapEntry('city', 'City'),
+      const MapEntry('state', 'State'),
+      const MapEntry('pin', 'PIN'),
+      const MapEntry('panItNo', 'PAN / IT No.'),
+      const MapEntry('salesTaxNo', 'GSTN'),
+      const MapEntry('bankAcNo', 'Bank A/c No.'),
+      const MapEntry('openingBalance', 'Opening balance'),
+      const MapEntry('msme', 'MSME Reg. No.'),
+      const MapEntry('contact', 'Contact number'),
+      const MapEntry('email', 'Email'),
+      const MapEntry('billFormat', 'Format'),
+    ];
+
+    for (final entry in trackedFields) {
+      final beforeValue = before[entry.key]?.toString().trim() ?? '';
+      final afterValue = after[entry.key]?.toString().trim() ?? '';
+      if (beforeValue != afterValue) {
+        return MapEntry(entry.value, afterValue);
+      }
     }
+
+    return const MapEntry('Details', '');
+  }
+
+  Widget _buildRightPaneContent() {
+    final bool isMobile = MediaQuery.of(context).size.width <= 800;
 
     switch (rightPaneMode) {
       case RightPaneMode.empty:
         return _emptyState();
       case RightPaneMode.add:
         return Container(
-          color: const Color(0xFFF8FAFF),
-          padding: isMobile()
+          color: Theme.of(context).scaffoldBackgroundColor,
+            padding: isMobile
               ? const EdgeInsets.symmetric(horizontal: 20, vertical: 10)
               : const EdgeInsets.all(40),
           child: _buildLedgerForm(isEdit: false),
@@ -147,8 +193,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           _ledgerDataLoaded = true;
         }
         return Container(
-          color: const Color(0xFFF8FAFF),
-          padding: isMobile()
+                    color: Theme.of(context).scaffoldBackgroundColor,
+
+            padding: isMobile
               ? const EdgeInsets.symmetric(horizontal: 20, vertical: 10)
               : const EdgeInsets.symmetric(horizontal: 30),
           child: _buildLedgerForm(isEdit: true),
@@ -173,32 +220,35 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               return _emptyState();
             }
             final ledger = snapshot.data!.data() as Map<String, dynamic>;
-            final isMobileView = isMobile();
+            final isMobileView = isMobile;
             return SingleChildScrollView(
               child: Container(
-                color: const Color(0xFFF8FAFF),
+                          color: Theme.of(context).scaffoldBackgroundColor,
+
                 padding: isMobileView
-                    ? const EdgeInsets.only(left: 20,right: 20,top: 25,bottom: 30)
+                    ? const EdgeInsets.only(
+                        left: 20, right: 20, top: 25, bottom: 30)
                     : const EdgeInsets.all(40),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(mainAxisAlignment: MainAxisAlignment.start, children: [
                       Text('Ledger Details',
-                          style: AppWidget.headerTextFieldStyle()),
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color )),
                     ]),
                     const SizedBox(height: 20),
-                      _buildDetailRow('Name', ledger['name'] ?? 'N/A'),
+                    _buildDetailRow('Name', ledger['name'] ?? 'N/A'),
                     _buildDetailRow(
                         'Parent Folder', ledger['parentFolder'] ?? 'None'),
                     _buildDetailRow('Address', ledger['address'] ?? ''),
                     _buildDetailRow('City', ledger['city'] ?? ''),
                     _buildDetailRow('PIN', ledger['pin'] ?? ''),
                     _buildDetailRow('State', ledger['state'] ?? ''),
-                     if(ledger['parentFolder'] == 'Sundry Creditors')_buildDetailRow('Format',  (ledger['billFormat']?.toString()?? '1')),
+                    if (ledger['parentFolder'] == 'Sundry Creditors')
+                      _buildDetailRow(
+                          'Format', (ledger['billFormat']?.toString() ?? '1')),
                     _buildDetailRow('PAN / IT No.', ledger['panItNo'] ?? ''),
-                    _buildDetailRow(
-                        'GSTN.', ledger['salesTaxNo'] ?? ''),
+                    _buildDetailRow('GSTN.', ledger['salesTaxNo'] ?? ''),
                     _buildDetailRow('Bank A/c No.', ledger['bankAcNo'] ?? ''),
                     _buildDetailRow('Opening Balance',
                         (ledger['openingBalance']?.toString() ?? '0')),
@@ -208,7 +258,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                         'Created',
                         ledger['createdAt'] != null
                             ? ledger['createdAt'].toDate().toString()
-                            : 'N/A'),],
+                            : 'N/A'),
+                  ],
                 ),
               ),
             );
@@ -232,11 +283,11 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           SizedBox(
             width: 160,
             child: Text('$label:',
-                style: AppWidget.settingTextFieldStyle()
-                    .copyWith(color: Colors.black)),
-          ),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),          ),
           Expanded(
-            child: Text(value, style: AppWidget.lightTextFieldStyle()),
+            child: Text(value, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
           ),
         ],
       ),
@@ -249,7 +300,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(isEdit ? 'Edit Ledger' : 'Add New Ledger',
-              style: AppWidget.headerTextFieldStyle()),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
           const SizedBox(height: 20),
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance
@@ -278,7 +329,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                 items: groupNames.map((parent) {
                   return DropdownMenuItem<String>(
                     value: parent,
-                    child: Text(parent.isEmpty ? 'None (Root Level)' : parent),
+                    child: Text(parent.isEmpty ? 'None (Root Level)' : parent,                                      style: TextStyle(fontSize: 16,color: Theme.of(context).textTheme.bodySmall?.color),
+),
                   );
                 }).toList(),
                 onChanged: (value) {
@@ -293,6 +345,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: nameController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'Name*',
               border: OutlineInputBorder(),
@@ -301,6 +355,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: addressController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'Address',
               border: OutlineInputBorder(),
@@ -310,25 +366,30 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: stateController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'State',
               border: OutlineInputBorder(),
             ),
           ),
-         
-               if(selectedParentFolder== 'Sundry Creditors')
-              const SizedBox(height: 15),
-            if(selectedParentFolder == 'Sundry Creditors')
+          if (selectedParentFolder == 'Sundry Creditors')
+            const SizedBox(height: 15),
+          if (selectedParentFolder == 'Sundry Creditors')
             TextField(
               controller: billFormatController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'Format (For Sundry Creditors Only)',
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 15),
+          const SizedBox(height: 15),
           TextField(
             controller: pinController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'PIN',
               border: OutlineInputBorder(),
@@ -338,6 +399,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: panItController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'PAN/IT No.',
               border: OutlineInputBorder(),
@@ -346,6 +409,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: salesTaxController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: ' GSTN.',
               border: OutlineInputBorder(),
@@ -354,6 +419,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: bankAcController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'Bank A/c No.',
               border: OutlineInputBorder(),
@@ -362,6 +429,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: openingBalanceController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'Opening Balance',
               border: OutlineInputBorder(),
@@ -371,6 +440,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: msmeController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'MSME Reg. No.',
               border: OutlineInputBorder(),
@@ -379,6 +450,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: contactController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'Contact',
               border: OutlineInputBorder(),
@@ -388,6 +461,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
           const SizedBox(height: 15),
           TextField(
             controller: emailController,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
             decoration: const InputDecoration(
               labelText: 'Email',
               border: OutlineInputBorder(),
@@ -401,7 +476,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
 
   Widget _emptyState() {
     return Container(
-      color: const Color(0xFFF8FAFF),
+  color: Theme.of(context).scaffoldBackgroundColor,
+
       child: const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -431,7 +507,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               Expanded(
                 flex: 2,
                 child: Container(
-                  color: Colors.white,
+                           color: Theme.of(context).scaffoldBackgroundColor,
+
                   child: Column(
                     children: [
                       // Ledger Header
@@ -440,7 +517,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                             ? const EdgeInsets.only(top: 30)
                             : const EdgeInsets.all(0),
                         padding: const EdgeInsets.all(8),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
+                           color: Theme.of(context).appBarTheme.backgroundColor,
+
                           border: Border(
                               bottom:
                                   BorderSide(color: Colors.grey, width: 0.5)),
@@ -458,16 +537,46 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                           builder: (context) => const Home()));
                                 },
                               ),
+                              _showGroupSearch?
+                              Expanded(
+                                child: TextField(
+                                  controller: groupSearchController,
+                                  focusNode: _groupSearchFocusNode,
+                                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface,fontSize: 17),
+                                  decoration: InputDecoration(
+                                    hintText: 'Search groups',
+                                    border: InputBorder.none,
+                                  ),
+                                  onChanged: (value) {
+                                    setState(() {
+                                      groupSearchQuery = value.toLowerCase();
+                                    });
+                                  },
+                                ),
+                              ):
                             Text('Multiple Ledgers',
-                                style: AppWidget.boldTextFieldStyle()),
+                                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.search),
+                                  icon: _showGroupSearch ? const Icon(Icons.close) : const Icon(Icons.search),
                                   onPressed: () {
-                                    setState(() =>
-                                        _showGroupSearch = !_showGroupSearch);
+                                    final willShow = !_showGroupSearch;
+                                    setState(() {
+                                      _showGroupSearch = willShow;
+                                      if (!willShow) {
+                                        groupSearchController.clear();
+                                        groupSearchQuery = '';
+                                      }
+                                    });
+                                    if (willShow) {
+                                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                                        _groupSearchFocusNode.requestFocus();
+                                      });
+                                    } else {
+                                      _groupSearchFocusNode.unfocus();
+                                    }
                                   },
                                 ),
                               ],
@@ -482,27 +591,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
 // Then in the header:
 
 // And show TextField only if _showGroupSearch is true
-                      if (_showGroupSearch)
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: TextField(
-                            controller: groupSearchController,
-                            onChanged: (value) {
-                              setState(() {
-                                groupSearchQuery = value.toLowerCase();
-                              });
-                            },
-                            decoration: InputDecoration(
-                              hintText: 'Search groups',
-                              border: OutlineInputBorder(
-                                borderRadius: isMobile
-                                    ? BorderRadius.circular(25)
-                                    : BorderRadius.circular(8),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (!_showGroupSearch) SizedBox(height: 20),
+                      const SizedBox(height: 20),
 
                       // Groups List
                       Expanded(
@@ -554,25 +643,24 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                 final data = doc.data() as Map<String, dynamic>;
                                 final name = data['name'] ?? 'Unnamed Group';
                                 final isSelected = selectedGroupName == name;
-                                final hasParent = data['parentGroup'] != null &&
-                                    data['parentGroup'].toString().isNotEmpty;
                                 final subGroupsCount =
                                     data['subGroups']?.length ?? 0;
 
                                 return Container(
                                   margin: isMobile
-                                  ? const EdgeInsets.only(bottom: 10,left: 16,right: 16)
-                                  :const EdgeInsets.symmetric( horizontal: 16, vertical: 4),
+                                      ? const EdgeInsets.only(
+                                          bottom: 10, left: 16, right: 16)
+                                      : const EdgeInsets.symmetric(
+                                          horizontal: 16, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? const Color.fromARGB(
-                                            130, 227, 242, 253)
-                                        : Colors.white,
+                                        ?Theme.of(context).secondaryHeaderColor
+                                        :Theme.of(context).scaffoldBackgroundColor,
                                     borderRadius: isMobile
                                         ? BorderRadius.circular(25)
                                         : BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: Colors.grey.shade300,
+                                      color: Theme.of(context).secondaryHeaderColor,
                                       width: isSelected ? 1 : 1,
                                     ),
                                   ),
@@ -582,7 +670,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                         flex: 1,
                                         child: Material(
                                           elevation: 2,
-                                          color: Colors.black,
+                                                    color: Theme.of(context).scaffoldBackgroundColor,
+
                                           borderRadius: isMobile
                                               ? BorderRadius.circular(25)
                                               : BorderRadius.only(
@@ -598,8 +687,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                             padding: EdgeInsets.symmetric(
                                                 vertical: 25, horizontal: 0),
                                             decoration: BoxDecoration(
-                                                color: const Color.fromARGB(
-                                                    255, 216, 216, 216),
+                                                color:Theme.of(context).cardColor,
                                                 borderRadius: isMobile
                                                     ? BorderRadius.circular(25)
                                                     : BorderRadius.only(
@@ -617,8 +705,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                                   ? Iconsax.verify
                                                   : Iconsax.folder_2,
                                               color: isSelected
-                                                  ? const Color.fromARGB(
-                                                      255, 3, 10, 42)
+                                                  ? Theme.of(context).primaryColor
                                                   : Colors.grey,
                                               size: 25,
                                             ),
@@ -636,14 +723,15 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                                   style: TextStyle(
                                                     fontWeight:
                                                         FontWeight.normal,
-                                                    color: Colors.black,
+                                                    color:Theme.of(context).textTheme.bodySmall?.color,
                                                   ),
                                                 ),
                                               ),
                                               if (subGroupsCount > 0)
                                                 Material(
                                                   elevation: 2,
-                                                  color: Colors.black,
+                                                           color: Theme.of(context).scaffoldBackgroundColor,
+
                                                   borderRadius:
                                                       BorderRadius.circular(10),
                                                   shadowColor: Colors.black,
@@ -654,21 +742,17 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                                         vertical: 5),
                                                     decoration: BoxDecoration(
                                                       color:
-                                                          const Color.fromARGB(
-                                                              255,
-                                                              216,
-                                                              216,
-                                                              216),
+                                                         Theme.of(context).cardColor,
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                               10),
                                                     ),
                                                     child: Text(
                                                       '+$subGroupsCount',
-                                                      style: const TextStyle(
+                                                      style: TextStyle(
                                                         fontSize: 10,
-                                                        color: Color.fromARGB(
-                                                            255, 39, 39, 39),
+                                                                 color: Theme.of(context).textTheme.bodySmall?.color,
+
                                                         fontWeight:
                                                             FontWeight.bold,
                                                       ),
@@ -792,8 +876,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                       Text('Edit',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                            color: Theme.of(context).scaffoldBackgroundColor,
+
                                           )),
                                     ],
                                   ),
@@ -809,8 +893,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                       Text('Save',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                                     color: Theme.of(context).scaffoldBackgroundColor,
+
                                           )),
                                     ],
                                   ),
@@ -826,8 +910,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                       Text('Delete',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                                     color: Theme.of(context).scaffoldBackgroundColor,
+
                                           )),
                                     ],
                                   ),
@@ -864,10 +948,9 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
         'groupPath': groupPath,
         'address': addressController.text.trim(),
         'state': stateController.text.trim(),
-        'billFormat':  int.tryParse(billFormatController.text.trim()) ?? 1,
+        'billFormat': int.tryParse(billFormatController.text.trim()) ?? 1,
         'pin': pinController.text.trim(),
         'panItNo': panItController.text.trim(),
-        
         'salesTaxNo': salesTaxController.text.trim(),
         'bankAcNo': bankAcController.text.trim(),
         'openingBalance':
@@ -880,10 +963,28 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
       };
 
       if (isEdit && selectedLedgerId != null) {
+          final previousData = _loadedLedgerData ?? <String, dynamic>{};
+          final changedField = _changedLedgerField(previousData, ledgerData);
         await FirebaseFirestore.instance
             .collection('ledgers')
             .doc(selectedLedgerId)
             .update(ledgerData);
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.updated,
+          title: 'Ledger updated',
+          body: '${ledgerData['name']} was updated successfully.',
+          source: 'Ledger Management',
+          payload: {
+            'module': 'ledger',
+            'entityType': 'Ledger',
+            'entityName': ledgerData['name']?.toString(),
+            'identifier': ledgerData['name']?.toString(),
+            'partyName': ledgerData['name']?.toString(),
+            'entityId': selectedLedgerId,
+            'changedField': changedField.key,
+            'newValue': changedField.value,
+          },
+        );
         CustomSnackBar.show(
           context,
           message: 'Ledger Updated Suceessfully',
@@ -891,7 +992,23 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
         );
         return;
       } else {
-        await FirebaseFirestore.instance.collection('ledgers').add(ledgerData);
+        final docRef = await FirebaseFirestore.instance.collection('ledgers').add(ledgerData);
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.created,
+          title: 'Ledger created',
+          body: '${ledgerData['name']} was created successfully.',
+          source: 'Ledger Management',
+          payload: {
+            'module': 'ledger',
+            'entityType': 'Ledger',
+            'entityName': ledgerData['name']?.toString(),
+            'identifier': ledgerData['name']?.toString(),
+            'partyName': ledgerData['name']?.toString(),
+            'entityId': docRef.id,
+            'primaryDetail': ledgerData['parentFolder']?.toString() ?? '',
+            'secondaryDetail': ledgerData['contact']?.toString() ?? '',
+          },
+        );
         CustomSnackBar.show(
           context,
           message: 'Ledger added successfully',
@@ -902,6 +1019,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
       setState(() {
         rightPaneMode = RightPaneMode.empty;
         selectedLedgerId = null;
+        _loadedLedgerData = null;
         _ledgerDataLoaded = false;
       });
     } catch (e) {
@@ -914,12 +1032,11 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
   }
 
   Widget _RightpaneContent() {
-    isMobile() {
-      return MediaQuery.of(context).size.width <= 800;
-    }
+    final isMobile = MediaQuery.of(context).size.width <= 800;
 
     return Container(
-      color: const Color(0xFFF8FAFF),
+               color: Theme.of(context).scaffoldBackgroundColor,
+
       child: Column(
         children: [
           Container(
@@ -929,24 +1046,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                   Border(bottom: BorderSide(color: Colors.grey, width: 0.5)),
             ),
           ),
-          if (_showLedgerSearch)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextField(
-                controller: ledgerSearchController,
-                onChanged: (value) =>
-                    setState(() => ledgerSearchQuery = value.toLowerCase()),
-                decoration: InputDecoration(  
-                  hintText: 'Search ledgers',
-                  border: OutlineInputBorder(
-                      borderRadius: isMobile()? BorderRadius.circular(25):  BorderRadius.circular(8),),
-                              
-                ),
-              ),
-            ),
-          // Ledger List or Details/Form
-         
-          if (!_showLedgerSearch) SizedBox(height: 20),
+         const SizedBox(height: 20),
           Expanded(
             child: rightPaneMode != RightPaneMode.empty
                 ? _buildRightPaneContent()
@@ -1005,30 +1105,28 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                           }
 
                           return ListView.builder(
-                            padding: EdgeInsets.only(top: 0, bottom: 20),
+                            padding: EdgeInsets.only(top: 0, bottom: 0),
                             itemCount: filteredDocs.length,
                             itemBuilder: (context, index) {
                               final doc = filteredDocs[index];
                               final data = doc.data() as Map<String, dynamic>;
                               final isSelected = selectedLedgerId == doc.id;
 
-                              isMobile() {
-                                return MediaQuery.of(context).size.width <= 800;
-                              }
+                              // use outer `isMobile` boolean
 
                               return Container(
                                 margin: const EdgeInsets.symmetric(
-                                    horizontal: 16, vertical: 10),
-                                    
+                                    horizontal: 16, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: isSelected
                                       ? const Color.fromARGB(130, 227, 242, 253)
-                                      : Colors.white,
-                                  borderRadius: isMobile()
+                                      : Theme.of(context).scaffoldBackgroundColor,
+
+                                    borderRadius: isMobile
                                       ? BorderRadius.circular(25)
                                       : BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: Colors.grey.shade300,
+                                    color:Theme.of(context).secondaryHeaderColor,
                                     width: isSelected ? 1 : 1,
                                   ),
                                 ),
@@ -1039,8 +1137,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                       child: Material(
                                         elevation: 2,
                                         color: Colors.black,
-                                        borderRadius: isMobile()
-                                            ? BorderRadius.circular(25)
+                                        borderRadius: isMobile
+                                          ? BorderRadius.circular(25)
                                             : BorderRadius.only(
                                                 topRight: Radius.circular(20),
                                                 bottomRight:
@@ -1053,9 +1151,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                           padding: EdgeInsets.symmetric(
                                               vertical: 25, horizontal: 0),
                                           decoration: BoxDecoration(
-                                              color: const Color.fromARGB(
-                                                  255, 216, 216, 216),
-                                              borderRadius: isMobile()
+                                              color:Theme.of(context).cardColor,
+                                                borderRadius: isMobile
                                                   ? BorderRadius.circular(25)
                                                   : BorderRadius.only(
                                                       topRight:
@@ -1066,11 +1163,12 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                                           Radius.circular(8),
                                                       bottomLeft:
                                                           Radius.circular(8))),
+                                                        
                                           child: Icon(
                                             Iconsax.profile_2user,
                                             color: isSelected
-                                                ? const Color.fromARGB(
-                                                    255, 3, 10, 42)
+                                                ? Theme.of(context).primaryColor
+
                                                 : Colors.grey,
                                             size: 25,
                                           ),
@@ -1084,13 +1182,13 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                           data['name'] ?? 'Unnamed Ledger',
                                           style: TextStyle(
                                             fontWeight: FontWeight.normal,
-                                            color: Colors.black,
+                                            color:Theme.of(context).textTheme.bodySmall?.color,
                                           ),
                                         ),
                                         subtitle: Text(
                                           data['parentFolder'] ?? '',
                                           style: TextStyle(
-                                            color: Colors.grey,
+                                            color:Theme.of(context).secondaryHeaderColor,
                                           ),
                                         ),
                                         onTap: () {
@@ -1141,6 +1239,12 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
             .collection('ledgers')
             .doc(ledgerId)
             .delete();
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.deleted,
+          title: 'Ledger deleted',
+          body: 'A ledger was deleted successfully.',
+          source: 'Ledger Management',
+        );
         setState(() {
           rightPaneMode = RightPaneMode.empty;
           selectedLedgerId = null;
@@ -1233,20 +1337,62 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
           appBar: AppBar(
             leading: isMobile
                 ? IconButton(
-                    icon: const Icon(Icons.arrow_back),
+                    icon: const Icon(Icons.arrow_back),color: Theme.of(context).iconTheme.color,
                     onPressed: () => Navigator.pop(context),
                   )
                 : null,
-            title: Text(
-              widget.selectedGroupName,
-              style: AppWidget.boldTextFieldStyle(),
-            ),
+            title: widget.parentState._showLedgerSearch
+                ? TextField(
+                    controller: widget.parentState.ledgerSearchController,
+                    focusNode: widget.parentState._ledgerSearchFocusNode,
+                    autofocus: true,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                    decoration: InputDecoration(
+                      hintText: 'Search ledger...',
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    ),
+                    onChanged: (value) {
+                      widget.parentState.setState(() {
+                        widget.parentState.ledgerSearchQuery = value.toLowerCase();
+                      });
+                    },
+                  )
+                : Text(
+                  (RightPaneMode.details == widget.parentState.rightPaneMode ||
+                      RightPaneMode.edit == widget.parentState.rightPaneMode)
+                    ? (widget.parentState._loadedLedgerData?['name']?.toString() ??
+                      (widget.parentState.rightPaneMode == RightPaneMode.edit
+                        ? 'Edit Ledger'
+                        : 'Ledger Details'))
+                    : widget.selectedGroupName,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Theme.of(context).textTheme.bodySmall?.color,
+                    ),
+                  ),
+            backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
             actions: [
+                                if(widget.parentState.rightPaneMode != RightPaneMode.details && widget.parentState.rightPaneMode != RightPaneMode.edit)
+
               IconButton(
-                icon: const Icon(Icons.search),
+                icon: widget.parentState._showLedgerSearch ? const Icon(Icons.close) : const Icon(Icons.search),
+                color: Theme.of(context).iconTheme.color,
                 onPressed: () {
-                  setState(() => widget.parentState._showLedgerSearch =
-                      !widget.parentState._showLedgerSearch);
+                  final willShow = !widget.parentState._showLedgerSearch;
+                  setState(() {
+                    widget.parentState._showLedgerSearch = willShow;
+                    if (!willShow) {
+                      widget.parentState.ledgerSearchController.clear();
+                      widget.parentState.ledgerSearchQuery = '';
+                    }
+                  });
+                  if (willShow) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      widget.parentState._ledgerSearchFocusNode.requestFocus();
+                    });
+                  } else {
+                    widget.parentState._ledgerSearchFocusNode.unfocus();
+                  }
                 },
               ),
               IconButton(
@@ -1258,7 +1404,6 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
                     widget.parentState.selectedParentFolder =
                         widget.selectedGroupName;
                     widget.parentState._clearForm(preserveParent: true);
-            
                   });
                 },
                 icon: const Icon(
@@ -1266,11 +1411,10 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
                   size: 28,
                 ),
                 style: ElevatedButton.styleFrom(
-                  foregroundColor: const Color.fromARGB(255, 45, 45, 45),
+                  foregroundColor: Theme.of(context).iconTheme.color
                 ),
               ),
             ],
-            backgroundColor: Colors.white,
           ),
           body: widget.parentState._RightpaneContent(),
         ),
@@ -1298,7 +1442,8 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
                     filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.35),
+                                color: Theme.of(context).cardColor,
+
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: Colors.white.withOpacity(0.2),
@@ -1326,8 +1471,7 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
                                   children: [
                                     Icon(Icons.save,
                                         size: 20,
-                                        color: const Color.fromARGB(
-                                            255, 39, 39, 39)),
+                                        color: Theme.of(context).iconTheme.color,),
                                   ],
                                 ),
                               ),
@@ -1356,8 +1500,7 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
                                   children: [
                                     Icon(Icons.edit,
                                         size: 20,
-                                        color: const Color.fromARGB(
-                                            255, 39, 39, 39)),
+                                                                               color: Theme.of(context).iconTheme.color),
                                   ],
                                 ),
                               ),
@@ -1373,8 +1516,7 @@ class _RightPaneScreenState extends State<_RightPaneScreen> {
                                   children: [
                                     Icon(Icons.delete,
                                         size: 20,
-                                        color: const Color.fromARGB(
-                                            255, 39, 39, 39)),
+                                        color: Theme.of(context).iconTheme.color),
                                   ],
                                 ),
                               ),

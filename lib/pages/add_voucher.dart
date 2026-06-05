@@ -1,18 +1,19 @@
- import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:e_akshar/pages/add_sales.dart';
 import 'package:e_akshar/pages/add_receipts.dart';
 import 'package:e_akshar/pages/add_payment.dart';
-import 'package:e_akshar/widget/widget_support.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/pages/add_purchase.dart';
+import 'package:e_akshar/pages/add_debit_note.dart';
+import 'package:e_akshar/pages/add_credit_note.dart';
 
 class AddVoucher extends StatefulWidget {
   final String? voucherType; //  Type of voucher (Sales, Payment, etc.)
   final String? voucherId; //  For editing existing voucher
-   final bool startWithReceipt;
-    final bool startWithPayment;
-   final bool startWithPurchase;
+  final bool startWithReceipt;
+  final bool startWithPayment;
+  final bool startWithPurchase;
   final Map<String, dynamic>? voucherData;
   final VoidCallback? onBack;
 //  Existing voucher data
@@ -32,10 +33,12 @@ class AddVoucher extends StatefulWidget {
   State<AddVoucher> createState() => _AddVoucherState();
 }
 
-class _AddVoucherState extends State<AddVoucher> {
+class _AddVoucherState extends State<AddVoucher>
+    with SingleTickerProviderStateMixin {
   late String _currentVoucherType;
   late bool isMobile = false;
   late FocusNode _keyboardFocusNode;
+  late final AnimationController _rotateController;
 
   @override
   void initState() {
@@ -55,17 +58,33 @@ class _AddVoucherState extends State<AddVoucher> {
       'Debit Note'
     ];
     final incomingType = (widget.voucherType ?? '').toString();
-    _currentVoucherType = allowedTypes.contains(incomingType) && incomingType.isNotEmpty ? incomingType : 'Sales';
+    _currentVoucherType =
+        allowedTypes.contains(incomingType) && incomingType.isNotEmpty
+            ? incomingType
+            : 'Sales';
     _keyboardFocusNode = FocusNode();
-     if(widget.startWithReceipt){
+    if (widget.startWithReceipt) {
       _currentVoucherType = 'Receipt';
     }
-    if(widget.startWithPayment){
+    if (widget.startWithPayment) {
       _currentVoucherType = 'Payment';
     }
-    if(widget.startWithPurchase){
+    if (widget.startWithPurchase) {
       _currentVoucherType = 'Purchase';
     }
+    _rotateController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          Future.delayed(const Duration(milliseconds: 1200), () {
+            if (mounted) {
+              _rotateController.forward(from: 0);
+            }
+          });
+        }
+      })
+       ..forward();
   }
 
   @override
@@ -89,33 +108,36 @@ class _AddVoucherState extends State<AddVoucher> {
           title: isMobile
               ? Text(
                   _getVoucherTitleMobile(),
-                  style: AppWidget.boldTextFieldStyle().copyWith(fontSize: 20),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(fontSize: 19,color: Theme.of(context).textTheme.bodySmall?.color),
                 )
               : Text(
                   _getVoucherTitle(),
-                  style: AppWidget.boldTextFieldStyle(),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
                 ),
-          backgroundColor: const Color.fromARGB(255, 255, 255, 255),
-          foregroundColor: Colors.white,
+          backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
+          foregroundColor: Theme.of(context).scaffoldBackgroundColor,
           actions: [
             //  Voucher type dropdown in app bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 36),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
               child: DropdownButton<String>(
                 value: _currentVoucherType,
-                icon: const Icon(
+                icon: Icon(
                   Iconsax.arrow_down_1,
-                  color: Color.fromARGB(126, 31, 43, 99),
-                  size: 20,
+                  color:  Theme.of(context).iconTheme.color,
+                  size: 15,
                   weight: 30,
                 ),
-                dropdownColor: const Color.fromARGB(255, 255, 255, 255),
+                dropdownColor:Theme.of(context).scaffoldBackgroundColor,
                 underline: const SizedBox(),
-                focusColor: const Color.fromARGB(255, 255, 255, 255),
-                padding: EdgeInsets.symmetric(horizontal: 20),
+                focusColor: Theme.of(context).scaffoldBackgroundColor,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 borderRadius: BorderRadius.circular(20),
-                style: const TextStyle(
-                  color: Color.fromARGB(255, 31, 44, 99),
+                style: TextStyle(
+                  color:Theme.of(context).secondaryHeaderColor,
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
@@ -124,12 +146,8 @@ class _AddVoucherState extends State<AddVoucher> {
                   'Receipt',
                   'Payment',
                   'Purchase',
-                  // 'Purchase',
-                  // 'Receipt',
-                  // 'Journal',
-                  // 'Contra',
-                  // 'Credit Note',
-                  // 'Debit Note',
+                  'Debit Note',
+                  'Credit Note',
                 ].map((String type) {
                   return DropdownMenuItem<String>(
                     value: type,
@@ -155,6 +173,9 @@ class _AddVoucherState extends State<AddVoucher> {
   @override
   void dispose() {
     _keyboardFocusNode.dispose();
+    _rotateController.dispose();
+    // Reset orientation to system default when widget is disposed
+    SystemChrome.setPreferredOrientations([]);
     super.dispose();
   }
 
@@ -172,44 +193,48 @@ class _AddVoucherState extends State<AddVoucher> {
     }
     return '$_currentVoucherType Voucher';
   }
-  void _toggleOrientation() {
-  if (MediaQuery.of(context).orientation == Orientation.portrait) {
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
-    ]);
-  } else {
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
-  }
-}
-
 
   //  Render the appropriate child widget based on voucher type
   Widget _buildVoucherBody() {
     switch (_currentVoucherType) {
       case 'Sales':
-  
-        if (MediaQuery.of(context).size.width < 600) {
-          return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-          
-            children: [
-              IconButton(onPressed:_toggleOrientation ,icon: Icon(Iconsax.rotate_right, size: 50,)),
-              SizedBox(height: 30,),
-              Text(
-              'Rotate your device to create $_currentVoucherType vouchers',
-              style: AppWidget.lightTextFieldStyle().copyWith(fontSize: 16),
-              textAlign: TextAlign.center,
-            ),
-
-            ],
-            ),
-          );
-        }
+        // if (MediaQuery.of(context).size.width < 600) {
+        //   return Center(
+        //     child: Column(
+        //       mainAxisAlignment: MainAxisAlignment.center,
+        //       children: [
+        //         GestureDetector(
+        //           onTap: _toggleOrientation,
+        //           child: AnimatedBuilder(
+        //             animation: _rotateController,
+        //             child:  Icon(
+        //               FontAwesomeIcons.mobile,
+        //               size: 58,
+        //               color: Theme.of(context).iconTheme.color,
+        //             ),
+        //             builder: (context, child) {
+        //               return Transform.rotate(
+        //                 angle: _rotateController.value * 1.583185307179586,
+        //                 child: child,
+        //               );
+        //             },
+        //           ),
+        //         ),
+        //         const SizedBox(
+        //           height: 30,
+        //         ),
+        //         Text(
+        //           'Rotate your device to continue..',
+        //           style: Theme.of(context)
+        //               .textTheme
+        //               .bodyLarge
+        //               ?.copyWith(fontSize: 17),
+        //           textAlign: TextAlign.center,
+        //         ),
+        //       ],
+        //     ),
+        //   );
+        // }
 
         return AddBills(
           billId: widget.voucherId,
@@ -217,10 +242,11 @@ class _AddVoucherState extends State<AddVoucher> {
         );
 
       case 'Purchase':
-       return PurchaseVoucherScreen(
-        purchaseId: widget.voucherId,
-        purchaseData: widget.voucherData,
-       );
+        return PurchaseVoucherScreen(
+          purchaseId: widget.voucherId,
+          purchaseData: widget.voucherData,
+
+        );
       case 'Receipt':
         return AddReceipt(
           receiptId: widget.voucherId,
@@ -230,6 +256,18 @@ class _AddVoucherState extends State<AddVoucher> {
         return AddPayment(
           paymentId: widget.voucherId,
           paymentData: widget.voucherData,
+        );
+
+      case 'Debit Note':
+        return AddDebitNote(
+          noteId: widget.voucherId,
+          noteData: widget.voucherData,
+        );
+
+      case 'Credit Note':
+        return AddCreditNote(
+          noteId: widget.voucherId,
+          noteData: widget.voucherData,
         );
 
       case 'Journal':
@@ -274,7 +312,3 @@ class _AddVoucherState extends State<AddVoucher> {
     );
   }
 }
-
-
-
-

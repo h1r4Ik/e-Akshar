@@ -1,23 +1,30 @@
 // ignore_for_file: unused_element, unused_local_variable
+import 'package:e_akshar/pages/vouchers.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:e_akshar/widget/widget_support.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:path/path.dart' as p;
 import 'package:e_akshar/widget/snackbar.dart';
+import 'package:intl/intl.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
+import 'package:e_akshar/widget/responsive_home.dart';
+import 'package:http/http.dart' as http;
+import 'package:e_akshar/pages/add_voucher.dart';
 
 class AccountLedger extends StatefulWidget {
   final void Function(
           String pdfUrl, String title, String? docId, String? voucherType)?
       onOpenPdf;
+  final LedgerAutoAction? autoAction;
   final String ledgerId;
   final String ledgerName;
   final double openingBalance;
@@ -29,6 +36,7 @@ class AccountLedger extends StatefulWidget {
     required this.ledgerName,
     required this.openingBalance,
     this.onOpenPdf,
+    this.autoAction,
     this.onBack,
   });
 
@@ -41,16 +49,23 @@ class _AccountLedgerState extends State<AccountLedger> {
   String _selectedLedgerName = '';
   List<Map<String, dynamic>> _ledgers = [];
   List<Map<String, dynamic>> _transactions = [];
+  Map<String, dynamic>? _voucher;
   late FocusNode _ledgerSearchFocusNode;
+  bool _showLedgerSearch = false;
+  String _ledgerSearchQuery = '';
   bool _isLoading = true;
+  bool _isLedgerLoaded = false;
+  bool _isTransactionsLoaded = false;
   double _openingBalance = 0;
   double _closingBalance = 0;
-  final String _ledgerSearchQuery = '';
+  double _totalSales = 0;
   late TextEditingController _ledgerSearchController;
   DateTime? _filterStartDate;
   DateTime? _filterEndDate;
   List<Map<String, dynamic>> _filteredTransactions = [];
-  final bool _searching = false;
+  bool _autoActionTriggered = false;
+  bool _sortAscending = false;
+  final NumberFormat _amountFormatter = NumberFormat('#,##,##0.00', 'en_IN');
 
   @override
   void initState() {
@@ -60,9 +75,21 @@ class _AccountLedgerState extends State<AccountLedger> {
     _selectedLedgerId = widget.ledgerId;
     _selectedLedgerName = widget.ledgerName;
     _openingBalance = widget.openingBalance;
+    _isLoading = true;
 
     _loadTransactions();
     _loadLedgers();
+  }
+
+  void _updateLoadingState() {
+    if (!mounted) return;
+    setState(() {
+      _isLoading = !(_isLedgerLoaded && _isTransactionsLoaded);
+    });
+  }
+
+  String _formatAmount(double amount) {
+    return _amountFormatter.format(amount);
   }
 
   @override
@@ -87,17 +114,17 @@ class _AccountLedgerState extends State<AccountLedger> {
               ),
               title: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.filter_list,
-                    color: Color(0xFF1A2D90),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(width: 8),
                   Text(
                     'Filter by Date Range',
-                    style: AppWidget.boldTextFieldStyle().copyWith(
-                      fontSize: 18,
-                      color: const Color(0xFF1A2D90),
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontSize: 18,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                   ),
                 ],
               ),
@@ -116,11 +143,15 @@ class _AccountLedgerState extends State<AccountLedger> {
                           builder: (context, child) {
                             return Theme(
                               data: Theme.of(context).copyWith(
-                                colorScheme: const ColorScheme.light(
-                                  primary: Color(0xFF1A2D90),
-                                  onPrimary: Colors.white,
-                                  surface: Colors.white,
-                                  onSurface: Colors.black,
+                                colorScheme: ColorScheme.light(
+                                  primary:
+                                      Theme.of(context).colorScheme.primary,
+                                  onPrimary:
+                                      Theme.of(context).colorScheme.onPrimary,
+                                  surface:
+                                      Theme.of(context).colorScheme.surface,
+                                  onSurface:
+                                      Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
                               child: child!,
@@ -141,17 +172,17 @@ class _AccountLedgerState extends State<AccountLedger> {
                         ),
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: const Color(0xFF8DC6FB),
+                            color: Theme.of(context).colorScheme.secondary,
                             width: 1.5,
                           ),
                           borderRadius: BorderRadius.circular(10),
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.surface,
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.calendar_today,
-                              color: Color(0xFF1A2D90),
+                              color: Theme.of(context).colorScheme.primary,
                               size: 20,
                             ),
                             const SizedBox(width: 12),
@@ -161,34 +192,46 @@ class _AccountLedgerState extends State<AccountLedger> {
                                 children: [
                                   Text(
                                     'From Date',
-                                    style: AppWidget.lightTextFieldStyle()
-                                        .copyWith(
-                                      fontSize: 11,
-                                      color: Colors.grey[600],
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.copyWith(
+                                          fontSize: 11,
+                                          color: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.color,
+                                        ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     tempStartDate == null
                                         ? 'Select start date'
                                         : '${tempStartDate!.day.toString().padLeft(2, '0')}/${tempStartDate!.month.toString().padLeft(2, '0')}/${tempStartDate!.year}',
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      fontSize: 14,
-                                      color: tempStartDate == null
-                                          ? Colors.grey[400]
-                                          : const Color(0xFF1A2D90),
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                          fontSize: 14,
+                                          color: tempStartDate == null
+                                              ? Theme.of(context).hintColor
+                                              : Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                        ),
                                   ),
                                 ],
                               ),
                             ),
                             if (tempStartDate != null)
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.clear,
                                   size: 18,
-                                  color: Colors.grey,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface
+                                      .withOpacity(0.6),
                                 ),
                                 onPressed: () {
                                   setDialogState(() {
@@ -211,11 +254,15 @@ class _AccountLedgerState extends State<AccountLedger> {
                           builder: (context, child) {
                             return Theme(
                               data: Theme.of(context).copyWith(
-                                colorScheme: const ColorScheme.light(
-                                  primary: Color(0xFF1A2D90),
-                                  onPrimary: Colors.white,
-                                  surface: Colors.white,
-                                  onSurface: Colors.black,
+                                colorScheme: ColorScheme.light(
+                                  primary:
+                                      Theme.of(context).colorScheme.primary,
+                                  onPrimary:
+                                      Theme.of(context).colorScheme.onPrimary,
+                                  surface:
+                                      Theme.of(context).colorScheme.surface,
+                                  onSurface:
+                                      Theme.of(context).colorScheme.onSurface,
                                 ),
                               ),
                               child: child!,
@@ -236,17 +283,17 @@ class _AccountLedgerState extends State<AccountLedger> {
                         ),
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: const Color(0xFF8DC6FB),
+                            color: Theme.of(context).colorScheme.secondary,
                             width: 1.5,
                           ),
                           borderRadius: BorderRadius.circular(10),
-                          color: Colors.white,
+                          color: Theme.of(context).colorScheme.surface,
                         ),
                         child: Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.calendar_today,
-                              color: Color(0xFF1A2D90),
+                              color: Theme.of(context).colorScheme.primary,
                               size: 20,
                             ),
                             const SizedBox(width: 12),
@@ -256,34 +303,46 @@ class _AccountLedgerState extends State<AccountLedger> {
                                 children: [
                                   Text(
                                     'To Date',
-                                    style: AppWidget.lightTextFieldStyle()
-                                        .copyWith(
-                                      fontSize: 11,
-                                      color: Colors.grey[600],
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyLarge
+                                        ?.copyWith(
+                                          fontSize: 11,
+                                          color: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.color,
+                                        ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
                                     tempEndDate == null
                                         ? 'Select end date'
                                         : '${tempEndDate!.day.toString().padLeft(2, '0')}/${tempEndDate!.month.toString().padLeft(2, '0')}/${tempEndDate!.year}',
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      fontSize: 14,
-                                      color: tempEndDate == null
-                                          ? Colors.grey[400]
-                                          : const Color(0xFF1A2D90),
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                          fontSize: 14,
+                                          color: tempEndDate == null
+                                              ? Theme.of(context).hintColor
+                                              : Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                        ),
                                   ),
                                 ],
                               ),
                             ),
                             if (tempEndDate != null)
                               IconButton(
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.clear,
                                   size: 18,
-                                  color: Colors.grey,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface
+                                      .withOpacity(0.6),
                                 ),
                                 onPressed: () {
                                   setDialogState(() {
@@ -311,10 +370,10 @@ class _AccountLedgerState extends State<AccountLedger> {
                   },
                   child: Text(
                     'Reset',
-                    style: AppWidget.boldTextFieldStyle().copyWith(
-                      color: Colors.grey[600],
-                      fontSize: 14,
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).textTheme.bodySmall?.color,
+                          fontSize: 14,
+                        ),
                   ),
                 ),
                 // Cancel Button
@@ -324,10 +383,10 @@ class _AccountLedgerState extends State<AccountLedger> {
                   },
                   child: Text(
                     'Cancel',
-                    style: AppWidget.boldTextFieldStyle().copyWith(
-                      color: Colors.grey[600],
-                      fontSize: 14,
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).textTheme.bodySmall?.color,
+                          fontSize: 14,
+                        ),
                   ),
                 ),
                 // Apply Button
@@ -360,7 +419,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                     _applyDateFilter();
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1A2D90),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
@@ -371,10 +430,10 @@ class _AccountLedgerState extends State<AccountLedger> {
                   ),
                   child: Text(
                     'Apply',
-                    style: AppWidget.boldTextFieldStyle().copyWith(
-                      color: Colors.white,
-                      fontSize: 14,
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          fontSize: 14,
+                        ),
                   ),
                 ),
               ],
@@ -395,11 +454,11 @@ class _AccountLedgerState extends State<AccountLedger> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF1A2D90),
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Colors.black,
+            colorScheme: ColorScheme.light(
+              primary: Theme.of(context).colorScheme.primary,
+              onPrimary: Theme.of(context).colorScheme.onPrimary,
+              surface: Theme.of(context).colorScheme.surface,
+              onSurface: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           child: child!,
@@ -424,11 +483,11 @@ class _AccountLedgerState extends State<AccountLedger> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF1A2D90),
-              onPrimary: Colors.white,
-              surface: Colors.white,
-              onSurface: Colors.black,
+            colorScheme: ColorScheme.light(
+              primary: Theme.of(context).colorScheme.primary,
+              onPrimary: Theme.of(context).colorScheme.onPrimary,
+              surface: Theme.of(context).colorScheme.surface,
+              onSurface: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           child: child!,
@@ -532,22 +591,22 @@ class _AccountLedgerState extends State<AccountLedger> {
     final contact = selectedLedger['contact']?.toString() ?? '';
 
     return Container(
-      margin: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color.fromARGB(255, 86, 86, 86),
+        color: Theme.of(context).appBarTheme.backgroundColor,
+
+        border: Border(
+            bottom: BorderSide(
+          color: Theme.of(context).dividerColor,
           width: 0.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.15),
-            blurRadius: 6,
-            spreadRadius: 1,
-          ),
-        ],
+        )),
+        // boxShadow: [
+        //   BoxShadow(
+        //     color: Theme.of(context).shadowColor,
+        //     blurRadius: 6,
+        //     spreadRadius: 1,
+        //   ),
+        // ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -560,25 +619,56 @@ class _AccountLedgerState extends State<AccountLedger> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      name,
-                      style: AppWidget.boldTextFieldStyle().copyWith(
-                        fontSize: 16,
-                        color: const Color(0xFF1A2D90),
+                      '₹${_formatAmount(_totalSales)}',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontSize: 17,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Total Sales',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontSize: 14,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withOpacity(0.8),
+                            ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (city.toString().isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          city,
-                          style: AppWidget.boldTextFieldStyle().copyWith(
-                            fontSize: 13,
-                            color: const Color.fromARGB(255, 52, 52, 52),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      '₹${_formatAmount(_closingBalance)}',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontSize: 17,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Closing Balance',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontSize: 14,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withOpacity(0.8),
+                            ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -593,12 +683,16 @@ class _AccountLedgerState extends State<AccountLedger> {
                               children: [
                                 Text(
                                   'GSTIN',
-                                  style:
-                                      AppWidget.boldTextFieldStyle().copyWith(
-                                    fontSize: 13,
-                                    color:
-                                        const Color.fromARGB(255, 52, 52, 52),
-                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(
+                                        fontSize: 13,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withOpacity(0.8),
+                                      ),
                                 ),
                               ],
                             ),
@@ -608,11 +702,15 @@ class _AccountLedgerState extends State<AccountLedger> {
                               children: [
                                 Text(
                                   gstin,
-                                  style:
-                                      AppWidget.boldTextFieldStyle().copyWith(
-                                    fontSize: 14,
-                                    color: const Color(0xFF1A2D90),
-                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(
+                                        fontSize: 14,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
                                 ),
                               ],
                             ),
@@ -621,50 +719,71 @@ class _AccountLedgerState extends State<AccountLedger> {
                       ),
               ],
               if (contact.toString().isNotEmpty) ...[
-                Expanded(
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text(
-                            'Contact',
-                            style: AppWidget.boldTextFieldStyle().copyWith(
-                              fontSize: 13,
-                              color: const Color.fromARGB(255, 52, 52, 52),
+                ismobile
+                    ? const SizedBox()
+                    : Expanded(
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Text(
+                                  'Contact',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(
+                                        fontSize: 13,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withOpacity(0.8),
+                                      ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          IconButton(
-                              icon: const Icon(Icons.copy,
-                                  size: 13, color: Colors.grey),
-                              padding: EdgeInsets.zero,
-                              color: const Color.fromARGB(255, 113, 113, 113),
-                              onPressed: () {
-                                Clipboard.setData(ClipboardData(text: contact));
-                                CustomSnackBar.show(
-                                  context,
-                                  message: 'Contact Copied to Clipboard',
-                                  type: SnackBarType.success,
-                                );
-                              }),
-                          Text(
-                            contact,
-                            style: AppWidget.boldTextFieldStyle().copyWith(
-                              fontSize: 14,
-                              color: const Color(0xFF1A2D90),
+                            const SizedBox(height: 2),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                IconButton(
+                                    icon: Icon(Icons.copy,
+                                        size: 13,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withOpacity(0.6)),
+                                    padding: EdgeInsets.zero,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withOpacity(0.7),
+                                    onPressed: () {
+                                      Clipboard.setData(
+                                          ClipboardData(text: contact));
+                                      CustomSnackBar.show(
+                                        context,
+                                        message: 'Contact Copied to Clipboard',
+                                        type: SnackBarType.success,
+                                      );
+                                    }),
+                                Text(
+                                  contact,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleLarge
+                                      ?.copyWith(
+                                        fontSize: 14,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
               ],
             ],
           ),
@@ -695,11 +814,15 @@ class _AccountLedgerState extends State<AccountLedger> {
 
       setState(() {
         _ledgers = ledgers;
-        _isLoading = false;
+        _isLedgerLoaded = true;
       });
+      _updateLoadingState();
     } catch (e) {
       debugPrint(' Error loading ledgers: $e');
-      setState(() => _isLoading = false);
+      setState(() {
+        _isLedgerLoaded = true;
+      });
+      _updateLoadingState();
     }
   }
 
@@ -711,6 +834,7 @@ class _AccountLedgerState extends State<AccountLedger> {
 
       final transactions = <Map<String, dynamic>>[];
       double runningBalance = _openingBalance;
+      double totalSales = 0;
 
       // Fetch bills (Debit transactions)
       final billsSnapshot = await FirebaseFirestore.instance
@@ -724,6 +848,18 @@ class _AccountLedgerState extends State<AccountLedger> {
           .where('clientName', isEqualTo: _selectedLedgerName)
           .get();
 
+      // Fetch purchases (Credit transactions)
+      final purchasesSnapshot = await FirebaseFirestore.instance
+          .collection('purchases')
+          .where('clientName', isEqualTo: _selectedLedgerName)
+          .get();
+
+      // Fetch payments (Debit transactions)
+      final paymentsSnapshot = await FirebaseFirestore.instance
+          .collection('payments')
+          .where('clientName', isEqualTo: _selectedLedgerName)
+          .get();
+
       final allEntries = <Map<String, dynamic>>[];
 
       for (var doc in billsSnapshot.docs) {
@@ -733,6 +869,11 @@ class _AccountLedgerState extends State<AccountLedger> {
             double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
         final pdfUrl = data['url']?.toString() ?? '';
         final isDebit = voucherType == 'Sales' || voucherType == 'Debit Note';
+        final party = data['party']?.toString() ?? '';
+
+        if (voucherType == 'Sales') {
+          totalSales += amount;
+        }
 
         allEntries.add({
           'date': data['date']?.toString() ?? '',
@@ -741,11 +882,14 @@ class _AccountLedgerState extends State<AccountLedger> {
           'description':
               _getVoucherDescription(voucherType, data['billNo']?.toString()),
           'voucherType': voucherType,
+          'party': party,
+          'billRef': data['billRef']?.toString() ?? '',
           'debit': isDebit ? amount : 0.0,
           'credit': isDebit ? 0.0 : amount,
           'docId': doc.id,
           'collection': 'bills',
           'pdfUrl': pdfUrl,
+          'sourceData': data,
         });
       }
 
@@ -753,6 +897,7 @@ class _AccountLedgerState extends State<AccountLedger> {
         final data = doc.data();
         final voucherType = data['voucherType']?.toString() ?? 'Receipt';
         final amount = ((data['amount'] as num?)?.toDouble() ?? 0);
+        final party = data['party']?.toString() ?? '';
         final pdfUrl = data['url']?.toString() ?? '';
         final isCredit = voucherType == 'Receipt' || voucherType == 'Receipt';
 
@@ -762,17 +907,73 @@ class _AccountLedgerState extends State<AccountLedger> {
           'voucherNo': data['receiptNo']?.toString() ?? 'N/A',
           'description': _getVoucherDescription(
               voucherType, data['receiptNo']?.toString()),
+          'party': party,
+          'billRef': data['billRef']?.toString() ?? '',
           'voucherType': voucherType,
           'debit': isCredit ? 0.0 : amount,
           'credit': isCredit ? amount : 0.0,
           'docId': doc.id,
           'collection': 'receipts',
           'pdfUrl': pdfUrl,
+          'sourceData': data,
+        });
+      }
+
+      for (var doc in purchasesSnapshot.docs) {
+        final data = doc.data();
+        final voucherType = data['voucherType']?.toString() ?? 'Purchase';
+        final amount =
+            double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        final party = data['party']?.toString() ?? '';
+        final pdfUrl = data['url']?.toString() ?? '';
+
+        allEntries.add({
+          'date': data['date']?.toString() ?? '',
+          'sortDate': _parseDate(data['date']?.toString() ?? ''),
+          'voucherNo': data['purchaseNo']?.toString() ?? 'N/A',
+          'description': _getVoucherDescription(
+              voucherType, data['purchaseNo']?.toString()),
+          'party': party,
+          'billRef': data['billRef']?.toString() ?? '',
+          'voucherType': voucherType,
+          'debit': 0.0,
+          'credit': amount,
+          'docId': doc.id,
+          'collection': 'purchases',
+          'pdfUrl': pdfUrl,
+          'sourceData': data,
+        });
+      }
+
+      for (var doc in paymentsSnapshot.docs) {
+        final data = doc.data();
+        final voucherType = data['voucherType']?.toString() ?? 'Payment';
+        final amount = ((data['amount'] as num?)?.toDouble() ?? 0);
+        final party = data['party']?.toString() ?? '';
+        final pdfUrl = data['url']?.toString() ?? '';
+
+        allEntries.add({
+          'date': data['date']?.toString() ?? '',
+          'sortDate': _parseDate(data['date']?.toString() ?? ''),
+          'voucherNo': data['paymentNo']?.toString() ?? 'N/A',
+          'description': _getVoucherDescription(
+              voucherType, data['paymentNo']?.toString()),
+          'party': party,
+          'billRef': data['billRef']?.toString() ?? '',
+          'voucherType': voucherType,
+          'debit': amount,
+          'credit': 0.0,
+          'docId': doc.id,
+          'collection': 'payments',
+          'pdfUrl': pdfUrl,
+          'paymentScreenshotUrl':
+              data['paymentScreenshotUrl']?.toString() ?? '',
+          'sourceData': data,
         });
       }
 
       // Sort by date
-      allEntries.sort((a, b) =>
+      allEntries.sort((b, a) =>
           (a['sortDate'] as DateTime).compareTo(b['sortDate'] as DateTime));
 
       // Calculate running balance
@@ -788,11 +989,28 @@ class _AccountLedgerState extends State<AccountLedger> {
       setState(() {
         _transactions = transactions;
         _closingBalance = runningBalance;
-        _isLoading = false;
+        _totalSales = totalSales;
+        _isTransactionsLoaded = true;
       });
+      _updateLoadingState();
+
+      if (mounted && widget.autoAction != null && !_autoActionTriggered) {
+        _autoActionTriggered = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (widget.autoAction == LedgerAutoAction.printPreview) {
+            _printLedgerAccount();
+          } else if (widget.autoAction == LedgerAutoAction.sharePdf) {
+            _shareLedgerAccount();
+          }
+        });
+      }
     } catch (e) {
       debugPrint(' Error loading transactions: $e');
-      setState(() => _isLoading = false);
+      setState(() {
+        _isTransactionsLoaded = true;
+      });
+      _updateLoadingState();
     }
   }
 
@@ -804,8 +1022,6 @@ class _AccountLedgerState extends State<AccountLedger> {
         return 'Sales Invoice #$no';
       case 'Receipt':
         return 'Payment Receipt #$no';
-      case 'Receipt':
-        return 'Cash Receipt #$no';
       case 'Purchase':
         return 'Purchase Bill #$no';
       case 'Credit Note':
@@ -909,7 +1125,7 @@ class _AccountLedgerState extends State<AccountLedger> {
       if (mounted) {
         CustomSnackBar.show(
           context,
-          message: 'Ledger account ready to debugPrint/save',
+          message: 'Ledger account ready to Print/save',
           type: SnackBarType.info,
         );
       }
@@ -1028,6 +1244,24 @@ class _AccountLedgerState extends State<AccountLedger> {
         );
       }
     }
+  }
+
+  Map<String, dynamic> _resolveVoucherData(Map<String, dynamic> transaction) {
+    final sourceData = transaction['sourceData'];
+    final sourceMap = sourceData is Map
+        ? Map<String, dynamic>.from(sourceData.cast<String, dynamic>())
+        : <String, dynamic>{};
+
+    return <String, dynamic>{
+      ...sourceMap,
+      ...transaction,
+      'url':
+          sourceMap['url'] ?? transaction['pdfUrl'] ?? transaction['url'] ?? '',
+      'pdfUrl': sourceMap['pdfUrl'] ??
+          transaction['pdfUrl'] ??
+          transaction['url'] ??
+          '',
+    };
   }
 
   Future<String?> _savePdfLocally(pw.Document pdf) async {
@@ -1361,7 +1595,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                   child: pw.Align(
                     alignment: pw.Alignment.centerRight,
                     child: pw.Text(
-                      debit > 0 ? debit.toStringAsFixed(2) : '',
+                      debit > 0 ? _formatAmount(debit) : '',
                       style: const pw.TextStyle(fontSize: 10),
                     ),
                   ),
@@ -1371,7 +1605,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                   child: pw.Align(
                     alignment: pw.Alignment.centerRight,
                     child: pw.Text(
-                      credit > 0 ? credit.toStringAsFixed(2) : '',
+                      credit > 0 ? _formatAmount(credit) : '',
                       style: const pw.TextStyle(fontSize: 10),
                     ),
                   ),
@@ -1418,7 +1652,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    totalDebit.toStringAsFixed(2),
+                    _formatAmount(totalDebit),
                     style: const pw.TextStyle(fontSize: 10),
                   ),
                 ),
@@ -1428,7 +1662,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    totalCredit.toStringAsFixed(2),
+                    _formatAmount(totalCredit),
                     style: const pw.TextStyle(fontSize: 10),
                   ),
                 ),
@@ -1449,7 +1683,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    (totalDebit - totalCredit).toStringAsFixed(2),
+                    _formatAmount(totalDebit - totalCredit),
                     style: pw.TextStyle(
                       fontSize: 10,
                     ),
@@ -1481,7 +1715,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    totalDebit.toStringAsFixed(2),
+                    _formatAmount(totalDebit),
                     style: pw.TextStyle(
                       fontSize: 10,
                       fontWeight: pw.FontWeight.bold,
@@ -1494,7 +1728,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    (totalDebit - totalCredit + totalCredit).toStringAsFixed(2),
+                    _formatAmount(totalDebit - totalCredit + totalCredit),
                     style: pw.TextStyle(
                       fontSize: 10,
                       fontWeight: pw.FontWeight.bold,
@@ -1532,7 +1766,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    _closingBalance.toStringAsFixed(2),
+                    _formatAmount(_closingBalance),
                     style: pw.TextStyle(
                       fontSize: 10,
                       fontWeight: pw.FontWeight.bold,
@@ -1734,967 +1968,665 @@ class _AccountLedgerState extends State<AccountLedger> {
   @override
   Widget build(BuildContext context) {
     bool isMobile = MediaQuery.of(context).size.width < 800;
+    final displayTransactions = _ledgerSearchQuery.isEmpty
+        ? _transactions
+        : _transactions.where((transaction) {
+            final desc =
+                (transaction['description'] ?? '').toString().toLowerCase();
+            final voucherNo =
+                (transaction['voucherNo'] ?? '').toString().toLowerCase();
+            final vType =
+                (transaction['voucherType'] ?? '').toString().toLowerCase();
+            final formatter = NumberFormat('#,##,##0.00', 'en_IN');
+            return desc.contains(_ledgerSearchQuery) ||
+                voucherNo.contains(_ledgerSearchQuery) ||
+                vType.contains(_ledgerSearchQuery);
+          }).toList();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFf9fdff),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text(
-          'Account Book',
-          style: AppWidget.boldTextFieldStyle(),
-        ),
+        title: _showLedgerSearch
+            ? TextField(
+                controller: _ledgerSearchController,
+                focusNode: _ledgerSearchFocusNode,
+                autofocus: true,
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 17),
+                decoration: InputDecoration(
+                  hintText: 'Search txns..',
+                  border: InputBorder.none,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+                onChanged: (value) {
+                  setState(() => _ledgerSearchQuery = value.toLowerCase());
+                },
+              )
+            : SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Text(
+                  _selectedLedgerName,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Theme.of(context).textTheme.bodySmall?.color,
+                      fontSize: 15),
+                ),
+              ),
         leading: widget.onBack != null
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_ios),
                 onPressed: widget.onBack,
               )
             : null,
-        backgroundColor: Colors.white,
+        backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Color.fromARGB(255, 51, 51, 51)),
+        iconTheme: Theme.of(context).appBarTheme.iconTheme,
         actions: [
-          if (_selectedLedgerName.isNotEmpty)
-            IconButton(
-              icon: Stack(
-                children: [
-                  const Icon(
-                    Icons.filter_list,
-                    color: Color.fromARGB(255, 83, 83, 83),
-                  ),
-                  // Show indicator dot if filter is active
-                  if (_filterStartDate != null && _filterEndDate != null)
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF1A2D90),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
+          PopupMenuButton<_LedgerActionOption>(
+            icon: Icon(
+              Icons.more_vert,
+              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+            ),
+            onSelected: (option) {
+              switch (option) {
+                case _LedgerActionOption.sortAscending:
+                  setState(() => _sortAscending = true);
+                  _sortTransactions();
+                  break;
+                case _LedgerActionOption.sortDescending:
+                  setState(() => _sortAscending = false);
+                  _sortTransactions();
+                  break;
+                case _LedgerActionOption.print:
+                  _printLedgerAccount();
+                  break;
+              }
+            },
+            itemBuilder: (context) => [
+              // PopupMenuItem(
+              //   value: _LedgerActionOption.sortAscending,
+              //   child: Row(
+              //     children: [
+              //       const Icon(Iconsax.calendar_add, size: 18),
+              //       const SizedBox(width: 10),
+              //       Text('Sort Ascending', style: Theme.of(context).textTheme.bodyLarge),
+              //     ],
+              //   ),
+              // ),
+              // PopupMenuItem(
+              //   value: _LedgerActionOption.sortDescending,
+              //   child: Row(
+              //     children: [
+              //       const Icon(Iconsax.calendar_add, size: 18),
+              //       const SizedBox(width: 10),
+              //       Text('Sort Descending', style: Theme.of(context).textTheme.bodyLarge),
+              //     ],
+              //   ),
+              // ),
+              // const PopupMenuDivider(),
+              PopupMenuItem(
+                value: _LedgerActionOption.print,
+                child: Row(
+                  children: [
+                    const Icon(Icons.print, size: 18),
+                    const SizedBox(width: 10),
+                    Text('Print', style: Theme.of(context).textTheme.bodyLarge),
+                  ],
+                ),
               ),
-              tooltip: 'Filter by Date',
-              onPressed: _showFilterDialog,
+            ],
+          ),
+          IconButton(
+            icon: Icon(Iconsax.send_1,
+                color:
+                    Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+            tooltip: 'Share',
+            onPressed: () {
+              _shareLedgerAccount();
+            },
+          ),
+          IconButton(
+            icon: Icon(
+              _showLedgerSearch ? Icons.close : Icons.search,
+              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
             ),
-          if (_selectedLedgerName.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.print,
-                  color: Color.fromARGB(255, 83, 83, 83)),
-              tooltip: 'Print Ledger Account',
-              onPressed: _printLedgerAccount,
-            ),
-          if (_selectedLedgerName.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.share,
-                  color: Color.fromARGB(255, 83, 83, 83)),
-              tooltip: 'Share Ledger Account',
-              onPressed: _shareLedgerAccount,
-            ),
+            onPressed: () {
+              setState(() {
+                _showLedgerSearch = !_showLedgerSearch;
+                if (!_showLedgerSearch) {
+                  _ledgerSearchController.clear();
+                  _ledgerSearchQuery = '';
+                }
+              });
+
+              if (_showLedgerSearch) {
+                WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _ledgerSearchFocusNode.requestFocus());
+              } else {
+                _ledgerSearchFocusNode.unfocus();
+              }
+            },
+          ),
         ],
       ),
       body: _isLoading
           ? Center(
               child: JumpingDots(
-              color: Colors.grey,
-              numberOfDots: 4,
-              innerPadding: 4,
-            ))
-          : SingleChildScrollView(
-              child: Column(
-                children: [
-                  const SizedBox(height: 20),
-                  _buildLedgerDetailsCard(),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
+                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+                numberOfDots: 4,
+                innerPadding: 4,
+              ),
+            )
+          : Column(
+              children: [
+                _buildLedgerDetailsCard(),
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 0),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                    ),
+                    child: Column(
                       children: [
-                        // Opening Balance
                         Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color.fromARGB(255, 86, 86, 86),
-                                width: 0.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.grey.withOpacity(0.15),
-                                  blurRadius: 6,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Opening Balance',
-                                  style:
-                                      AppWidget.lightTextFieldStyle().copyWith(
-                                    fontSize: 14,
+                          child: displayTransactions.isEmpty
+                              ? Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Iconsax.receipt,
+                                        size: 64,
+                                        color: Theme.of(context).hintColor,
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        'No transactions found',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.copyWith(
+                                              color: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.color,
+                                            ),
+                                      ),
+                                    ],
                                   ),
+                                )
+                              : ListView.builder(
+                                  itemCount: displayTransactions.length,
+                                  itemBuilder: (context, index) {
+                                    final transaction =
+                                        displayTransactions[index];
+                                    return _buildTransactionCard(
+                                        transaction, index);
+                                  },
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _openingBalance.toStringAsFixed(2),
-                                  style:
-                                      AppWidget.headerTextFieldStyle().copyWith(
-                                    color: const Color(0xFF1A2D90),
-                                    fontSize: 18,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ),
-                        const SizedBox(width: 12),
-                        // Closing Balance
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color.fromARGB(255, 86, 86, 86),
-                                width: 0.5,
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .secondary
+                                .withOpacity(0.1),
+                          ),
+                          child: Column(
+                            children: [
+                              // Row(
+                              //   mainAxisAlignment:
+                              //       MainAxisAlignment.spaceBetween,
+                              //   children: [
+                              //     Text(
+                              //       'Total Sales',
+                              //       style: Theme.of(context)
+                              //           .textTheme
+                              //           .titleLarge
+                              //           ?.copyWith(
+                              //             color: Theme.of(context)
+                              //                 .colorScheme
+                              //                 .primary,
+                              //             fontSize: 18,
+                              //           ),
+                              //     ),
+                              //     Text(
+                              //       '₹ ${_formatAmount(_totalSales)}',
+                              //       textAlign: TextAlign.right,
+                              //       style: Theme.of(context)
+                              //           .textTheme
+                              //           .titleLarge
+                              //           ?.copyWith(
+                              //             color: Colors.green,
+                              //             fontSize: 18,
+                              //             fontWeight: FontWeight.bold,
+                              //           ),
+                              //     ),
+                              //   ],
+                              // ),
+                              // const SizedBox(height: 10),
+                               Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    'Closing Balance',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          fontSize: 18,
+                                        ),
+                                  ),
+                                  Text(
+                                    '₹ ${_formatAmount(_closingBalance)}',
+                                    textAlign: TextAlign.right,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                          color: _closingBalance >= 0
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .primary
+                                              : Theme.of(context)
+                                                  .colorScheme
+                                                  .error,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                  ),
+                                ],
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.grey.withOpacity(0.15),
-                                  blurRadius: 6,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  'Closing Balance',
-                                  style:
-                                      AppWidget.lightTextFieldStyle().copyWith(
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  '₹ ${_closingBalance.toStringAsFixed(2)}',
-                                  style:
-                                      AppWidget.headerTextFieldStyle().copyWith(
-                                    color: _closingBalance >= 0
-                                        ? Colors.green
-                                        : Color(0xFF1A2D90),
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  if (isMobile)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 20),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: const Color(0xFF8DC6FB),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.grey.withOpacity(0.15),
-                              blurRadius: 8,
-                              spreadRadius: 2,
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 14,
-                              ),
-                              decoration: const BoxDecoration(
-                                color: Color.fromARGB(255, 96, 96, 96),
-                                borderRadius: BorderRadius.only(
-                                  topLeft: Radius.circular(12),
-                                  topRight: Radius.circular(12),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 120,
-                                    child: Text(
-                                      'Date',
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 180,
-                                    child: Text(
-                                      'Particulars',
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 120,
-                                    child: Text(
-                                      'Voucher Type',
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 120,
-                                    child: Text(
-                                      'Voucher No',
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 120,
-                                    child: Text(
-                                      'Debit',
-                                      textAlign: TextAlign.right,
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 120,
-                                    child: Text(
-                                      'Credit',
-                                      textAlign: TextAlign.right,
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (_transactions.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.all(40),
-                                child: Column(
-                                  children: [
-                                    Icon(
-                                      Icons.receipt_long_outlined,
-                                      size: 64,
-                                      color: Colors.grey[300],
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Text(
-                                      'No transactions found',
-                                      style: AppWidget.lightTextFieldStyle()
-                                          .copyWith(
-                                        color: Colors.grey[500],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                            else
-                              Column(
-                                children: [
-                                  for (int index = 0;
-                                      index < _transactions.length;
-                                      index++)
-                                    Builder(
-                                      builder: (context) {
-                                        final transaction =
-                                            _transactions[index];
-                                        final date =
-                                            transaction['date']?.toString() ??
-                                                'N/A';
-                                        final voucherType =
-                                            transaction['voucherType']
-                                                    ?.toString() ??
-                                                '';
-                                        final voucherNo =
-                                            transaction['voucherNo']
-                                                    ?.toString() ??
-                                                'N/A';
-                                        final description =
-                                            transaction['description']
-                                                    ?.toString() ??
-                                                '-';
-                                        final debit =
-                                            (transaction['debit'] as num?)
-                                                    ?.toDouble() ??
-                                                0.0;
-                                        final credit =
-                                            (transaction['credit'] as num?)
-                                                    ?.toDouble() ??
-                                                0.0;
-
-                                        return Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                            vertical: 12,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: index.isEven
-                                                ? Colors.white
-                                                : const Color(0xFFF9FDFF),
-                                            border: Border(
-                                              bottom: BorderSide(
-                                                color: const Color.fromARGB(
-                                                        255, 73, 73, 73)
-                                                    .withOpacity(1),
-                                                width: 0.5,
-                                              ),
-                                            ),
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              SizedBox(
-                                                width: 120,
-                                                child: Text(
-                                                  date,
-                                                  style: AppWidget
-                                                          .lightTextFieldStyle()
-                                                      .copyWith(fontSize: 12),
-                                                ),
-                                              ),
-                                              SizedBox(
-                                                width: 180,
-                                                child: Text(
-                                                  description,
-                                                  style: AppWidget
-                                                          .lightTextFieldStyle()
-                                                      .copyWith(fontSize: 12),
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                              SizedBox(
-                                                width: 120,
-                                                child: Text(
-                                                  voucherType,
-                                                  style: AppWidget
-                                                          .lightTextFieldStyle()
-                                                      .copyWith(fontSize: 12),
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                              GestureDetector(
-                                                onTap: () {
-                                                  debugPrint(
-                                                      '📱 Voucher tapped: $voucherNo');
-
-                                                  final pdfUrl =
-                                                      transaction['pdfUrl']
-                                                              ?.toString() ??
-                                                          '';
-                                                  final voucherType =
-                                                      transaction['voucherType']
-                                                              ?.toString() ??
-                                                          'Sales';
-                                                  final docId =
-                                                      transaction['docId']
-                                                              ?.toString() ??
-                                                          '';
-
-                                                  debugPrint(
-                                                      '🔗 PDF URL: $pdfUrl');
-                                                  debugPrint(
-                                                      '📄 Doc ID: $docId');
-                                                  debugPrint(
-                                                      '📋 Voucher Type: $voucherType');
-                                                  debugPrint(
-                                                      '🔧 onOpenPdf is null? ${widget.onOpenPdf == null}');
-
-                                                  if (pdfUrl.isNotEmpty) {
-                                                    // Fallback: Navigate directly to PDF viewer
-                                                    Navigator.push(
-                                                      context,
-                                                      MaterialPageRoute(
-                                                        builder: (context) =>
-                                                            PdfViewScreen(
-                                                          pdfUrl: pdfUrl,
-                                                          title:
-                                                              'Voucher #$voucherNo',
-                                                          docId: docId,
-                                                        ),
-                                                      ),
-                                                    );
-                                                  }
-                                                },
-                                                child: SizedBox(
-                                                  width: 120,
-                                                  child: Padding(
-                                                    padding:
-                                                        EdgeInsets.symmetric(
-                                                            vertical: 5),
-                                                    child: Text(
-                                                      voucherNo,
-                                                      style: AppWidget
-                                                              .lightTextFieldStyle()
-                                                          .copyWith(
-                                                        fontSize: 12,
-                                                        color: const Color(
-                                                            0xFF1A2D90),
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                        decoration:
-                                                            (transaction['pdfUrl']
-                                                                            ?.toString() ??
-                                                                        '')
-                                                                    .isNotEmpty
-                                                                ? TextDecoration
-                                                                    .underline
-                                                                : null,
-                                                      ),
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              SizedBox(
-                                                width: 120,
-                                                child: Text(
-                                                  debit > 0
-                                                      ? debit.toStringAsFixed(2)
-                                                      : '-',
-                                                  textAlign: TextAlign.right,
-                                                  style: AppWidget
-                                                          .lightTextFieldStyle()
-                                                      .copyWith(
-                                                    fontSize: 12,
-                                                    color: debit > 0
-                                                        ? const Color.fromARGB(
-                                                            255, 69, 69, 69)
-                                                        : Colors.grey[400],
-                                                    fontWeight: debit > 0
-                                                        ? FontWeight.w600
-                                                        : FontWeight.normal,
-                                                  ),
-                                                ),
-                                              ),
-                                              SizedBox(
-                                                width: 120,
-                                                child: Text(
-                                                  credit > 0
-                                                      ? credit
-                                                          .toStringAsFixed(2)
-                                                      : '-',
-                                                  textAlign: TextAlign.right,
-                                                  style: AppWidget
-                                                          .lightTextFieldStyle()
-                                                      .copyWith(
-                                                    fontSize: 12,
-                                                    color: credit > 0
-                                                        ? Colors.green[700]
-                                                        : Colors.grey[400],
-                                                    fontWeight: credit > 0
-                                                        ? FontWeight.w600
-                                                        : FontWeight.normal,
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                ],
-                              ),
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFEBF5FB),
-                                borderRadius: BorderRadius.only(
-                                  bottomLeft: Radius.circular(12),
-                                  bottomRight: Radius.circular(12),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 620,
-                                    child: Text(
-                                      'Total',
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: const Color(0xFF1A2D90),
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 160,
-                                    child: Text(
-                                      _closingBalance.toStringAsFixed(2),
-                                      textAlign: TextAlign.right,
-                                      style: AppWidget.boldTextFieldStyle()
-                                          .copyWith(
-                                        color: _closingBalance >= 0
-                                            ? const Color(0xFF1A2D90)
-                                            : Colors.red[700],
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  if (!isMobile)
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 20),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(13),
-                        border: Border.all(
-                          color: const Color(0xFF8DC6FB),
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.grey.withOpacity(0.15),
-                            blurRadius: 8,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 14,
-                            ),
-                            decoration: const BoxDecoration(
-                              color: Color.fromARGB(255, 136, 136, 136),
-                              borderRadius: BorderRadius.only(
-                                topLeft: Radius.circular(12),
-                                topRight: Radius.circular(12),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Color.fromARGB(198, 31, 31, 31),
-                                  blurRadius: 7,
-                                  spreadRadius: 2.5,
-                                  offset: Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    'Date',
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    'Particulars',
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    'Voucher Type',
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    'Voucher No',
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 2,
-                                  child: Text(
-                                    'Debit',
-                                    textAlign: TextAlign.right,
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 3,
-                                  child: Text(
-                                    'Credit',
-                                    textAlign: TextAlign.right,
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          _transactions.isEmpty
-                              ? Padding(
-                                  padding: const EdgeInsets.all(40),
-                                  child: Column(
-                                    children: [
-                                      Image(
-                                        image: const AssetImage(
-                                            'assets/acc_emp.png'),
-                                        width: 250,
-                                        height: 250,
-                                        opacity: AlwaysStoppedAnimation(0.6),
-                                      ),
-                                      Text(
-                                        'Wait a Moment! We are getting up to you...',
-                                        style: AppWidget.lightTextFieldStyle()
-                                            .copyWith(
-                                          fontSize: 16,
-                                          color: const Color.fromARGB(
-                                              255, 188, 188, 188),
-                                        ),
-                                      )
-                                    ],
-                                  ),
-                                )
-                              : ListView.builder(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  itemCount: _transactions.length,
-                                  itemBuilder: (context, index) {
-                                    final transaction = _transactions[index];
-
-                                    final date =
-                                        transaction['date']?.toString() ??
-                                            'N/A';
-                                    final voucherNo =
-                                        transaction['voucherNo']?.toString() ??
-                                            'N/A';
-                                    final description =
-                                        transaction['description']
-                                                ?.toString() ??
-                                            '-';
-                                    final voucherType =
-                                        transaction['voucherType']
-                                                ?.toString() ??
-                                            '';
-                                    final debit = (transaction['debit'] as num?)
-                                            ?.toDouble() ??
-                                        0.0;
-                                    final credit =
-                                        (transaction['credit'] as num?)
-                                                ?.toDouble() ??
-                                            0.0;
-                                    final balance =
-                                        (transaction['balance'] as num?)
-                                                ?.toDouble() ??
-                                            0.0;
-                                    final isNegative = balance < 0;
-
-                                    return Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 14,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: index.isEven
-                                            ? const Color.fromARGB(
-                                                0, 255, 255, 255)
-                                            : const Color(0xFFF9FDFF),
-                                        border: Border(
-                                          bottom: BorderSide(
-                                            color: const Color.fromARGB(
-                                                    255, 73, 73, 73)
-                                                .withOpacity(1),
-                                            width: 0.5,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          // Date
-                                          Expanded(
-                                            flex: 2,
-                                            child: Text(
-                                              date,
-                                              style: AppWidget
-                                                      .lightTextFieldStyle()
-                                                  .copyWith(fontSize: 15),
-                                            ),
-                                          ),
-                                          // Particulars
-                                          Expanded(
-                                            flex: 3,
-                                            child: Text(
-                                              description,
-                                              style: AppWidget
-                                                      .lightTextFieldStyle()
-                                                  .copyWith(fontSize: 13),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                          // Voucher Types
-                                          Expanded(
-                                            flex: 2,
-                                            child: Text(
-                                              voucherType,
-                                              style: AppWidget
-                                                      .lightTextFieldStyle()
-                                                  .copyWith(fontSize: 13),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-
-                                          Expanded(
-                                            flex: 2,
-                                            child: GestureDetector(
-                                              onTap: () {
-                                                debugPrint(
-                                                    '📱 Voucher tapped: $voucherNo');
-
-                                                final pdfUrl =
-                                                    transaction['pdfUrl']
-                                                            ?.toString() ??
-                                                        '';
-                                                final voucherType =
-                                                    transaction['voucherType']
-                                                            ?.toString() ??
-                                                        'Sales';
-                                                final docId =
-                                                    transaction['docId']
-                                                            ?.toString() ??
-                                                        '';
-
-                                                debugPrint(
-                                                    '🔗 PDF URL: $pdfUrl');
-                                                debugPrint('📄 Doc ID: $docId');
-                                                debugPrint(
-                                                    '📋 Voucher Type: $voucherType');
-                                                debugPrint(
-                                                    '🔧 onOpenPdf is null? ${widget.onOpenPdf == null}');
-
-                                                if (pdfUrl.isNotEmpty) {
-                                                  // Fallback: Navigate directly to PDF viewer
-                                                  Navigator.push(
-                                                    context,
-                                                    MaterialPageRoute(
-                                                      builder: (context) =>
-                                                          PdfViewScreen(
-                                                        pdfUrl: pdfUrl,
-                                                        title:
-                                                            'Voucher #$voucherNo',
-                                                        docId: docId,
-                                                      ),
-                                                    ),
-                                                  );
-                                                }
-                                              },
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        vertical: 5),
-                                                child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    // Voucher Number with PDF indicator
-                                                    Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        Flexible(
-                                                          child: Text(
-                                                            voucherNo,
-                                                            style: AppWidget
-                                                                    .lightTextFieldStyle()
-                                                                .copyWith(
-                                                              fontSize: 15,
-                                                              color: const Color(
-                                                                  0xFF1A2D90),
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w600,
-                                                              decoration: (transaction['pdfUrl']
-                                                                              ?.toString() ??
-                                                                          '')
-                                                                      .isNotEmpty
-                                                                  ? TextDecoration
-                                                                      .underline
-                                                                  : null,
-                                                            ),
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-
-                                          // Debit
-                                          Expanded(
-                                            flex: 2,
-                                            child: Text(
-                                              debit > 0
-                                                  ? '₹ ${debit.toStringAsFixed(2)}'
-                                                  : '-',
-                                              textAlign: TextAlign.right,
-                                              style: AppWidget
-                                                      .lightTextFieldStyle()
-                                                  .copyWith(
-                                                fontSize: 15,
-                                                color: debit > 0
-                                                    ? const Color.fromARGB(
-                                                        255, 69, 69, 69)
-                                                    : Colors.grey[400],
-                                                fontWeight: debit > 0
-                                                    ? FontWeight.w600
-                                                    : FontWeight.normal,
-                                              ),
-                                            ),
-                                          ),
-                                          // Credit
-                                          Expanded(
-                                            flex: 2,
-                                            child: Text(
-                                              credit > 0
-                                                  ? '₹ ${credit.toStringAsFixed(2)}'
-                                                  : '-',
-                                              textAlign: TextAlign.right,
-                                              style: AppWidget
-                                                      .lightTextFieldStyle()
-                                                  .copyWith(
-                                                fontSize: 15,
-                                                color: credit > 0
-                                                    ? Colors.green[700]
-                                                    : Colors.grey[400],
-                                                fontWeight: credit > 0
-                                                    ? FontWeight.w600
-                                                    : FontWeight.normal,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFEBF5FB),
-                              borderRadius: BorderRadius.only(
-                                bottomLeft: Radius.circular(12),
-                                bottomRight: Radius.circular(12),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  flex: 7,
-                                  child: Text(
-                                    'Total',
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      color: const Color(0xFF1A2D90),
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  flex: 2,
-                                  child: Text(
-                                    '₹ ${_closingBalance.toStringAsFixed(2)}',
-                                    textAlign: TextAlign.right,
-                                    style:
-                                        AppWidget.boldTextFieldStyle().copyWith(
-                                      color: _closingBalance >= 0
-                                          ? const Color(0xFF1A2D90)
-                                          : Colors.red[700],
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  const SizedBox(height: 20),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }
+
+  void _sortTransactions() {
+    setState(() {
+      _transactions.sort((left, right) {
+        final leftDate = (left['sortDate'] as DateTime?) ?? DateTime.now();
+        final rightDate = (right['sortDate'] as DateTime?) ?? DateTime.now();
+        final comparison = leftDate.compareTo(rightDate);
+        return _sortAscending ? comparison : -comparison;
+      });
+    });
+  }
+
+  void _showPaymentScreenshot(Map<String, dynamic> voucher) {
+    final screenshotUrl = (voucher['paymentScreenshotUrl'] ?? '').toString();
+    if (screenshotUrl.isEmpty) {
+      CustomSnackBar.show(
+        context,
+        message: 'No payment screenshot attached',
+        type: SnackBarType.warning,
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              child: Image.network(
+                screenshotUrl,
+                fit: BoxFit.contain,
+              ),
+            ),
+            Positioned(
+              right: 8,
+              top: 8,
+              child: IconButton(
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<String?> _downloadPdf(String url, Map<String, dynamic> voucher) async {
+    try {
+      // Use temporary directory (works across all platforms including desktop)
+      final directory = await getTemporaryDirectory();
+
+      // Extract original filename with .pdf extension from URL
+      final fileName = p.basename(url).toLowerCase();
+      final voucherNo = voucher['billNo']?.toString() ??
+          voucher['paymentNo']?.toString() ??
+          voucher['receiptNo']?.toString() ??
+          voucher['purchaseNo']?.toString() ??
+          DateTime.now().millisecondsSinceEpoch;
+      final cleanFileName = 'Voucher_${voucher['clientName']}_$voucherNo.pdf';
+
+      final file = File(p.join(directory.path, cleanFileName));
+      final response = await http.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        await file.writeAsBytes(response.bodyBytes);
+        debugPrint('PDF downloaded to: ${file.path}');
+        return file.absolute.path; // Return absolute path for desktop
+      }
+    } catch (e) {
+      debugPrint('Download failed: $e');
+    }
+    return null;
+  }
+
+  void _editVoucher(String docId, Map<String, dynamic> voucherData) async {
+    final resolvedVoucher = _resolveVoucherData(voucherData);
+    final voucherType = resolvedVoucher['voucherType']?.toString() ?? 'Sales';
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddVoucher(
+          voucherType: voucherType,
+          voucherId: docId,
+          voucherData: resolvedVoucher,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _shareVoucher(String docId, Map<String, dynamic> voucher) async {
+    final resolvedVoucher = _resolveVoucherData(voucher);
+    final pdfUrl =
+        (resolvedVoucher['url'] ?? resolvedVoucher['pdfUrl'] ?? '').toString();
+    final voucherNo = resolvedVoucher['billNo']?.toString() ??
+        resolvedVoucher['paymentNo']?.toString() ??
+        resolvedVoucher['receiptNo']?.toString() ??
+        resolvedVoucher['purchaseNo']?.toString() ??
+        'N/A';
+    final clientName = resolvedVoucher['clientName']?.toString() ??
+        resolvedVoucher['party']?.toString() ??
+        'Unknown';
+
+    CustomSnackBar.show(
+      context,
+      message: 'Sharing Voucher...',
+      type: SnackBarType.warning,
+    );
+
+    if (pdfUrl.isNotEmpty) {
+      try {
+        // Download PDF first
+        final localPath = await _downloadPdf(pdfUrl, resolvedVoucher);
+        if (localPath != null) {
+          await Share.shareXFiles(
+            [XFile(localPath)],
+            text: 'Voucher $voucherNo - $clientName',
+          );
+          return;
+        }
+      } catch (e) {
+        debugPrint('PDF download failed: $e');
+      }
+    }
+
+    // Fallback: share text only
+    await Share.share(
+      'Voucher No: ${voucherNo}Client: $clientName\\Akshar Depo',
+    );
+  }
+
+  Widget _buildTransactionCard(Map<String, dynamic> transaction, int index) {
+    final date = transaction['date']?.toString() ?? 'N/A';
+    final voucherNo = transaction['voucherNo']?.toString() ?? 'N/A';
+    final description = transaction['description']?.toString() ?? '-';
+    final voucherType = transaction['voucherType']?.toString() ?? '';
+    final debit = (transaction['debit'] as num?)?.toDouble() ?? 0.0;
+    final credit = (transaction['credit'] as num?)?.toDouble() ?? 0.0;
+    final amount = credit > 0 ? credit : debit;
+    final pdfUrl = (transaction['pdfUrl'] ?? '').toString();
+    final docId = transaction['docId']?.toString() ?? '';
+    final party = transaction['party']?.toString() ?? '';
+    final billRef = transaction['billRefNo']?.toString() ?? '';
+
+    // Card content widget
+    final cardContent = Material(
+      elevation: 3,
+      borderRadius: BorderRadius.circular(0),
+      shadowColor: Colors.transparent,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          borderRadius: BorderRadius.circular(0),
+        ),
+        child: ListTile(
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      description,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontSize: 18,
+                          ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Text(
+                        voucherNo,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyLarge
+                            ?.copyWith(fontSize: 14),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(date,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontSize: 14,
+                          color:
+                              Theme.of(context).textTheme.labelLarge?.color)),
+                  Text("₹ ${_formatAmount(amount)}",
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleSmall
+                          ?.copyWith(fontSize: 16)),
+                ],
+              ),
+            ],
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        Text(
+                          "$voucherType",
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyLarge
+                              ?.copyWith(
+                                  fontSize: 15,
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .labelLarge
+                                      ?.color),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        Text(
+                          "$party ($billRef)",
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyLarge
+                              ?.copyWith(
+                                  fontSize: 13,
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .labelLarge
+                                      ?.color),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          onTap: () {
+            final pdfUrl =
+                (transaction['pdfUrl'] ?? transaction['url'] ?? '').toString();
+            final docId = transaction['docId']?.toString();
+            final voucherType =
+                transaction['voucherType']?.toString() ?? 'Sales';
+
+            if (voucherType == 'Payment') {
+              _showPaymentScreenshot(transaction);
+              return;
+            }
+
+            if (pdfUrl.isNotEmpty) {
+              if (widget.onOpenPdf != null) {
+                // Desktop path: delegate to parent to handle showing in pane
+                widget.onOpenPdf!(
+                  pdfUrl,
+                  'Voucher $voucherNo',
+                  docId,
+                  voucherType,
+                );
+              } else {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PdfViewScreen(
+                      pdfUrl: pdfUrl,
+                      title: 'Voucher $voucherNo',
+                      docId: docId,
+                      voucherData: Map<String, dynamic>.from(transaction),
+                    ),
+                  ),
+                );
+              }
+            } else {
+              CustomSnackBar.show(
+                context,
+                message: 'No PDF attached!',
+                type: SnackBarType.warning,
+              );
+            }
+          },
+        ),
+      ),
+    );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 0),
+      child: Column(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: Center(
+              child: FractionallySizedBox(
+                widthFactor: 0.9,
+                child: Container(
+                  height: 1,
+                  color: Theme.of(context).dividerColor.withAlpha(50),
+                ),
+              ),
+            ),
+          ),
+          Dismissible(
+            key: Key(docId),
+            background: Container(
+              color: Theme.of(context).cardColor.withAlpha(200),
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  Icon(Iconsax.send_1,
+                      color: Theme.of(context).iconTheme.color?.withAlpha(200),
+                      size: 24),
+                ],
+              ),
+            ),
+            secondaryBackground: Container(
+              color: Theme.of(context).cardColor.withAlpha(200),
+              alignment: Alignment.centerRight,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Icon(Iconsax.edit_2,
+                      color: Theme.of(context).iconTheme.color?.withAlpha(200),
+                      size: 24),
+                  const SizedBox(width: 8),
+                ],
+              ),
+            ),
+            confirmDismiss: (direction) async {
+              if (direction == DismissDirection.startToEnd) {
+                // Left swipe - Share
+                _shareVoucher(docId, transaction);
+                return false;
+              } else if (direction == DismissDirection.endToStart) {
+                // Right swipe - Edit
+                _editVoucher(docId, transaction);
+                return false;
+              }
+              return false;
+            },
+            child: cardContent,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+enum LedgerAutoAction {
+  printPreview,
+  sharePdf,
+}
+
+enum _LedgerActionOption {
+  sortAscending,
+  sortDescending,
+  print,
 }
 
 class ProductData {

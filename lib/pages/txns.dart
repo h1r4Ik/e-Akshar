@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:e_akshar/widget/widget_support.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:jumping_dot/jumping_dot.dart';
+import 'package:iconsax/iconsax.dart';
 
 class Transactions extends StatefulWidget {
   const Transactions({super.key});
@@ -13,22 +12,93 @@ class Transactions extends StatefulWidget {
 }
 
 class _Transactionstate extends State<Transactions> {
+  final Set<String> _activeTypes = {'Bill', 'Receipt', 'Purchase', 'Payment'};
+  bool _groupByClient = false;
+  bool _isSearching = false;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  bool _matchesSearch(Map<String, dynamic> t) {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return true;
+
+    final date = t['date'] as DateTime?;
+    final dateText = date == null ? '' : DateFormat('dd/MM/yyyy').format(date);
+
+    final debit = (t['debit'] as num?) ?? 0;
+    final credit = (t['credit'] as num?) ?? 0;
+    final amount = debit > 0 ? debit : credit;
+
+    final haystack = <String>[
+      t['client']?.toString() ?? '',
+      t['type']?.toString() ?? '',
+      t['description']?.toString() ?? '',
+      t['id']?.toString() ?? '',
+      dateText,
+      amount.toString(),
+      amount.toStringAsFixed(2),
+    ].join(' ').toLowerCase();
+
+    return haystack.contains(q);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text("Transactions", style: AppWidget.boldTextFieldStyle()),
+        title: _isSearching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Search...',
+                  border: InputBorder.none,
+                  hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).hintColor),
+                ),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color,fontSize: 17),
+                onChanged: (v) => setState(() => _searchQuery = v),
+              )
+            : Text(
+                "Transactions",
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
+              ),
+        actions: [
+         
+          IconButton(
+            tooltip: _isSearching ? 'Close search' : 'Search',
+            onPressed: () {
+_isSearching && _searchQuery.isNotEmpty?
+  setState(() {
+                  _searchController.clear();
+                  _searchQuery = '';
+                })
+                :
+              setState(() {
+                _isSearching = !_isSearching;
+                if (!_isSearching) {
+                  _searchController.clear();
+                  _searchQuery = '';
+                }
+              });
+            },
+            
+            icon: Icon(_isSearching ? Icons.close : Icons.search),
+          ),
+        ],
       ),
       body: FutureBuilder<List<QuerySnapshot>>(
         future: Future.wait([
-          FirebaseFirestore.instance
-              .collection('bills')
-              .orderBy('date', descending: false)
-              .get(),
-          FirebaseFirestore.instance
-              .collection('receipts')
-              .orderBy('date', descending: false)
-              .get(),
+          FirebaseFirestore.instance.collection('bills').orderBy('date').get(),
+          FirebaseFirestore.instance.collection('receipts').orderBy('date').get(),
+          FirebaseFirestore.instance.collection('purchases').orderBy('date').get(),
+          FirebaseFirestore.instance.collection('payments').orderBy('date').get(),
         ]),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -38,7 +108,7 @@ class _Transactionstate extends State<Transactions> {
           if (!snapshot.hasData) {
             return Center(
                 child: JumpingDots(
-              color: Colors.grey,
+              color: Theme.of(context).disabledColor,
               numberOfDots: 4,
               innerPadding: 4,
             ));
@@ -46,6 +116,8 @@ class _Transactionstate extends State<Transactions> {
 
           final billsSnapshot = snapshot.data![0];
           final receiptsSnapshot = snapshot.data![1];
+          final purchasesSnapshot = snapshot.data![2];
+          final paymentsSnapshot = snapshot.data![3];
 
           final transactions = <Map<String, dynamic>>[];
 
@@ -54,10 +126,10 @@ class _Transactionstate extends State<Transactions> {
 
           for (var doc in billsSnapshot.docs) {
             final data = doc.data() as Map<String, dynamic>;
-            final gstin = data['clientGstin'] ?? '';
-            if (!clientNames.containsKey(gstin)) {
+            final name = data['clientName'] ?? '';
+            if (!clientNames.containsKey(name)) {
               // For now, we'll use gstin as name, but ideally fetch client name
-              clientNames[gstin] = gstin;
+              clientNames[name] = name;
             }
             DateTime date;
             try {
@@ -67,20 +139,20 @@ class _Transactionstate extends State<Transactions> {
             }
             transactions.add({
               'id': doc.id,
-              'client': gstin,
+              'client': name,
               'type': 'Bill',
               'date': date,
-              'debit': double.tryParse(data['grandTotal'] ?? '0') ?? 0.0,
+              'debit': double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0.0,
               'credit': 0.0,
-              'description': 'Bill #${data['billNo'] ?? ''}',
+              'description': 'Bill - ${data['billNo'] ?? ''}',
             });
           }
 
           for (var doc in receiptsSnapshot.docs) {
             final data = doc.data() as Map<String, dynamic>;
-            final gstin = data['clientGstin'] ?? '';
-            if (!clientNames.containsKey(gstin)) {
-              clientNames[gstin] = gstin;
+            final name = data['clientName'] ?? '';
+            if (!clientNames.containsKey(name)) {
+              clientNames[name] = name;
             }
             DateTime date;
             if (data['date'] is Timestamp) {
@@ -96,165 +168,224 @@ class _Transactionstate extends State<Transactions> {
             }
             transactions.add({
               'id': doc.id,
-              'client': gstin,
+              'client': name,
               'type': 'Receipt',
               'date': date,
               'debit': 0.0,
-              'credit': data['amount'] ?? 0.0,
-              'description': data['description'] ?? 'Receipt',
+              'credit': double.tryParse(data['amount']?.toString() ?? '0') ?? 0.0,
+              'description': 'Receipt - ${data['receiptNo'] ?? ''}',
             });
           }
 
-          transactions.sort((a, b) =>
-              (a['date'] as DateTime).compareTo(b['date'] as DateTime));
+          // Purchases (treated like bills/debits)
+          for (var doc in purchasesSnapshot.docs) {
+            final data = doc.data() as Map<String, dynamic>;
+            final name = data['clientName'] ?? data['party'] ?? '';
+            if (!clientNames.containsKey(name)) clientNames[name] = name;
+            DateTime date;
+            if (data['date'] is Timestamp) {
+              date = (data['date'] as Timestamp).toDate();
+            } else if (data['date'] is String) {
+              try {
+                date = DateFormat('dd/MM/yyyy').parse(data['date']);
+              } catch (e) {
+                date = DateTime.now();
+              }
+            } else {
+              date = DateTime.now();
+            }
+            transactions.add({
+              'id': doc.id,
+              'client': name,
+              'type': 'Purchase',
+              'date': date,
+              'debit': double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0.0,
+              'credit': 0.0,
+              'description': 'Purchase - ${data['purchaseNo'] ?? data['billNo'] ?? ''}',
+            });
+          }
+
+          // Payments (treated like receipts/credits)
+          for (var doc in paymentsSnapshot.docs) {
+            final data = doc.data() as Map<String, dynamic>;
+            final name = data['clientName'] ?? data['party'] ?? '';
+            if (!clientNames.containsKey(name)) clientNames[name] = name;
+            DateTime date;
+            if (data['date'] is Timestamp) {
+              date = (data['date'] as Timestamp).toDate();
+            } else if (data['date'] is String) {
+              try {
+                date = DateFormat('dd/MM/yyyy').parse(data['date']);
+              } catch (e) {
+                date = DateTime.now();
+              }
+            } else {
+              date = DateTime.now();
+            }
+            transactions.add({
+              'id': doc.id,
+              'client': name,
+              'type': 'Payment',
+              'date': date,
+              'debit': 0.0,
+              'credit': double.tryParse(data['amount']?.toString() ?? '0') ?? 0.0,
+              'description': 'Payment - ${data['paymentNo'] ?? data['receiptNo'] ?? ''}',
+            });
+          }
+
+         transactions.sort((a, b) =>
+    (b['date'] as DateTime).compareTo(a['date'] as DateTime));
+
+          // apply type filters
+          final filtered = transactions
+              .where((t) => _activeTypes.contains(t['type'] as String))
+              .where(_matchesSearch)
+              .toList();
 
           return Column(
             children: [
-              Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 20.0,
-                ),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF8DC6FB), Colors.white],
-                    begin: Alignment.bottomRight,
-                    end: Alignment.topLeft,
-                  ),
-                  border:
-                      Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
-                  borderRadius: BorderRadius.circular(30.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.grey.withAlpha(51),
-                      spreadRadius: 3.0,
-                      blurRadius: 8.0,
-                    ),
-                  ],
-                ),
-                child: Column(
+              // Filters row
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 0.0, vertical: 8.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      children: [
-                        Column(
-                          children: [
-                            Container(
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 0.0,
-                                vertical: 0.0,
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10.0,
-                                vertical: 6.0,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                border: Border.all(
-                                  color: const Color(0xFF1A2D90),
-                                  width: 1.0,
-                                ),
-                                borderRadius: BorderRadius.circular(25.0),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.grey.withAlpha(51),
-                                    spreadRadius: 3.0,
-                                    blurRadius: 8.0,
-                                  ),
-                                ],
-                              ),
-                              child: const Column(
-                                children: [
-                                  Icon(
-                                    FontAwesomeIcons.lightbulb,
-                                    color: Color(0xFF1A2D90),
-                                    size: 20.0,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(width: 12.0),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "All transactions across all clients in chronological order",
-                                style: AppWidget.subTextFieldStyle(),
-                                softWrap: true,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: ['Bill', 'Receipt', 'Purchase', 'Payment']
+                            .map((t) => FilterChip(
+                                  label: Text(t, style: Theme.of(context).textTheme.bodySmall),
+                                  backgroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.1),
+                                  selected: _activeTypes.contains(t),
+                                  selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                                  
+                                  showCheckmark: false,
+                                  onSelected: (v) {
+                                    setState(() {
+                                      if (v) {
+                                        _activeTypes.add(t);
+                                      } else {
+                                        _activeTypes.remove(t);
+                                      }
+                                    });
+                                  },
+                                ))
+                            .toList(),
+                      ),
                     ),
+                   
                   ],
                 ),
               ),
-              if (transactions.isEmpty) ...[
+
+              if (filtered.isEmpty) ...[
                 Expanded(
                   child: Column(
+                    
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.receipt_long, size: 64, color: Colors.grey),
+                      Icon(Iconsax.receipt, size: 64, color: Theme.of(context).iconTheme.color?.withOpacity(0.6)),
                       const SizedBox(height: 16),
                       Text(
                         'No transactions found',
-                        style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).disabledColor, fontSize: 16),
                       ),
                     ],
+                  ),
+                ),
+              ] else if (_groupByClient) ...[
+                // grouped by client
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.only(top: 0),
+                    children: () {
+                      final byClient = <String, List<Map<String, dynamic>>>{};
+                      for (var t in filtered) {
+                        final key = (t['client'] as String).isNotEmpty ? t['client'] as String : 'Unknown';
+                        byClient.putIfAbsent(key, () => []).add(t);
+                      }
+                      final entries = byClient.entries.toList()
+                        ..sort((a, b) => a.key.compareTo(b.key));
+
+                      return entries.map((entry) {
+                        final client = entry.key;
+                        final items = entry.value..sort((a, b) => (b['date'] as DateTime).compareTo(a['date'] as DateTime));
+                        return ExpansionTile(
+                          title: Text(client, style: Theme.of(context).textTheme.titleMedium),
+                          children: items.map((transaction) {
+                            final isDebit = (transaction['debit'] as num) > 0;
+                            final amount = isDebit ? transaction['debit'] as num : transaction['credit'] as num;
+                            final amountText = '₹${(amount).toStringAsFixed(2)}';
+                            return ListTile(
+                              contentPadding: const EdgeInsets.all(16),
+                              title: Text(transaction['description'], style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
+                              subtitle: Text(DateFormat('dd/MM/yyyy').format(transaction['date'] as DateTime)),
+                              trailing: Text(amountText, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                            );
+                          }).toList(),
+                        );
+                      }).toList();
+                    }(),
                   ),
                 ),
               ] else
                 Expanded(
                   child: ListView.builder(
-                    itemCount: transactions.length,
+                    padding: EdgeInsets.only(top: 0),
+                    itemCount: filtered.length,
                     itemBuilder: (context, index) {
-                      final transaction = transactions[index];
+                      final transaction = filtered[index];
                       final isDebit = transaction['debit'] > 0;
                       final color =
-                          Colors.white; // Could customize based on type
-                      final borderColor =
-                          isDebit ? Colors.red : const Color(0xFF1A2D90);
-                      final amount = isDebit
+                         Theme.of(context).scaffoldBackgroundColor; // Could customize based on type
+                      final borderColor =Theme.of(context).secondaryHeaderColor  ;
+                      final amountColor = Theme.of(context).textTheme.bodySmall?.color;
+                        final amount = isDebit
                           ? transaction['debit']
                           : transaction['credit'];
                       final amountText = '₹${amount.toStringAsFixed(2)}';
 
-                      return Container(
+                      return Column(
+                        children: [
+                            SizedBox(
+            width: double.infinity,
+            child: Center(
+              child: FractionallySizedBox(
+                widthFactor: 0.9,
+                child: Container(
+                  height: 1,
+                  color:Theme.of( context).dividerColor.withAlpha(50),
+                ),
+              ),
+            ),
+          ),
+                      Container(
                         margin: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 4),
+                            horizontal: 0, vertical: 0),
                         decoration: BoxDecoration(
                           color: color,
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(
-                            color: borderColor,
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.grey.withAlpha(30),
-                              blurRadius: 8,
-                              spreadRadius: 5,
-                            ),
-                          ],
+                          // border: Border(
+                          //   bottom: BorderSide(
+                          //   color: borderColor,
+                          //   width: 0.5,
+                          //   ),
+                          // ),
+                         
                         ),
                         child: ListTile(
                           contentPadding: const EdgeInsets.all(16),
                           title: Text(
                             transaction['description'],
-                            style: AppWidget.headerTextFieldStyle(),
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
                           ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 "${transaction['client']} - ${transaction['type']}",
-                                style: AppWidget.lightTextFieldStyle(),
+                                style: Theme.of(context).textTheme.bodyLarge,
                               ),
                               Text(DateFormat('dd/MM/yyyy')
                                   .format(transaction['date'])),
@@ -262,15 +393,20 @@ class _Transactionstate extends State<Transactions> {
                           ),
                           trailing: Text(
                             amountText,
-                            style: AppWidget.headerTextFieldStyle().copyWith(
-                              color: borderColor,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  color: amountColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
                           ),
                           onTap: () {
                             // Could add navigation to client or bill details
                           },
                         ),
+                      ),
+                        ],
                       );
                     },
                   ),
@@ -282,7 +418,4 @@ class _Transactionstate extends State<Transactions> {
     );
   }
 }
-
-
-
-
+  

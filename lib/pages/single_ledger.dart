@@ -2,8 +2,8 @@ import 'package:e_akshar/pages/home.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:e_akshar/widget/widget_support.dart';
 import 'package:e_akshar/widget/snackbar.dart';
+import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
 
@@ -27,9 +27,11 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   String? _loadedLedgerId; // Track which ledger data was loaded
   bool _isLoadingLedgerData = false; // Prevent multiple concurrent loads
   RightPaneMode rightPaneMode = RightPaneMode.empty;
+  Map<String, dynamic>? _loadedLedgerData;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
   bool _showLedgerSearch = false;
+  late FocusNode _searchFocusNode;
 
   // Form controllers
   final TextEditingController nameController = TextEditingController();
@@ -51,7 +53,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   @override
   void initState() {
     super.initState();
-       if (widget.startWithAdd) {
+    _searchFocusNode = FocusNode();
+    if (widget.startWithAdd) {
       setState(() {
         rightPaneMode = RightPaneMode.add;
       });
@@ -71,12 +74,13 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
 
       if (doc.exists && mounted) {
         final data = doc.data()!;
+        _loadedLedgerData = Map<String, dynamic>.from(data);
         nameController.text = data['name'] ?? '';
         parentFolderController.text = data['parentFolder'] ?? '';
         addressController.text = data['address'] ?? '';
         cityController.text = data['city'] ?? '';
         stateController.text = data['state'] ?? '';
-        billFormatController.text =  (data['billFormat']?.toString() ?? '1');
+        billFormatController.text = (data['billFormat']?.toString() ?? '1');
         pinController.text = data['pin'] ?? '';
         panItNoController.text = data['panItNo'] ?? '';
         salesTaxNoController.text = data['salesTaxNo'] ?? '';
@@ -100,6 +104,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
 
   @override
   void dispose() {
+    _searchFocusNode.dispose();
     searchController.dispose();
     nameController.dispose();
     addressController.dispose();
@@ -118,6 +123,36 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
     super.dispose();
   }
 
+  MapEntry<String, String> _changedLedgerField(
+      Map<String, dynamic> before, Map<String, dynamic> after) {
+    final trackedFields = <MapEntry<String, String>>[
+      const MapEntry('name', 'Name'),
+      const MapEntry('parentFolder', 'Parent folder'),
+      const MapEntry('address', 'Address'),
+      const MapEntry('city', 'City'),
+      const MapEntry('state', 'State'),
+      const MapEntry('pin', 'PIN'),
+      const MapEntry('panItNo', 'PAN / IT No.'),
+      const MapEntry('salesTaxNo', 'GSTIN'),
+      const MapEntry('bankAcNo', 'Bank A/c No.'),
+      const MapEntry('openingBalance', 'Opening balance'),
+      const MapEntry('msme', 'MSME Reg. No.'),
+      const MapEntry('contact', 'Contact number'),
+      const MapEntry('email', 'Email'),
+      const MapEntry('billFormat', 'Format'),
+    ];
+
+    for (final entry in trackedFields) {
+      final beforeValue = before[entry.key]?.toString().trim() ?? '';
+      final afterValue = after[entry.key]?.toString().trim() ?? '';
+      if (beforeValue != afterValue) {
+        return MapEntry(entry.value, afterValue);
+      }
+    }
+
+    return const MapEntry('Details', '');
+  }
+
   Widget _buildRightPaneContent() {
     isMobile() {
       return MediaQuery.of(context).size.width <= 800;
@@ -129,7 +164,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
       case RightPaneMode.add:
         _emptyState();
         return Container(
-          color: const Color(0xFFF8FAFF),
+          color: Theme.of(context).scaffoldBackgroundColor,
           padding: isMobile()
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
               : const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
@@ -140,7 +175,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         //  FIXED: Load data once, not every rebuild
 
         return Container(
-          color: const Color(0xFFF8FAFF),
+                    color: Theme.of(context).scaffoldBackgroundColor,
+
           padding: isMobile()
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
               : const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
@@ -157,7 +193,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return Center(
                   child: JumpingDots(
-                color: Colors.grey,
+                color: Theme.of(context).secondaryHeaderColor,
                 numberOfDots: 4,
                 innerPadding: 4,
               ));
@@ -168,7 +204,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             final ledger = snapshot.data!.data() as Map<String, dynamic>;
             return SingleChildScrollView(
               child: Container(
-                color: const Color(0xFFF8FAFF),
+                color:Theme.of(context).scaffoldBackgroundColor,
                 padding: isMobile()
                     ? const EdgeInsets.symmetric(horizontal: 20, vertical: 10)
                     : const EdgeInsets.symmetric(horizontal: 40, vertical: 40),
@@ -178,7 +214,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                     if (!isMobile())
                       Text(
                         'Ledger Details',
-                        style: AppWidget.headerTextFieldStyle(),
+                        style: Theme.of(context).textTheme.titleMedium,
                       ),
                     if (!isMobile()) const SizedBox(height: 20),
                     _buildDetailRow('Name', ledger['name'] ?? 'N/A'),
@@ -188,7 +224,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                     _buildDetailRow('City', ledger['city'] ?? ''),
                     _buildDetailRow('PIN', ledger['pin'] ?? ''),
                     _buildDetailRow('State', ledger['state'] ?? ''),
-                    if(ledger['parentFolder'] == 'Sundry Creditors')_buildDetailRow('Format',  (ledger['billFormat']?.toString()?? '1')),
+                    if (ledger['parentFolder'] == 'Sundry Creditors')
+                      _buildDetailRow(
+                          'Format', (ledger['billFormat']?.toString() ?? '1')),
                     _buildDetailRow('PAN / IT No.', ledger['panItNo'] ?? ''),
                     _buildDetailRow('GSTIN.', ledger['salesTaxNo'] ?? ''),
                     _buildDetailRow('Bank A/c No.', ledger['bankAcNo'] ?? ''),
@@ -213,10 +251,10 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   Widget _buildDetailRow(String label, String value) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(
           bottom:
-              BorderSide(color: Color.fromARGB(255, 180, 180, 180), width: 0.5),
+              BorderSide(color:Theme.of(context).secondaryHeaderColor, width: 0.5),
         ),
       ),
       child: Row(
@@ -226,14 +264,16 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             width: 170,
             child: Text(
               '$label:',
-              style: AppWidget.settingTextFieldStyle()
-                  .copyWith(color: Colors.black),
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
+               
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: AppWidget.lightTextFieldStyle(),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
             ),
           ),
         ],
@@ -242,7 +282,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   }
 
   Widget _buildLedgerForm({required bool isEdit}) {
- if (isEdit &&
+    if (isEdit &&
         selectedLedgerId != null &&
         _loadedLedgerId != selectedLedgerId &&
         !_isLoadingLedgerData) {
@@ -256,10 +296,12 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(isEdit ? 'Edit Ledger' : 'Add New Ledger',
-                style: AppWidget.headerTextFieldStyle()),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
             const SizedBox(height: 20),
             TextField(
               controller: nameController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'Name',
                 border: OutlineInputBorder(),
@@ -280,8 +322,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                 return DropdownButtonFormField<String>(
                   initialValue: parentFolderController.text.isEmpty
                       ? ''
-                      : parentFolderController
-                          .text, //  Use the validated value
+                      : parentFolderController.text, //  Use the validated value
                   decoration: const InputDecoration(
                     labelText: 'Parent Folder (from groups)',
                     border: OutlineInputBorder(),
@@ -291,7 +332,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                         (name) => DropdownMenuItem<String>(
                           value: name,
                           child:
-                              Text(name.isEmpty ? 'None (Root Level)' : name),
+                              Text(name.isEmpty ? 'None (Root Level)' : name,style: TextStyle(fontSize: 16,color: Theme.of(context).textTheme.bodySmall?.color),),
                         ),
                       )
                       .toList(),
@@ -304,6 +345,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: addressController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'Address',
                 border: OutlineInputBorder(),
@@ -313,6 +356,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: cityController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'City',
                 border: OutlineInputBorder(),
@@ -322,6 +367,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: pinController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'PIN',
                 border: OutlineInputBorder(),
@@ -331,25 +378,30 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: stateController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'State',
                 border: OutlineInputBorder(),
               ),
             ),
-
-            if(parentFolderController.text == 'Sundry Creditors')
+            if (parentFolderController.text == 'Sundry Creditors')
               const SizedBox(height: 15),
-            if(parentFolderController.text == 'Sundry Creditors')
-            TextField(
-              controller: billFormatController,
-              decoration: const InputDecoration(
-                labelText: 'Format (For Sundry Creditors Only)',
-                border: OutlineInputBorder(),
+            if (parentFolderController.text == 'Sundry Creditors')
+              TextField(
+                controller: billFormatController,
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
+                decoration: const InputDecoration(
+                  labelText: 'Format (For Sundry Creditors Only)',
+                  border: OutlineInputBorder(),
+                ),
               ),
-            ),
             const SizedBox(height: 15),
             TextField(
               controller: panItNoController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'PAN / IT No.',
                 border: OutlineInputBorder(),
@@ -358,6 +410,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: salesTaxNoController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'GSTIN.',
                 border: OutlineInputBorder(),
@@ -366,6 +420,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: bankAcNoController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'Bank A/c No.',
                 border: OutlineInputBorder(),
@@ -374,6 +430,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: openingBalanceController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'Opening Balance',
                 border: OutlineInputBorder(),
@@ -384,6 +442,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: msmeController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'MSME Reg. No.',
                 border: OutlineInputBorder(),
@@ -392,6 +452,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: contactController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'Contact',
                 border: OutlineInputBorder(),
@@ -401,6 +463,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: emailController,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+
               decoration: const InputDecoration(
                 labelText: 'Email',
                 border: OutlineInputBorder(),
@@ -413,23 +477,24 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
     });
   }
 
-void clearFormFields(){
-   nameController.clear();
-        addressController.clear();
-        cityController.clear();
-        stateController.clear();
-        billFormatController.clear();
-        pinController.clear();
-        panItNoController.clear();
-        salesTaxNoController.clear();
-        bankAcNoController.clear();
-        openingBalanceController.clear();
-        parentFolderController.clear();
-        msmeController.clear();
-        contactController.clear();
-        emailController.clear();
-        _loadedLedgerId = null;
-}
+  void clearFormFields() {
+    nameController.clear();
+    addressController.clear();
+    cityController.clear();
+    stateController.clear();
+    billFormatController.clear();
+    pinController.clear();
+    panItNoController.clear();
+    salesTaxNoController.clear();
+    bankAcNoController.clear();
+    openingBalanceController.clear();
+    parentFolderController.clear();
+    msmeController.clear();
+    contactController.clear();
+    emailController.clear();
+    _loadedLedgerId = null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width <= 800;
@@ -451,7 +516,7 @@ void clearFormFields(){
                 },
               ),
               title: const Text('Ledger Details'),
-              backgroundColor: const Color.fromARGB(255, 255, 255, 255),
+              backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
             ),
             body: SingleChildScrollView(
               child: Padding(
@@ -461,7 +526,7 @@ void clearFormFields(){
             ),
           ),
           Positioned(
-            top: 30,
+            top: 35,
             right: 10,
             child: SizedBox(
               height: 40,
@@ -470,7 +535,7 @@ void clearFormFields(){
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                      color: const Color.fromARGB(255, 152, 152, 152),
+                      color: Theme.of(context).secondaryHeaderColor,
                       width: 1),
                 ),
                 child: ClipRRect(
@@ -479,10 +544,12 @@ void clearFormFields(){
                       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.35),
+                                 color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.35),
+
                           borderRadius: BorderRadius.circular(20),
                           border:
-                              Border.all(color: Colors.white.withOpacity(0.2)),
+                              Border.all(          color: Theme.of(context).scaffoldBackgroundColor
+.withOpacity(0.2)),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withOpacity(0.08),
@@ -520,8 +587,7 @@ void clearFormFields(){
                                     children: [
                                       Icon(Icons.save,
                                           size: 20,
-                                          color: const Color.fromARGB(
-                                              255, 39, 39, 39)),
+                                          color: Theme.of(context).iconTheme.color),
                                     ],
                                   ),
                                 ),
@@ -539,8 +605,7 @@ void clearFormFields(){
                                     border: Border(
                                       right: BorderSide(
                                         width: 1,
-                                        color: const Color.fromARGB(
-                                            255, 152, 152, 152),
+                                        color: Theme.of(context).secondaryHeaderColor,
                                       ),
                                     ),
                                   ),
@@ -548,8 +613,8 @@ void clearFormFields(){
                                     children: [
                                       Icon(Icons.edit,
                                           size: 20,
-                                          color: const Color.fromARGB(
-                                              255, 39, 39, 39)),
+                                                                                  color: Theme.of(context).iconTheme.color),
+
                                     ],
                                   ),
                                 ),
@@ -563,8 +628,8 @@ void clearFormFields(){
                                     children: [
                                       Icon(Icons.delete,
                                           size: 20,
-                                          color: const Color.fromARGB(
-                                              255, 39, 39, 39)),
+                                                                                    color: Theme.of(context).iconTheme.color),
+
                                     ],
                                   ),
                                 ),
@@ -589,7 +654,8 @@ void clearFormFields(){
               Expanded(
                 flex: 2,
                 child: Container(
-                  color: Colors.white,
+                            color: Theme.of(context).scaffoldBackgroundColor,
+
                   child: Column(
                     children: [
                       Container(
@@ -597,9 +663,10 @@ void clearFormFields(){
                             ? const EdgeInsets.only(top: 30)
                             : const EdgeInsets.all(0),
                         padding: const EdgeInsets.all(10),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).appBarTheme.backgroundColor,
                           border: Border(
-                            bottom: BorderSide(color: Colors.grey, width: 0.5),
+                            bottom: BorderSide(color: Theme.of(context).secondaryHeaderColor,width: 0.5),
                           ),
                         ),
                         child: Row(
@@ -615,21 +682,58 @@ void clearFormFields(){
                                           builder: (context) => const Home()));
                                 },
                               ),
+                              
+                     
+                              _showLedgerSearch
+                                  ? Expanded(
+                                      child: TextField(
+                                        controller: searchController,
+                                        focusNode: _searchFocusNode,
+                                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface,fontSize: 17),
+
+                                        onChanged: (value) {
+                                          setState(() {
+                                            searchQuery = value.toLowerCase();
+                                          });
+                                        },
+                                        decoration: const InputDecoration(
+                                          hintText: 'Search ledgers...',
+                                          border: InputBorder.none,
+                                          isDense: true,
+                                          contentPadding:
+                                              EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                        ),
+                                      ),
+                                    )
+                                  :
                             Text('Single Ledgers',
-                                style: AppWidget.boldTextFieldStyle()),
+                                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
+                                  IconButton(
+                                    icon: !_showLedgerSearch ? const Icon(Icons.search) : const Icon(Icons.close),
+                                    onPressed: () {
+                                      final willShow = !_showLedgerSearch;
+                                      setState(() {
+                                        _showLedgerSearch = willShow;
+                                        if (!willShow) {
+                                          searchController.clear();
+                                          searchQuery = '';
+                                        }
+                                      });
+                                      if (willShow) {
+                                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                                          _searchFocusNode.requestFocus();
+                                        });
+                                      } else {
+                                        _searchFocusNode.unfocus();
+                                      }
+                                    },
+                                  ),
                                 IconButton(
-                                  icon: const Icon(Icons.search),
                                   onPressed: () {
-                                    setState(() =>
-                                        _showLedgerSearch = !_showLedgerSearch);
-                                  },
-                                ),
-                                IconButton(
-                                  onPressed: () {
-                                  clearFormFields();
+                                    clearFormFields();
                                     setState(() {
                                       rightPaneMode = RightPaneMode.add;
                                       selectedLedgerId = null;
@@ -639,34 +743,15 @@ void clearFormFields(){
                                     Iconsax.add,
                                     size: 28,
                                   ),
-                                  color: const Color.fromARGB(255, 45, 45, 45),
+                                  color: Theme.of(context).iconTheme.color,
+
                                 ),
                               ],
                             ),
                           ],
                         ),
                       ),
-                      if (_showLedgerSearch)
-                        Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: TextField(
-                            controller: searchController,
-                            onChanged: (value) {
-                              setState(() {
-                                searchQuery = value.toLowerCase();
-                              });
-                            },
-                            decoration: InputDecoration(
-                              hintText: 'Search ledgers',
-                              border: OutlineInputBorder(
-                                borderRadius: isMobile
-                                    ? BorderRadius.circular(25)
-                                    : BorderRadius.circular(8),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (!_showLedgerSearch) SizedBox(height: 20),
+                     SizedBox(height: 20),
                       Expanded(
                         child: StreamBuilder<QuerySnapshot>(
                           stream: FirebaseFirestore.instance
@@ -677,22 +762,23 @@ void clearFormFields(){
                                 ConnectionState.waiting) {
                               return Center(
                                   child: JumpingDots(
-                                color: Colors.grey,
+                                color:Theme.of(context).secondaryHeaderColor,
                                 numberOfDots: 4,
                                 innerPadding: 4,
                               ));
                             }
                             if (!snapshot.hasData ||
                                 snapshot.data!.docs.isEmpty) {
-                              return const Center(
+                              return Center(
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Icon(Iconsax.folder_2,
-                                        size: 48, color: Colors.grey),
+                                        size: 48,                                           color: Theme.of(context).iconTheme.color),
+
                                     SizedBox(height: 16),
                                     Text('No ledgers found',
-                                        style: TextStyle(color: Colors.grey)),
+                                        style: TextStyle(color: Theme.of(context).secondaryHeaderColor)),
                                   ],
                                 ),
                               );
@@ -713,18 +799,19 @@ void clearFormFields(){
                                 final isSelected = selectedLedgerId == doc.id;
                                 return Container(
                                   margin: isMobile
-                                  ? const EdgeInsets.only(bottom: 10,left: 16,right: 16)
-                                  :const EdgeInsets.symmetric( horizontal: 16, vertical: 4),
+                                      ? const EdgeInsets.only(
+                                          bottom: 10, left: 16, right: 16)
+                                      : const EdgeInsets.symmetric(
+                                          horizontal: 16, vertical: 4),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? const Color.fromARGB(
-                                            130, 227, 242, 253)
-                                        : Colors.white,
+                                        ? Theme.of(context).secondaryHeaderColor
+                                        : Theme.of(context).scaffoldBackgroundColor,
                                     borderRadius: isMobile
                                         ? BorderRadius.circular(25)
                                         : BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: Colors.grey.shade300,
+                                      color: Theme.of(context).secondaryHeaderColor,
                                       width: isSelected ? 1 : 1,
                                     ),
                                   ),
@@ -734,7 +821,7 @@ void clearFormFields(){
                                         flex: 1,
                                         child: Material(
                                           elevation: 2,
-                                          color: Colors.black,
+                                          color:Theme.of(context).cardColor,
                                           borderRadius: isMobile
                                               ? BorderRadius.circular(25)
                                               : BorderRadius.only(
@@ -750,8 +837,7 @@ void clearFormFields(){
                                             padding: EdgeInsets.symmetric(
                                                 vertical: 25, horizontal: 0),
                                             decoration: BoxDecoration(
-                                                color: const Color.fromARGB(
-                                                    255, 216, 216, 216),
+                                                color: Theme.of(context).cardColor,
                                                 borderRadius: isMobile
                                                     ? BorderRadius.circular(25)
                                                     : BorderRadius.only(
@@ -767,9 +853,8 @@ void clearFormFields(){
                                             child: Icon(
                                               Iconsax.profile_2user,
                                               color: isSelected
-                                                  ? const Color.fromARGB(
-                                                      255, 3, 10, 42)
-                                                  : Colors.grey,
+                                                  ? Theme.of(context).primaryColor
+                                                  : Theme.of(context).secondaryHeaderColor,
                                               size: 25,
                                             ),
                                           ),
@@ -782,13 +867,13 @@ void clearFormFields(){
                                             data['name'] ?? 'Unnamed Ledger',
                                             style: TextStyle(
                                               fontWeight: FontWeight.normal,
-                                              color: Colors.black,
+                                              color: Theme.of(context).textTheme.bodySmall?.color,
                                             ),
                                           ),
                                           subtitle: Text(
                                             data['parentFolder'] ?? '',
                                             style: TextStyle(
-                                              color: Colors.grey,
+                                              color: Theme.of(context).secondaryHeaderColor,
                                             ),
                                           ),
                                           onTap: () {
@@ -870,8 +955,7 @@ void clearFormFields(){
                                     border: Border(
                                       right: BorderSide(
                                         width: 1,
-                                        color: const Color.fromARGB(
-                                            255, 152, 152, 152),
+                                        color: Theme.of(context).secondaryHeaderColor,
                                       ),
                                     ),
                                   ),
@@ -880,8 +964,7 @@ void clearFormFields(){
                                       Text('Edit',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                            color: Theme.of(context).scaffoldBackgroundColor,
                                           )),
                                     ],
                                   ),
@@ -913,8 +996,7 @@ void clearFormFields(){
                                       Text('Save',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                            color: Theme.of(context).scaffoldBackgroundColor,
                                           )),
                                     ],
                                   ),
@@ -930,8 +1012,7 @@ void clearFormFields(){
                                       Text('Delete',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                            color:Theme.of(context).scaffoldBackgroundColor,
                                           )),
                                     ],
                                   ),
@@ -985,7 +1066,6 @@ void clearFormFields(){
       String salesTaxNo,
       String bankAcNo,
       String openingBalance,
-      
       String msme,
       String contact,
       String email,
@@ -1011,7 +1091,7 @@ void clearFormFields(){
         'city': city.trim(),
         'pin': pin.trim(),
         'state': state.trim(),
-        'billFormat':int.tryParse(billFormat.trim()) ?? 1,
+        'billFormat': int.tryParse(billFormat.trim()) ?? 1,
         'panItNo': panItNo.trim(),
         'salesTaxNo': salesTaxNo.trim(),
         'bankAcNo': bankAcNo.trim(),
@@ -1023,17 +1103,51 @@ void clearFormFields(){
         'updatedAt': FieldValue.serverTimestamp(),
       };
       if (isEdit && selectedLedgerId != null) {
+        final previousData = _loadedLedgerData ?? <String, dynamic>{};
+        final changedField = _changedLedgerField(previousData, data);
         await FirebaseFirestore.instance
             .collection('ledgers')
             .doc(selectedLedgerId)
             .update(data);
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.updated,
+          title: 'Ledger updated',
+          body: '${data['name']} was updated successfully.',
+          source: 'Ledger Management',
+          payload: {
+            'module': 'ledger',
+            'entityType': 'Ledger',
+            'entityName': data['name']?.toString(),
+            'identifier': data['name']?.toString(),
+            'partyName': data['name']?.toString(),
+            'entityId': selectedLedgerId,
+            'changedField': changedField.key,
+            'newValue': changedField.value,
+          },
+        );
         CustomSnackBar.show(
           context,
           message: 'Ledger Updated Suceessfully',
           type: SnackBarType.warning,
         );
       } else {
-        await FirebaseFirestore.instance.collection('ledgers').add(data);
+        final docRef = await FirebaseFirestore.instance.collection('ledgers').add(data);
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.created,
+          title: 'Ledger created',
+          body: '${data['name']} was created successfully.',
+          source: 'Ledger Management',
+          payload: {
+            'module': 'ledger',
+            'entityType': 'Ledger',
+            'entityName': data['name']?.toString(),
+            'identifier': data['name']?.toString(),
+            'partyName': data['name']?.toString(),
+            'entityId': docRef.id,
+            'primaryDetail': data['parentFolder']?.toString() ?? '',
+            'secondaryDetail': data['contact']?.toString() ?? '',
+          },
+        );
         CustomSnackBar.show(
           context,
           message: 'Ledger added successfully',
@@ -1043,6 +1157,7 @@ void clearFormFields(){
       setState(() {
         rightPaneMode = RightPaneMode.empty;
         selectedLedgerId = null;
+        _loadedLedgerData = null;
       });
     } catch (e) {
       CustomSnackBar.show(
@@ -1077,6 +1192,19 @@ void clearFormFields(){
             .collection('ledgers')
             .doc(ledgerId)
             .delete();
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.deleted,
+          title: 'Ledger deleted',
+          body: 'A ledger was deleted successfully.',
+          source: 'Ledger Management',
+          payload: {
+            'module': 'ledger',
+            'entityType': 'Ledger',
+            'entityName': ledgerId,
+            'identifier': ledgerId,
+            'partyName': ledgerId,
+          },
+        );
         setState(() {
           rightPaneMode = RightPaneMode.empty;
           selectedLedgerId = null;

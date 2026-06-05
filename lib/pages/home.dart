@@ -1,12 +1,14 @@
 import 'package:e_akshar/pages/accountbook.dart';
+import 'package:e_akshar/pages/add_payment.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
 import 'package:e_akshar/pages/multiple_group.dart';
 import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/single_group.dart';
 import 'package:e_akshar/pages/single_ledger.dart';
+import 'package:e_akshar/pages/add_sales.dart';
+import 'package:e_akshar/pages/vouchers.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:flutter/material.dart';
-import 'package:e_akshar/widget/widget_support.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/pages/profile.dart';
 import 'package:e_akshar/pages/notification.dart';
@@ -53,7 +55,7 @@ class _HomeState extends State<Home> {
     {'name': 'Multi Groups', 'page': null, 'icon': Icons.dashboard},
     {'name': 'Multi Ledgers', 'page': null, 'icon': Icons.people},
     {'name': 'Transactions', 'page': null, 'icon': Icons.money},
-    {'name': 'Billing', 'page': null, 'icon': Icons.receipt},
+    {'name': 'Vouchers', 'page': null, 'icon': Icons.receipt},
     {'name': 'Account Book', 'page': null, 'icon': Icons.book},
     {'name': 'Scan Voucher', 'page': null, 'icon': Icons.scanner},
     {'name': 'Recent Transactions', 'page': null, 'icon': Icons.history},
@@ -97,24 +99,27 @@ class _HomeState extends State<Home> {
           MaterialPageRoute(builder: (context) => const Transactions()),
         );
         break;
-      case 'Billing':
+      case 'Vouchers':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const MobileBillingPage()),
+          MaterialPageRoute(builder: (context) => const MobileVouchersPage()),
         );
         break;
+
       case 'Account Book':
         Navigator.push(
           context,
           MaterialPageRoute(builder: (context) => const MobileAccountPage()),
         );
         break;
+
       case 'Scan Voucher':
         Navigator.push(
           context,
           MaterialPageRoute(builder: (context) => const ScanAndUploadPdf()),
         );
         break;
+
       case 'Recent Transactions':
         Navigator.push(
           context,
@@ -127,7 +132,7 @@ class _HomeState extends State<Home> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color.fromARGB(255, 245, 245, 245),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SingleChildScrollView(
         child: Column(
           children: [
@@ -148,48 +153,47 @@ class _HomeState extends State<Home> {
                   child: Column(
                     children: [
                       GestureDetector(
-                        onTap: () {
-                          Navigator.of(context).push(
-                            PageRouteBuilder(
-                              opaque: false,
-                              pageBuilder: (BuildContext context, _, __) =>
-                                  const Profile(),
-                              transitionsBuilder: (context, animation,
-                                  secondaryAnimation, child) {
-                                const begin = Offset(-1.0, 0.0);
-                                const end = Offset.zero;
-                                const curve = Curves.ease;
-                                var tween = Tween(begin: begin, end: end)
-                                    .chain(CurveTween(curve: curve));
-                                return SlideTransition(
-                                  position: animation.drive(tween),
-                                  child: child,
-                                );
-                              },
+                          onTap: () {
+                            Navigator.of(context).push(
+                              PageRouteBuilder(
+                                opaque: false,
+                                pageBuilder: (BuildContext context, _, __) =>
+                                    const Profile(),
+                                transitionsBuilder: (context, animation,
+                                    secondaryAnimation, child) {
+                                  const begin = Offset(-1.0, 0.0);
+                                  const end = Offset.zero;
+                                  const curve = Curves.ease;
+                                  var tween = Tween(begin: begin, end: end)
+                                      .chain(CurveTween(curve: curve));
+                                  return SlideTransition(
+                                    position: animation.drive(tween),
+                                    child: child,
+                                  );
+                                },
+                              ),
+                            );
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Theme.of(context).primaryColor,
+                                width: 1.0,
+                              ),
                             ),
-                          );
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: const Color(0xFF1A2D90),
-                              width: 1.0,
+                            child: CircleAvatar(
+                              radius: 18.0,
+                              backgroundColor: Color.fromARGB(28, 26, 99, 144),
+                              child: Text(
+                                _getInitials(),
+                                style: TextStyle(
+                                    color: Theme.of(context).primaryColor,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15),
+                              ),
                             ),
-                          ),
-                          child: CircleAvatar(
-                            radius: 18.0,
-                            backgroundColor: Color.fromARGB(28, 26, 99, 144),
-                            child: Text(
-                              _getInitials(),
-                              style: const TextStyle(
-                                  color: Color(0xFF1A2D90),
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15),
-                            ),
-                          ),
-                        ),
-                      ),
+                          )),
                     ],
                   ),
                 ),
@@ -197,7 +201,7 @@ class _HomeState extends State<Home> {
                   margin: const EdgeInsets.only(top: 40.0, right: 50.0),
                   child: Text(
                     'Akshar Depo',
-                    style: AppWidget.boldTextFieldStyle(),
+                    style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
                   ),
                 ),
                 Container(
@@ -208,9 +212,9 @@ class _HomeState extends State<Home> {
                   ),
                   child: GestureDetector(
                     onTap: _openSearchDialog,
-                    child: const Icon(
+                    child: Icon(
                       FontAwesomeIcons.magnifyingGlass,
-                      color: Color.fromARGB(255, 0, 0, 0),
+                      color: Theme.of(context).iconTheme.color,
                       size: 18.0,
                     ),
                   ),
@@ -233,11 +237,11 @@ class _HomeState extends State<Home> {
                             ),
                           );
                         },
-                        child: const Column(
+                        child: Column(
                           children: [
                             Icon(
                               FontAwesomeIcons.bell,
-                              color: Color.fromARGB(255, 0, 0, 0),
+                              color: Theme.of(context).iconTheme.color,
                               size: 20.0,
                             ),
                           ],
@@ -250,67 +254,37 @@ class _HomeState extends State<Home> {
             ),
             // This is the structure you want to create
 
-
             Container(
               // 1. Style the main background container
-              margin: const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
-              padding: const EdgeInsets.only(top: 20),
+              margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+
+              padding: const EdgeInsets.only(top:5),
+
               // 2. Place your grid of icons inside it
               child: Column(
                 children: [
                   // First Row
-                  Row(
-                    children: [
+                  
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12.0,vertical: 8),
+                    child:
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.start,
+                      children: [
                       Text(
                         "Accounting Vouchers",
-                        style: AppWidget.subTextFieldStyle().copyWith(
-                            fontSize: 16,
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontSize: 20,
+                            fontFamily: 'Roboto',
+                            fontWeight: FontWeight.w800),
                       ),
-                    ],
+                      ],),
                   ),
-                  const SizedBox(height: 20.0),
+                  SizedBox(height: 20.0),
+
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const ScanAndUploadPdf(),
-                              ),
-                            );
-                          },
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF1A2D90),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Iconsax.scan,
-                                  color: Colors.white,
-                                  size: 24.0,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                "Scan",
-                                textAlign: TextAlign.center,
-                                style: AppWidget.subTextFieldStyle()
-                                    .copyWith(fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
                       Expanded(
                         child: GestureDetector(
                           onTap: () {
@@ -326,9 +300,9 @@ class _HomeState extends State<Home> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF1A2D90),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).primaryColor,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -341,21 +315,23 @@ class _HomeState extends State<Home> {
                               Text(
                                 "Sales",
                                 textAlign: TextAlign.center,
-                                style: AppWidget.subTextFieldStyle()
-                                    .copyWith(fontSize: 13),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(fontSize: 13),
                               ),
                             ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
                       Expanded(
                         child: GestureDetector(
                           onTap: () {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const AddVoucher(startWithPurchase: true),
+                                builder: (context) =>
+                                    const AddVoucher(startWithPurchase: true),
                               ),
                             );
                           },
@@ -364,9 +340,9 @@ class _HomeState extends State<Home> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF1A2D90),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).primaryColor,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -379,21 +355,23 @@ class _HomeState extends State<Home> {
                               Text(
                                 "Purchase",
                                 textAlign: TextAlign.center,
-                                style: AppWidget.subTextFieldStyle()
-                                    .copyWith(fontSize: 13),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(fontSize: 13),
                               ),
                             ],
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
                       Expanded(
                         child: GestureDetector(
                           onTap: () {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const AddVoucher(startWithReceipt: true),
+                                builder: (context) =>
+                                    const AddVoucher(startWithReceipt: true),
                               ),
                             );
                           },
@@ -402,9 +380,9 @@ class _HomeState extends State<Home> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF1A2D90),
+                                padding: const EdgeInsets.all(10),
+                                decoration:BoxDecoration(
+                                  color: Theme.of(context).primaryColor,
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -417,21 +395,64 @@ class _HomeState extends State<Home> {
                               Text(
                                 "Receipt",
                                 textAlign: TextAlign.center,
-                                style: AppWidget.subTextFieldStyle()
-                                    .copyWith(fontSize: 13),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(fontSize: 13),
                               ),
                             ],
                           ),
                         ),
                       ),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const AddVoucher(startWithPayment: true,),
+                              ),
+                            );
+                          },
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).primaryColor,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Iconsax.receipt,
+                                  color: Colors.white,
+                                  size: 24.0,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                "Payment",
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(fontSize: 13,),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      
                     ],
                   ),
                 ],
               ),
             ),
+
             Container(
               margin: const EdgeInsets.symmetric(
-                horizontal: 20.0,
+                horizontal: 12.0,
                 vertical: 20.0,
               ),
               child: Row(
@@ -443,16 +464,18 @@ class _HomeState extends State<Home> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                              builder: (context) => const MobileBillingPage()),
+                              builder: (context) => const MobileVouchersPage()),
                         );
                       },
                       child: Container(
                         height: 150,
                         padding: const EdgeInsets.all(15),
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(25.0),
-                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22.0),
+                          color: Theme.of(context).cardColor,
                           // optional: light shadow
+
+                          // optional: small background image bottom‑left
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,9 +487,10 @@ class _HomeState extends State<Home> {
                               children: [
                                 Text(
                                   'Vouchers',
-                                  style: AppWidget.headerTextFieldStyle()
-                                      .copyWith(fontSize: 18),
-                                ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
+                                ),  
                               ],
                             ),
                             const SizedBox(height: 1),
@@ -476,19 +500,20 @@ class _HomeState extends State<Home> {
                               children: [
                                 Text(
                                   'Generate, Download\nPrint, Share',
-                                  style: AppWidget.subTextFieldStyle(),
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.6),
+                                  ),
                                 ),
                               ],
                             ),
                             const Spacer(),
 
-
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
-                              children: const [
+                              children: [
                                 Icon(
                                   Iconsax.receipt_edit,
-                                  color: Color(0xFF8DC6FB),
+                                  color: Theme.of(context).iconTheme?.color?.withAlpha( 150),
                                   size: 32,
                                 ),
                               ],
@@ -505,7 +530,7 @@ class _HomeState extends State<Home> {
                     ),
                   ),
 
-                  const SizedBox(width: 12), // space between the two
+                  const SizedBox(width:8), // space between the two
                   // Right inner card
                   Expanded(
                     child: Column(
@@ -520,11 +545,11 @@ class _HomeState extends State<Home> {
                               );
                             },
                             child: Container(
-                              height: 70,
-                              padding: const EdgeInsets.all(12),
+                              height: 71,
+                              padding: const EdgeInsets.all(15),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(25.0),
-                                color: Colors.white,
+                                color: Theme.of(context).cardColor,
                                 // optional: light shadow
                               ),
                               child: Row(
@@ -537,22 +562,24 @@ class _HomeState extends State<Home> {
                                     children: [
                                       Text(
                                         'Manage \nAccount Books',
-                                        style: AppWidget.subTextFieldStyle()
-                                            .copyWith(
-                                          fontSize: 14,
-                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              fontSize: 14,
+                                            ),
                                       ),
                                     ],
                                   ),
-                                  const Spacer(),
+                                 const Spacer(),
 
                                   // Icon bottom‑right
-                                  const Column(
+                                   Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
                                         Iconsax.book,
-                                        color: Color(0xFF8DC6FB),
+                                        color: Theme.of(context).iconTheme?.color?.withAlpha( 150),
                                         size: 30,
                                       ),
                                     ],
@@ -562,7 +589,7 @@ class _HomeState extends State<Home> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12), // space between the two
+                        const SizedBox(height: 8), // space between the two
                         Container(
                           child: GestureDetector(
                             onTap: () {
@@ -574,12 +601,13 @@ class _HomeState extends State<Home> {
                               );
                             },
                             child: Container(
-                              height: 70,
-                              padding: const EdgeInsets.all(12),
+                              height: 71,
+                              padding: const EdgeInsets.all(15),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(25.0),
-                                color: Colors.white,
+                                color: Theme.of(context).cardColor,
                                 // optional: light shadow
+                                //  ptional: small background image bottom‑left
                               ),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -591,10 +619,12 @@ class _HomeState extends State<Home> {
                                     children: [
                                       Text(
                                         'Check Your \nLedgers',
-                                        style: AppWidget.subTextFieldStyle()
-                                            .copyWith(
-                                          fontSize: 14,
-                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              fontSize: 14,
+                                            ),
                                       ),
 
                                       // Subtitle
@@ -603,12 +633,12 @@ class _HomeState extends State<Home> {
                                   const Spacer(),
 
                                   // Icon bottom‑right
-                                  const Column(
+                                  Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
                                         Iconsax.profile_2user,
-                                        color: Color(0xFF8DC6FB),
+                                        color: Theme.of(context).iconTheme?.color?.withAlpha( 150),
                                         size: 30,
                                       ),
                                     ],
@@ -625,7 +655,7 @@ class _HomeState extends State<Home> {
               ),
             ),
 
-              Container(
+            Container(
               // 1. Style the main background container
               margin: const EdgeInsets.symmetric(
                 horizontal: 0.0,
@@ -642,11 +672,11 @@ class _HomeState extends State<Home> {
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
                         Container(
-                          margin: EdgeInsets.only(left: 20, right: 4),
+                          margin: EdgeInsets.only(left: 10, right: 4),
                           padding:
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color.fromARGB(255, 255, 255, 255),
+                            color: Theme.of(context).cardColor,
                             borderRadius: BorderRadius.circular(25.0),
                           ),
                           child: GestureDetector(
@@ -664,9 +694,9 @@ class _HomeState extends State<Home> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Icon(
+                                     Icon(
                                       Iconsax.coin,
-                                      color: Color.fromARGB(255, 141, 198, 251),
+                                      color: Theme.of(  context).iconTheme?.color?.withAlpha( 150),
                                       size: 20.0,
                                     ),
                                     SizedBox(
@@ -674,8 +704,10 @@ class _HomeState extends State<Home> {
                                     ),
                                     Text(
                                       "Recent Transactions",
-                                      style: AppWidget.subTextFieldStyle()
-                                          .copyWith(fontSize: 13),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(fontSize: 13),
                                     ),
                                   ],
                                 ),
@@ -688,7 +720,7 @@ class _HomeState extends State<Home> {
                           padding:
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color.fromARGB(255, 255, 255, 255),
+                            color: Theme.of(context).cardColor,
                             borderRadius: BorderRadius.circular(15),
                           ),
                           child: GestureDetector(
@@ -706,9 +738,10 @@ class _HomeState extends State<Home> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Icon(
+                                     Icon(
                                       Iconsax.bill,
-                                      color: Color.fromARGB(255, 141, 198, 251),
+                                                                            color: Theme.of(  context).iconTheme?.color?.withAlpha( 150),
+
                                       size: 20.0,
                                     ),
                                     SizedBox(
@@ -716,8 +749,10 @@ class _HomeState extends State<Home> {
                                     ),
                                     Text(
                                       "Voucher Types",
-                                      style: AppWidget.subTextFieldStyle()
-                                          .copyWith(fontSize: 13),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(fontSize: 13),
                                     ),
                                   ],
                                 ),
@@ -730,7 +765,7 @@ class _HomeState extends State<Home> {
                           padding:
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color.fromARGB(255, 255, 255, 255),
+                            color: Theme.of(context).cardColor,
                             borderRadius: BorderRadius.circular(15),
                           ),
                           child: GestureDetector(
@@ -750,9 +785,10 @@ class _HomeState extends State<Home> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Iconsax.bag_2,
-                                      color: Color.fromARGB(255, 141, 198, 251),
+                                                                           color: Theme.of(  context).iconTheme?.color?.withAlpha( 150),
+
                                       size: 20.0,
                                     ),
                                     SizedBox(
@@ -760,8 +796,10 @@ class _HomeState extends State<Home> {
                                     ),
                                     Text(
                                       "Add Group",
-                                      style: AppWidget.subTextFieldStyle()
-                                          .copyWith(fontSize: 13),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(fontSize: 13),
                                     ),
                                   ],
                                 ),
@@ -770,11 +808,11 @@ class _HomeState extends State<Home> {
                           ),
                         ),
                         Container(
-                          margin: EdgeInsets.only(left: 4, right: 20),
+                          margin: EdgeInsets.only(left: 4, right: 10),
                           padding:
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color.fromARGB(255, 255, 255, 255),
+                            color: Theme.of(context).cardColor,
                             borderRadius: BorderRadius.circular(15),
                           ),
                           child: GestureDetector(
@@ -795,9 +833,10 @@ class _HomeState extends State<Home> {
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
                                   children: [
-                                    const Icon(
+                                     Icon(
                                       Iconsax.profile_2user,
-                                      color: Color.fromARGB(255, 141, 198, 251),
+                                                                            color: Theme.of(  context).iconTheme?.color?.withAlpha( 150),
+
                                       size: 20.0,
                                     ),
                                     SizedBox(
@@ -805,8 +844,10 @@ class _HomeState extends State<Home> {
                                     ),
                                     Text(
                                       "Add Ledger",
-                                      style: AppWidget.subTextFieldStyle()
-                                          .copyWith(fontSize: 13),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(fontSize: 13),
                                     ),
                                   ],
                                 ),
@@ -821,16 +862,16 @@ class _HomeState extends State<Home> {
               ),
             ),
 
-               Container(
+            Container(
               // 1. Style the main background container
               margin: const EdgeInsets.symmetric(
-                horizontal: 20.0,
+                horizontal: 12.0,
                 vertical: 20.0,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(25.0),
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(20.0),
               ),
               // 2. Place your grid of icons inside it
               child: Column(
@@ -839,20 +880,50 @@ class _HomeState extends State<Home> {
                     children: [
                       Text(
                         "Quick Actions",
-                        style: AppWidget.subTextFieldStyle().copyWith(
-                            fontSize: 15,
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.w600),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontSize: 20,
+                            fontFamily: 'Roboto',
+                            fontWeight: FontWeight.w800),
                       ),
                     ],
                   ),
-                  SizedBox(height: 20.0),
+                  SizedBox(height: 30.0),
                   // First Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // 3. The icon and text, now without their own Material background
+                       GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const ScanAndUploadPdf(),
+                            ),
+                          );
+                        },
+                        child: Column(
+                          children: [
+                            Icon(
+                              Iconsax.scan,
+                              color: Theme.of(context).iconTheme.color?.withValues(alpha: 0.75),
+                              size: 28.0,
+                            ),
+                            SizedBox(
+                              height: 12,
+                            ),
+                            Text(
+                              "Scan",
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(fontSize: 15),
+                            ),
+                          ],
+                        ),
+                      ),
+
                       GestureDetector(
                         onTap: () {
                           Navigator.push(
@@ -864,23 +935,24 @@ class _HomeState extends State<Home> {
                         },
                         child: Column(
                           children: [
-                            const Icon(
-                              Iconsax.chart,
-                              color: Color.fromARGB(255, 141, 198, 251),
-                              size: 32.0,
+                            Icon(
+                              Iconsax.shop,
+                              color: Theme.of(context).iconTheme.color?.withValues(alpha: 0.75),
+                              size: 28.0,
                             ),
                             SizedBox(
-                              height: 8,
+                              height: 12,
                             ),
                             Text(
                               "Groups",
-                              style: AppWidget.subTextFieldStyle()
-                                  .copyWith(fontSize: 13),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(fontSize: 15),
                             ),
                           ],
                         ),
                       ),
-
 
                       GestureDetector(
                         onTap: () {
@@ -893,23 +965,28 @@ class _HomeState extends State<Home> {
                         },
                         child: Column(
                           children: [
-                            const Icon(
+                            Icon(
                               Iconsax.bag_2,
-                              color: Color.fromARGB(255, 141, 198, 251),
-                              size: 32.0,
+                                                            color: Theme.of(context).iconTheme.color?.withValues(alpha: 0.75),
+
+                              size: 28.0,
                             ),
                             SizedBox(
-                              height: 8,
+                              height: 12,
                             ),
                             Text(
                               "Multiple",
-                              style: AppWidget.subTextFieldStyle()
-                                  .copyWith(fontSize: 12),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(fontSize: 13),
                             ),
                             Text(
                               "Groups",
-                              style: AppWidget.subTextFieldStyle()
-                                  .copyWith(fontSize: 12),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(fontSize: 13),
                             ),
                           ],
                         ),
@@ -926,214 +1003,40 @@ class _HomeState extends State<Home> {
                         },
                         child: Column(
                           children: [
-                            const Icon(
+                             Icon(
                               Iconsax.profile_2user,
-                              color: Color.fromARGB(255, 141, 198, 251),
-                              size: 32.0,
+                                                           color: Theme.of(context).iconTheme.color?.withValues(alpha: 0.75),
+
+
+                              size: 28.0,
                             ),
                             SizedBox(
-                              height: 8,
+                              height: 12,
                             ),
                             Text(
                               "Multiple",
-                              style: AppWidget.subTextFieldStyle()
-                                  .copyWith(fontSize: 12),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(fontSize: 13),
                             ),
                             Text(
                               "Ledgers",
-                              style: AppWidget.subTextFieldStyle()
-                                  .copyWith(fontSize: 12),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(fontSize: 13),
                             ),
                           ],
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const Transactions(),
-                            ),
-                          );
-                        },
-                        child: Column(
-                          children: [
-                            const Icon(
-                              Iconsax.coin,
-                              color: Color.fromARGB(255, 141, 198, 251),
-                              size: 32.0,
-                            ),
-                            SizedBox(
-                              height: 8,
-                            ),
-                            Text(
-                              "Txns",
-                              style: AppWidget.subTextFieldStyle()
-                                  .copyWith(fontSize: 13),
-                            ),
-           // Container(
-            //   // 1. Style the main background container
-            //   margin: const EdgeInsets.symmetric(
-            //     horizontal: 20.0,
-            //     vertical: 20.0,
-            //   ),
-            //   padding: const EdgeInsets.all(16.0),
-            //   decoration: BoxDecoration(
-            //     color: Colors.white,
-            //     borderRadius: BorderRadius.circular(12.0),
-            //     boxShadow: [
-            //       BoxShadow(
-            //         color: Colors.grey.withAlpha(25),
-            //         spreadRadius: 3,
-            //         blurRadius: 8,
-            //       ),
-            //     ],
-            //   ),
-            //   child: Column(
-            //     children: [
-            //       // First Row
-            //       Row(
-            //         mainAxisAlignment: MainAxisAlignment.start,
-            //         children: [
-            //           const SizedBox(width: 10.0, height: 20.0),
-            //           // 3. The icon and text, now without their own Material background
-            //           Column(
-            //             children: [
-            //               Text(
-            //                 "Next Invoice to be filled",
-            //                 style: AppWidget.lightTextFieldStyle(),
-            //               ),
-            //             ],
-            //           ),
-            //           const SizedBox(width: 90.0),
-            //           Column(
-            //             children: [
-            //               Text("On", style: AppWidget.lightTextFieldStyle()),
-            //             ],
-            //           ),
-            //         ],
-            //       ),
-            //       Row(
-            //         mainAxisAlignment: MainAxisAlignment.start,
-            //         children: [
-            //           const SizedBox(width: 10.0, height: 40.0),
-
-            //           // 3. The icon and text, now without their own Material background
-            //           const Column(
-            //             children: [
-            //               Icon(
-            //                 Iconsax.receipt_2_1,
-            //                 color: Color.fromARGB(255, 141, 198, 251),
-            //                 size: 30.0,
-            //               ),
-            //             ],
-            //           ),
-            //           const SizedBox(width: 20.0),
-            //           Column(
-            //             children: [
-            //               Text(
-            //                 "GSTR-3B",
-            //                 style: AppWidget.boldTextFieldStyle(),
-            //               ),
-            //             ],
-            //           ),
-            //           const SizedBox(width: 65.0),
-            //           Column(
-            //             children: [
-            //               Text(
-            //                 "20 Feb",
-            //                 style: AppWidget.boldTextFieldStyle(),
-            //               ),
-            //             ],
-            //           ),
-            //         ],
-            //       ),
-            //     ],
-            //   ),
-            // ),
-
-         
-         
-          //   Container(
-          //     margin: const EdgeInsets.symmetric(
-          //       horizontal: 20.0,
-          //       vertical: 20.0,
-          //     ),
-          //     padding:
-          //         const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
-          //     decoration: BoxDecoration(
-          //       gradient: const LinearGradient(
-          //         colors: [Color(0xFF8DC6FB), Colors.white],
-          //         begin: Alignment.bottomRight,
-          //         end: Alignment.topLeft,
-          //       ),
-          //       border: Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
-          //       borderRadius: BorderRadius.circular(30.0),
-          //       boxShadow: [
-          //         BoxShadow(
-          //           color: Colors.grey.withAlpha(51),
-          //           spreadRadius: 3.0,
-          //           blurRadius: 8.0,
-          //         ),
-          //       ],
-          //     ),
-          //     child: Column(
-          //       children: [
-          //         // First Row
-          //         Row(
-          //           mainAxisAlignment: MainAxisAlignment.start,
-          //           children: [
-          //             // 3. The icon and text, now without their own Material background
-          //             Column(
-          //               children: [
-          //                 Container(
-          //                   margin: const EdgeInsets.symmetric(
-          //                     horizontal: 0.0,
-          //                     vertical: 0.0,
-          //                   ),
-          //                   padding: const EdgeInsets.symmetric(
-          //                     horizontal: 10.0,
-          //                     vertical: 6.0,
-          //                   ),
-          //                   decoration: BoxDecoration(
-          //                     color: Colors.white,
-          //                     border: Border.all(
-          //                       color: const Color(0xFF1A2D90),
-          //                       width: 1.0,
-          //                     ),
-          //                     borderRadius: BorderRadius.circular(25.0),
-          //                     boxShadow: [
-          //                       BoxShadow(
-          //                         color: Colors.grey.withAlpha(51),
-          //                         spreadRadius: 3.0,
-          //                         blurRadius: 8.0,
-          //                       ),
-          //                     ],
-          //                   ),
-          //                   child: const Column(
-          //                     children: [
-          //                       Icon(
-          //                         FontAwesomeIcons.lightbulb,
-          //                         color: Color(0xFF1A2D90),
-          //                         size: 20.0,
-          //                       ),
-          //                     ],
-          //                   ),
-          //                 ),
-          //               ],
-          //             ),
-          //             const SizedBox(width: 12.0),
-                          ],
-                        ),
-                      ),
-                    ],
+                   ],
                   ),
                 ],
               ),
             ),
 
-
-           // Container(
+            // Container(
             //   // 1. Style the main background container
             //   margin: const EdgeInsets.symmetric(
             //     horizontal: 20.0,
@@ -1163,14 +1066,14 @@ class _HomeState extends State<Home> {
             //             children: [
             //               Text(
             //                 "Next Invoice to be filled",
-            //                 style: AppWidget.lightTextFieldStyle(),
+            //                 style: Theme.of(context).textTheme.bodyLarge,
             //               ),
             //             ],
             //           ),
             //           const SizedBox(width: 90.0),
             //           Column(
             //             children: [
-            //               Text("On", style: AppWidget.lightTextFieldStyle()),
+            //               Text("On", style: Theme.of(context).textTheme.bodyLarge),
             //             ],
             //           ),
             //         ],
@@ -1195,7 +1098,7 @@ class _HomeState extends State<Home> {
             //             children: [
             //               Text(
             //                 "GSTR-3B",
-            //                 style: AppWidget.boldTextFieldStyle(),
+            //                 style: Theme.of(context).textTheme.titleLarge,
             //               ),
             //             ],
             //           ),
@@ -1204,7 +1107,7 @@ class _HomeState extends State<Home> {
             //             children: [
             //               Text(
             //                 "20 Feb",
-            //                 style: AppWidget.boldTextFieldStyle(),
+            //                 style: Theme.of(context).textTheme.titleLarge,
             //               ),
             //             ],
             //           ),
@@ -1214,112 +1117,93 @@ class _HomeState extends State<Home> {
             //   ),
             // ),
 
-         
-         
-          //   Container(
-          //     margin: const EdgeInsets.symmetric(
-          //       horizontal: 20.0,
-          //       vertical: 20.0,
-          //     ),
-          //     padding:
-          //         const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
-          //     decoration: BoxDecoration(
-          //       gradient: const LinearGradient(
-          //         colors: [Color(0xFF8DC6FB), Colors.white],
-          //         begin: Alignment.bottomRight,
-          //         end: Alignment.topLeft,
-          //       ),
-          //       border: Border.all(color: const Color(0xFF8DC6FB), width: 2.0),
-          //       borderRadius: BorderRadius.circular(30.0),
-          //       boxShadow: [
-          //         BoxShadow(
-          //           color: Colors.grey.withAlpha(51),
-          //           spreadRadius: 3.0,
-          //           blurRadius: 8.0,
-          //         ),
-          //       ],
-          //     ),
-          //     child: Column(
-          //       children: [
-          //         // First Row
-          //         Row(
-          //           mainAxisAlignment: MainAxisAlignment.start,
-          //           children: [
-          //             // 3. The icon and text, now without their own Material background
-          //             Column(
-          //               children: [
-          //                 Container(
-          //                   margin: const EdgeInsets.symmetric(
-          //                     horizontal: 0.0,
-          //                     vertical: 0.0,
-          //                   ),
-          //                   padding: const EdgeInsets.symmetric(
-          //                     horizontal: 10.0,
-          //                     vertical: 6.0,
-          //                   ),
-          //                   decoration: BoxDecoration(
-          //                     color: Colors.white,
-          //                     border: Border.all(
-          //                       color: const Color(0xFF1A2D90),
-          //                       width: 1.0,
-          //                     ),
-          //                     borderRadius: BorderRadius.circular(25.0),
-          //                     boxShadow: [
-          //                       BoxShadow(
-          //                         color: Colors.grey.withAlpha(51),
-          //                         spreadRadius: 3.0,
-          //                         blurRadius: 8.0,
-          //                       ),
-          //                     ],
-          //                   ),
-          //                   child: const Column(
-          //                     children: [
-          //                       Icon(
-          //                         FontAwesomeIcons.lightbulb,
-          //                         color: Color(0xFF1A2D90),
-          //                         size: 20.0,
-          //                       ),
-          //                     ],
-          //                   ),
-          //                 ),
-          //               ],
-          //             ),
-          //             const SizedBox(width: 12.0),
+            //   Container(
+            //     margin: const EdgeInsets.symmetric(
+            //       horizontal: 20.0,
+            //       vertical: 20.0,
+            //     ),
+            //     padding:
+            //         const EdgeInsets.symmetric(horizontal: 10.0, vertical: 8.0),
+            //     decoration: BoxDecoration(
+            //       gradient: const LinearGradient(
+            //         colors: [Theme.of(context).IconTheme?.color?.copyWith(alpha: 150), Colors.white],
+            //         begin: Alignment.bottomRight,
+            //         end: Alignment.topLeft,
+            //       ),
+            //       border: Border.all(color: const Theme.of(context).IconTheme?.color?.copyWith(alpha: 150), width: 2.0),
+            //       borderRadius: BorderRadius.circular(30.0),
+            //       boxShadow: [
+            //         BoxShadow(
+            //           color: Colors.grey.withAlpha(51),
+            //           spreadRadius: 3.0,
+            //           blurRadius: 8.0,
+            //         ),
+            //       ],
+            //     ),
+            //     child: Column(
+            //       children: [
+            //         // First Row
+            //         Row(
+            //           mainAxisAlignment: MainAxisAlignment.start,
+            //           children: [
+            //             // 3. The icon and text, now without their own Material background
+            //             Column(
+            //               children: [
+            //                 Container(
+            //                   margin: const EdgeInsets.symmetric(
+            //                     horizontal: 0.0,
+            //                     vertical: 0.0,
+            //                   ),
+            //                   padding: const EdgeInsets.symmetric(
+            //                     horizontal: 10.0,
+            //                     vertical: 6.0,
+            //                   ),
+            //                   decoration: BoxDecoration(
+            //                     color: Colors.white,
+            //                     border: Border.all(
+            //                       color: const Color(0xFF1A2D90),
+            //                       width: 1.0,
+            //                     ),
+            //                     borderRadius: BorderRadius.circular(25.0),
+            //                     boxShadow: [
+            //                       BoxShadow(
+            //                         color: Colors.grey.withAlpha(51),
+            //                         spreadRadius: 3.0,
+            //                         blurRadius: 8.0,
+            //                       ),
+            //                     ],
+            //                   ),
+            //                   child: const Column(
+            //                     children: [
+            //                       Icon(
+            //                         FontAwesomeIcons.lightbulb,
+            //                         color: Color(0xFF1A2D90),
+            //                         size: 20.0,
+            //                       ),
+            //                     ],
+            //                   ),
+            //                 ),
+            //               ],
+            //             ),
+            //             const SizedBox(width: 12.0),
 
-          //             Expanded(
-          //               child: Column(
-          //                 crossAxisAlignment: CrossAxisAlignment.start,
-          //                 children: [
-          //                   Text(
-          //                     "Keep your records up to date synced with the app for better efficiency",
-          //                     style: AppWidget.subTextFieldStyle(),
-          //                     softWrap: true,
-          //                   ),
-          //                 ],
-          //               ),
-          //             ),
-          //           ],
-          //         ),
-          //       ],
-          //     ),
-          //   ),
-          //             Expanded(
-          //               child: Column(
-          //                 crossAxisAlignment: CrossAxisAlignment.start,
-          //                 children: [
-          //                   Text(
-          //                     "Keep your records up to date synced with the app for better efficiency",
-          //                     style: AppWidget.subTextFieldStyle(),
-          //                     softWrap: true,
-          //                   ),
-          //                 ],
-          //               ),
-          //             ),
-          //           ],
-          //         ),
-          //       ],
-          //     ),
-          //   ),
+            //             Expanded(
+            //               child: Column(
+            //                 crossAxisAlignment: CrossAxisAlignment.start,
+            //                 children: [
+            //                   Text(
+            //                     "Keep your records up to date synced with the app for better efficiency",
+            //                     style: Theme.of(context).textTheme.bodySmall,
+            //                     softWrap: true,
+            //                   ),
+            //                 ],
+            //               ),
+            //             ),
+            //           ],
+            //         ),
+            //       ],
+            //     ),
+            //   ),
           ],
         ),
       ),
@@ -1345,6 +1229,8 @@ class _SearchScreenState extends State<SearchScreen> {
   late TextEditingController searchController;
   late List<Map<String, dynamic>> filteredItems;
 
+  static const int _itemsPerRow = 4;
+
   @override
   void initState() {
     super.initState();
@@ -1367,130 +1253,404 @@ class _SearchScreenState extends State<SearchScreen> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: GestureDetector(
-          onTap: () => Navigator.pop(context),
-          child: const Icon(
-            Icons.arrow_back_ios,
-            color: Color(0xFF4F5056),
-            size: 24,
+  List<_SearchAction> _allActions() {
+    return [
+      _SearchAction(
+        section: 'Accounting Actions',
+        name: 'Sales',
+        icon: Iconsax.receipt,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const AddVoucher(),
           ),
-        ),
-        title: Text(
-          'Search',
-          style: AppWidget.boldTextFieldStyle(),
         ),
       ),
-      body: Column(
-        children: [
-          // Search field
-          Container(
-            margin: const EdgeInsets.all(16),
-            child: TextField(
-              controller: searchController,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'Search features',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(25),
-                  borderSide:
-                      const BorderSide(color: Color.fromARGB(255, 92, 92, 92)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(25),
-                  borderSide: const BorderSide(
-                      color: Color.fromARGB(255, 94, 94, 94), width: 1.5),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(25),
-                  borderSide: const BorderSide(
-                      color: Color.fromARGB(255, 42, 42, 42), width: 2),
-                ),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              ),
-              onChanged: _updateSearch,
-            ),
+      _SearchAction(
+        section: 'Accounting Actions',
+        name: 'Purchase',
+        icon: Iconsax.wallet,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const AddVoucher(startWithPurchase: true),
           ),
-          // Results list
-          Expanded(
-            child: filteredItems.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.search_off,
-                          size: 64,
-                          color: Colors.grey[300],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          searchController.text.isEmpty
-                              ? 'Start typing to search'
-                              : 'No results found',
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 16,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: filteredItems.length,
-                    itemBuilder: (context, index) {
-                      final item = filteredItems[index];
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(0),
-                          border: Border(
-                            bottom: BorderSide(
-                              color: const Color.fromARGB(255, 90, 90, 90),
-                              width: 0.5,
-                            ),
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.grey.withAlpha(25),
-                              blurRadius: 4,
-                              spreadRadius: 1,
-                            ),
-                          ],
-                        ),
-                        child: ListTile(
-                          title: Text(
-                            item['name'],
-                            style: AppWidget.settingTextFieldStyle().copyWith(
-                                color: const Color.fromARGB(255, 32, 32, 32)),
-                          ),
-                          trailing: const Icon(
-                            Icons.arrow_forward_ios,
-                            color: Color(0xFF8DC6FB),
-                            size: 16,
-                          ),
-                          onTap: () {
-                            Navigator.pop(context);
-                            widget.onNavigate(item['name']);
-                          },
-                        ),
-                      );
-                    },
-                  ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Accounting Actions',
+        name: 'Receipt',
+        icon: Iconsax.money_send,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const AddVoucher(startWithReceipt: true),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Accounting Actions',
+        name: 'Payment',
+        icon: Iconsax.coin,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const AddVoucher(startWithPayment: true),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Quick Actions',
+        name: 'Vouchers',
+        icon: Iconsax.receipt_edit,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const Vouchers(),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Quick Actions',
+        name: 'Book',
+        icon: Iconsax.book,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const AccountBook(),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Quick Actions',
+        name: 'Ledgers',
+        icon: Iconsax.profile_2user,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const SingleLedgerScreen(),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Quick Actions',
+        name: 'Groups',
+        icon: Iconsax.shop,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const SingleGroup(),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Quick Actions',
+        name: 'Scan',
+        icon: Iconsax.scan,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const ScanAndUploadPdf(),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Quick Actions',
+        name: 'Group',
+        icon: Iconsax.shop_add,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const SingleGroup(startWithAdd: true),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Quick Actions',
+        name: 'Ledger',
+        icon: Iconsax.profile_add,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const SingleLedgerScreen(startWithAdd: true),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Quick Actions',
+        name: 'Txns',
+        icon: Iconsax.coin,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const Transactions(),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Voucher Types',
+        name: 'Types',
+        icon: Iconsax.ticket,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const VoucherType(),
+          ),
+        ),
+      ),
+      // _SearchAction(
+      //   section: 'Voucher Types',
+      //   name: 'Add\nType',
+      //   icon: Iconsax.add,
+      //   onTap: () => Navigator.push(
+      //     context,
+      //     MaterialPageRoute(
+      //       builder: (context) => const VoucherType(),
+      //     ),
+      //   ),
+      // ),
+    ];
+  }
+
+  List<_SearchAction> _filteredActions() {
+    final query = searchController.text.trim().toLowerCase();
+    final actions = _allActions();
+    if (query.isEmpty) {
+      return actions;
+    }
+
+    return actions
+        .where((action) => action.name.toLowerCase().contains(query))
+        .toList();
+  }
+
+  Widget _buildActionTile(_SearchAction action) {
+    return GestureDetector(
+      onTap: action.onTap,
+      child: Column(
+        children: [
+          Icon(
+            action.icon,
+            color: Theme.of(context).iconTheme.color?.withValues(alpha: 0.75),
+            size: 30.0,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            action.name,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 12,
+                ),
+            textAlign: TextAlign.center,
           ),
         ],
       ),
     );
   }
+
+  Widget _buildSection(String title, List<_SearchAction> actions) {
+    if (actions.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final rows = <List<_SearchAction>>[];
+    for (var index = 0; index < actions.length; index += _itemsPerRow) {
+      rows.add(actions.sublist(
+        index,
+        index + _itemsPerRow > actions.length ? actions.length : index + _itemsPerRow,
+      ));
+    }
+
+    return Container(
+      margin: EdgeInsets.only(top: 20.0, left: 20.0, right: 20.0),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(18.0),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Text(
+                title,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontSize: 18,
+                      fontFamily: 'Roboto',
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 30.0),
+          for (final row in rows) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: row
+                  .map(
+                    (action) => SizedBox(
+                      width: MediaQuery.of(context).size.width * 0.20,
+                      child: _buildActionTile(action),
+                    ),
+                  )
+                  .toList(),
+            ),
+            if (row != rows.last) const SizedBox(height: 30.0),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filteredActions = _filteredActions();
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor:Theme.of(context).appBarTheme.backgroundColor,
+        elevation: 0,
+      
+        title:  Container(
+          width: 800,
+              margin: const EdgeInsets.symmetric(horizontal: 0.0, vertical: 0.0),
+              padding: const EdgeInsets.symmetric(horizontal: 0.0, vertical: 0.0),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(25.0),
+              ),
+              child:
+        TextField(
+          
+              controller: searchController,
+              
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color,fontSize: 17) ,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'Search features',
+                suffixIcon: searchController.text.isEmpty
+                    ? const Icon(Icons.search)
+                    : GestureDetector(
+                        onTap: () {
+                          searchController.clear();
+                          _updateSearch('');
+                        },
+                        child: const Icon(Icons.close),
+                      ),
+                border: InputBorder.none,
+               
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              ),
+              onChanged: _updateSearch,
+            ),
+            
+        ),
+        
+      ),
+      body: SingleChildScrollView(
+        child: Column(
+          children: [
+            _buildSection(
+              'Accounting Actions',
+              filteredActions.where((action) => action.section == 'Accounting Actions').toList(),
+            ),
+            _buildSection(
+              'Quick Actions',
+              filteredActions.where((action) => action.section == 'Quick Actions').toList(),
+            ),
+            _buildSection(
+              'Voucher Types',
+              filteredActions.where((action) => action.section == 'Voucher Types').toList(),
+            ),
+
+
+        //   Expanded(
+        //     child: filteredItems.isEmpty
+        //         ? Center(
+        //             child: Column(
+        //               mainAxisAlignment: MainAxisAlignment.center,
+        //               children: [
+        //                 Icon(
+        //                   Icons.search_off,
+        //                   size: 64,
+        //                   color: Colors.grey[300],
+        //                 ),
+        //                 const SizedBox(height: 16),
+        //                 Text(
+        //                   searchController.text.isEmpty
+        //                       ? 'Start typing to search'
+        //                       : 'No results found',
+        //                   style: TextStyle(
+        //                     color:Theme.of(context).textTheme.bodySmall?.color,
+        //                     fontSize: 16,
+        //                   ),
+        //                 ),
+        //               ],
+        //             ),
+        //           )
+        //         : ListView.builder(
+        //             padding: const EdgeInsets.symmetric(horizontal: 16),
+        //             itemCount: filteredItems.length,
+        //             itemBuilder: (context, index) {
+        //               final item = filteredItems[index];
+        //               return Container(
+        //                 margin: const EdgeInsets.only(bottom: 12),
+        //                 decoration: BoxDecoration(
+        //                            color: Theme.of(context).scaffoldBackgroundColor,
+
+        //                   borderRadius: BorderRadius.circular(0),
+        //                   border: Border(
+        //                     bottom: BorderSide(
+        //                       color: const Color.fromARGB(255, 90, 90, 90),
+        //                       width: 0.5,
+        //                     ),
+        //                   ),
+        //                   boxShadow: [
+        //                     BoxShadow(
+        //                       color: Colors.grey.withAlpha(25),
+        //                       blurRadius: 4,
+        //                       spreadRadius: 1,
+        //                     ),
+        //                   ],
+        //                 ),
+        //                 child: ListTile(
+        //                   title: Text(
+        //                     item['name'],
+        //                     style: Theme.of(context)
+        //                         .textTheme
+        //                         .titleMedium
+        //                        ?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)
+        //                   ),
+        //                   trailing: const Icon(
+        //                     Icons.arrow_forward_ios,
+        //                     color: Theme.of(context).IconTheme?.color?.copyWith(alpha: 150),
+        //                     size: 16,
+        //                   ),
+        //                   onTap: () {
+        //                     Navigator.pop(context);
+        //                     widget.onNavigate(item['name']);
+        //                   },
+        //                 ),
+        //               );
+        //             },
+        //           ),
+        //   ),
+         ],
+      ),
+      ),
+    );
+  }
+}
+
+class _SearchAction {
+  final String section;
+  final String name;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _SearchAction({
+    required this.section,
+    required this.name,
+    required this.icon,
+    required this.onTap,
+  });
 }

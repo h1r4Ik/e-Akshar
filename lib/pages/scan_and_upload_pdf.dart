@@ -12,6 +12,8 @@ import 'package:image/image.dart' as img_pkg;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:path_provider/path_provider.dart';
 
 class GeminiApiKeyManager {
   static final GeminiApiKeyManager _instance = GeminiApiKeyManager._internal();
@@ -19,7 +21,6 @@ class GeminiApiKeyManager {
   GeminiApiKeyManager._internal();
 
   final List<String> _geminiApiKeys = <String>[];
-
   int _currentIndex = 0;
   final Set<int> _exhaustedIndices = <int>{};
 
@@ -79,6 +80,10 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
   bool _isCheckingPermissions = true;
   Permission? _storageOrPhotosPermission;
 
+  bool _isBusy = false;
+  String _statusText = 'Please wait...';
+  double? _progress;
+
   PdfPageFormat _pageFormatForImage(img_pkg.Image image) {
     const sourceDpi = 300.0;
     return PdfPageFormat(
@@ -91,7 +96,10 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
   pw.Widget _buildFullBleedImagePage(pw.MemoryImage image) {
     return pw.Container(
       color: PdfColors.white,
-      child: pw.FullPage(ignoreMargins: true, child: pw.Image(image, fit: pw.BoxFit.fill)),
+      child: pw.FullPage(
+        ignoreMargins: true,
+        child: pw.Image(image, fit: pw.BoxFit.fill),
+      ),
     );
   }
 
@@ -133,7 +141,9 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
         final apiKey = await GeminiApiKeyManager().getNextKey();
         final response = await http
             .post(
-              Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey'),
+              Uri.parse(
+                'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey',
+              ),
               headers: const {'Content-Type': 'application/json'},
               body: jsonEncode({
                 'contents': [
@@ -185,19 +195,90 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
           GeminiApiKeyManager().markExhausted(apiKey);
           continue;
         }
-      } catch (_) {
-        // Try the next key.
-      }
+      } catch (_) {}
     }
 
     return '';
   }
 
+  void _setBusy({required bool busy, String? text, double? progress}) {
+    if (!mounted) return;
+    setState(() {
+      _isBusy = busy;
+      if (text != null) _statusText = text;
+      _progress = progress;
+    });
+  }
+
+  Widget _buildWaitingOverlay() {
+    if (!_isBusy) return const SizedBox.shrink();
+
+    return Positioned.fill(
+      child: AbsorbPointer(
+        absorbing: true,
+        child: Container(
+          color: Colors.black.withOpacity(0.45),
+          child: Center(
+            child: Container(
+              width: 320,
+              margin: const EdgeInsets.symmetric(horizontal: 24),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 18,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: CircularProgressIndicator(strokeWidth: 3),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _statusText,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_progress != null) ...[
+                    LinearProgressIndicator(value: _progress),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${(_progress! * 100).toStringAsFixed(0)}%',
+                      style: const TextStyle(fontSize: 13, color: Colors.black54),
+                    ),
+                  ] else ...[
+                    const Text(
+                      'This may take a few moments.',
+                      style: TextStyle(fontSize: 13, color: Colors.black54),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _checkAndRequestPermissions());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkAndRequestPermissions());
+    _checkAndRequestPermissions(request: true);
   }
 
   Future<Permission> _getStoragePermission() async {
@@ -216,18 +297,13 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
     });
 
     _storageOrPhotosPermission = await _getStoragePermission();
-    final permissionsToRequest = [
-      Permission.camera,
-      _storageOrPhotosPermission!
-    ];
+    final permissionsToRequest = [Permission.camera, _storageOrPhotosPermission!];
 
     Map<Permission, PermissionStatus> statuses;
     if (request) {
       statuses = await permissionsToRequest.request();
     } else {
-      statuses = {
-        for (var perm in permissionsToRequest) perm: await perm.status
-      };
+      statuses = {for (var perm in permissionsToRequest) perm: await perm.status};
     }
 
     final allGranted = statuses.values.every((status) => status.isGranted);
@@ -246,30 +322,20 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
   }
 
   Future<void> _startScan() async {
-    // Show a loading dialog during the scan and upload process
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return const Center(
-          child: CircularProgressIndicator(color: Colors.white),
-        );
-      },
-    );
+    // _setBusy(busy: true, text: 'Opening scanner...', progress: null);
 
     List<String> imagePaths = [];
     try {
       imagePaths = await CunningDocumentScanner.getPictures() ?? [];
       if (imagePaths.isEmpty) {
-        if (mounted) Navigator.pop(context); // Close loading dialog
-        if (mounted) Navigator.pop(context); // Go back if user cancelled
+        _setBusy(busy: false, progress: null);
+        if (mounted) Navigator.pop(context);
         return;
       }
     } catch (e) {
-      if (mounted) Navigator.pop(context); // Close loading dialog
+      _setBusy(busy: false, progress: null);
       if (mounted) {
-        CustomSnackBar.show(context,
-            message: e.toString(), type: SnackBarType.error);
+        CustomSnackBar.show(context, message: e.toString(), type: SnackBarType.error);
         Navigator.pop(context);
       }
       return;
@@ -277,24 +343,39 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
 
     try {
       final pdf = pw.Document();
-      for (var imagePath in imagePaths) {
+      final total = imagePaths.length;
+
+      for (int i = 0; i < total; i++) {
+        final imagePath = imagePaths[i];
+        final currentPage = i + 1;
+
+        _setBusy(
+          busy: true,
+          text: 'Processing page $currentPage of $total',
+          progress: currentPage / (total + 1),
+        );
+
         try {
-          final raw = File(imagePath).readAsBytesSync();
+          final raw = await File(imagePath).readAsBytes();
           final decoded = img_pkg.decodeImage(raw);
           if (decoded == null) continue;
 
-          // Convert to grayscale to match MS365 scanning output
           final gray = img_pkg.grayscale(decoded);
-
-          // Resize to a high OCR-friendly width while preserving the document's aspect ratio.
           final resized = img_pkg.copyResize(
             gray,
-            width: 2480,
+            width: 1600,
             interpolation: img_pkg.Interpolation.cubic,
           );
 
-          final pngBytes = img_pkg.encodePng(resized);
+          final pngBytes = Uint8List.fromList(img_pkg.encodePng(resized));
           final image = pw.MemoryImage(pngBytes);
+
+          _setBusy(
+            busy: true,
+            text: 'Reading text from page $currentPage of $total',
+            progress: currentPage / (total + 1),
+          );
+
           final ocrText = await _extractTextWithGemini(pngBytes);
 
           pdf.addPage(
@@ -303,14 +384,12 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
               build: (pw.Context context) => _buildSearchablePage(image, ocrText),
             ),
           );
-        } catch (e) {
-          // Fallback: embed original if processing fails
-          final originalBytes = File(imagePath).readAsBytesSync();
+        } catch (_) {
+          final originalBytes = await File(imagePath).readAsBytes();
           final image = pw.MemoryImage(originalBytes);
           final fallbackImage = img_pkg.decodeImage(originalBytes);
-          final pageFormat = fallbackImage == null
-              ? PdfPageFormat.a4
-              : _pageFormatForImage(fallbackImage);
+          final pageFormat =
+              fallbackImage == null ? PdfPageFormat.a4 : _pageFormatForImage(fallbackImage);
 
           pdf.addPage(
             pw.Page(
@@ -321,29 +400,52 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
         }
       }
 
-      final pdfBytes = await pdf.save();
+      _setBusy(busy: true, text: 'Creating PDF...', progress: 0.9);
+
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      final userId = 'JxUwZWP2H6RsA64wQvxQPEpvW423'; 
+      final userId = FirebaseAuth.instance.currentUser?.uid;
+      if (userId == null) {
+        throw Exception('User is not logged in.');
+      }
       final fileName = 'scanned_$timestamp.pdf';
 
-      final ref =
-          FirebaseStorage.instance.ref('scanned_pdfs/$userId/$fileName');
-      await ref.putData(pdfBytes);
+      final tempDir = await getTemporaryDirectory();
+      final pdfFile = File('${tempDir.path}/$fileName');
+      await pdfFile.writeAsBytes(await pdf.save(), flush: true);
+
+      _setBusy(busy: true, text: 'Uploading PDF...', progress: 0.0);
+
+      final ref = FirebaseStorage.instance.ref('scanned_pdfs/$userId/$fileName');
+      final uploadTask = ref.putFile(
+        pdfFile,
+        SettableMetadata(contentType: 'application/pdf'),
+      );
+
+      uploadTask.snapshotEvents.listen((snapshot) {
+        if (!mounted || snapshot.totalBytes == 0) return;
+        final progress = snapshot.bytesTransferred / snapshot.totalBytes;
+        _setBusy(
+          busy: true,
+          text: 'Uploading PDF...',
+          progress: progress,
+        );
+      });
+
+      await uploadTask;
 
       await FirebaseFirestore.instance.collection('scanned_pdfs').add({
         'userId': userId,
         'fileName': fileName,
-        'fileSize': pdfBytes.length,
-          'filePrefix': 'scanned_$timestamp',       // Add this  
-  'pageCount': imagePaths.length,           // Add this (pages = images)
-  'uploadDate': DateTime.now().toString().split(' ')[0],  // YYYY-MM-DD
+        'fileSize': await pdfFile.length(),
+        'filePrefix': 'scanned_$timestamp',
+        'pageCount': imagePaths.length,
+        'uploadDate': DateTime.now().toString().split(' ')[0],
         'timestamp': FieldValue.serverTimestamp(),
-        'storageFolder': 'scanned_pdfs/$userId',  // Add this
-
-
+        'storageFolder': 'scanned_pdfs/$userId',
       });
 
-      if (mounted) Navigator.pop(context); // Close loading dialog
+      _setBusy(busy: false, progress: null);
+
       if (mounted) {
         CustomSnackBar.show(
           context,
@@ -353,10 +455,13 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
         Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted) Navigator.pop(context); // Close loading dialog
+      _setBusy(busy: false, progress: null);
       if (mounted) {
-        CustomSnackBar.show(context,
-            message: 'Upload failed: $e', type: SnackBarType.error);
+        CustomSnackBar.show(
+          context,
+          message: 'Upload failed: $e',
+          type: SnackBarType.error,
+        );
         Navigator.pop(context);
       }
     }
@@ -366,81 +471,24 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
   Widget build(BuildContext context) {
     if (_isCheckingPermissions) {
       return const Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(child: CircularProgressIndicator(color: Colors.white)),
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
     final isPermanentlyDenied =
         _cameraPermissionStatus?.isPermanentlyDenied == true ||
-            _storageOrPhotosPermissionStatus?.isPermanentlyDenied == true;
+        _storageOrPhotosPermissionStatus?.isPermanentlyDenied == true;
     final isDenied = !_cameraPermissionStatus!.isGranted ||
         !_storageOrPhotosPermissionStatus!.isGranted;
 
-    if (isPermanentlyDenied) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Permission Required')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  'To scan documents, please grant camera and storage access in your phone settings.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: openAppSettings,
-                  child: const Text('Open Settings'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                )
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+    Widget content;
 
-    if (isDenied) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Permission Required')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  'Camera and file access are required to scan and save documents.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: () => _checkAndRequestPermissions(request: true),
-                  child: const Text('Grant Permissions'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cancel'),
-                )
-              ],
-            ),
-          ),
-        ),
-      );
-    }
 
-    return const Scaffold(
-      backgroundColor: Colors.black,
-      body: Center(
-          child:
-              Text('Something went wrong.', style: TextStyle(color: Colors.white))),
+    return Stack(
+      children: [
+       
+        _buildWaitingOverlay(),
+      ],
     );
   }
 }
-  
