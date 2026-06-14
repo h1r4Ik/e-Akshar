@@ -14,6 +14,10 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'dart:async';
 
 class GeminiApiKeyManager {
   static final GeminiApiKeyManager _instance = GeminiApiKeyManager._internal();
@@ -23,21 +27,15 @@ class GeminiApiKeyManager {
   final List<String> _geminiApiKeys = <String>[];
   int _currentIndex = 0;
   final Set<int> _exhaustedIndices = <int>{};
-
+  
   Future<void> _ensureKeysLoaded() async {
     if (_geminiApiKeys.isNotEmpty) return;
 
-    final envString = await rootBundle.loadString('assets/.env');
-    for (final line in envString.split('\n')) {
-      final trimmed = line.trim();
-      if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
-      final parts = trimmed.split('=');
-      if (parts.length != 2) continue;
-      final key = parts[0].trim();
-      if (key.startsWith('GEMINI_API_KEY_')) {
-        _geminiApiKeys.add(parts[1].trim());
+    dotenv.env.forEach((key, value) {
+      if (key.startsWith('GEMINI_API_KEY_') && value.trim().isNotEmpty) {
+        _geminiApiKeys.add(value.trim());
       }
-    }
+    });
 
     if (_geminiApiKeys.isEmpty) {
       throw Exception('No Gemini API keys found');
@@ -83,6 +81,28 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
   bool _isBusy = false;
   String _statusText = 'Please wait...';
   double? _progress;
+
+  static const String _defaultAccountId = 'akshar_depo';
+
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+      FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    if (_accountId != accountId) {
+      setState(() {
+        _accountId = accountId;
+      });
+    }
+  }
 
   PdfPageFormat _pageFormatForImage(img_pkg.Image image) {
     const sourceDpi = 300.0;
@@ -433,7 +453,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
 
       await uploadTask;
 
-      await FirebaseFirestore.instance.collection('scanned_pdfs').add({
+      await _accountCollection('scanned_pdfs').add({
         'userId': userId,
         'fileName': fileName,
         'fileSize': await pdfFile.length(),

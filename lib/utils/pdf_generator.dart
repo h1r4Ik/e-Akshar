@@ -1,6 +1,7 @@
 // lib/utils/pdf_generator.dart
 import 'dart:io';
 import 'dart:math' as math;
+
 // import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -9,11 +10,27 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
 
 class PdfGenerator {
+  static const Map<String, String> _defaultBranding = {
+    'name': 'Akshar Depo',
+    'gstin': '24APMPM3119F1Z2',
+    'contactNo': 'Pranav - 9879929270',
+    'phone': 'Aakash - 9408890989',
+    'address':
+        'F-135, Sumel-11, Opp. Namaskar Circle, Shahibaug, Ahmedabad-380004.',
+    'bank': 'KOTAK MAHINDRA BANK',
+    'bankAc': '9150233955',
+    'ifsc': 'KKBK0000827',
+  };
+  
   static String _numberToWords(int number) {
     if (number == 0) return 'Zero';
 
@@ -100,6 +117,37 @@ class PdfGenerator {
     return words;
   }
 
+  static Map<String, dynamic> _resolvedBranding(Map<String, dynamic> accountBranding) {
+    final Map<String, dynamic> resolved = {};
+    _defaultBranding.forEach((key, defaultValue) {
+      final value = accountBranding[key];
+      resolved[key] = (value != null && value.toString().trim().isNotEmpty)
+          ? value.toString().trim()
+          : defaultValue;
+    });
+    accountBranding.forEach((key, value) {
+      if (!resolved.containsKey(key)) {
+        resolved[key] = value;
+      }
+    });
+    return resolved;
+  }
+
+  static Future<Uint8List?> _loadBrandingLogoBytes(Map<String, dynamic> branding) async {
+    final logoData = branding['logoData'];
+    if (logoData is Uint8List && logoData.isNotEmpty) {
+      return logoData;
+    }
+    
+    try {
+      final data = await rootBundle.load('assets/AksharBill.png');
+      return data.buffer.asUint8List();
+    } catch (e) {
+      debugPrint('Error loading fallback logo asset: $e');
+      return null;
+    }
+  }
+
   static Future<void> generateAndOpenPdf({
     required String billNo,
     required String lrNo,
@@ -130,14 +178,20 @@ class PdfGenerator {
     required String parentFolder,
     String? existingBillId,
     Map<String, dynamic>? billData,
+    required Map<String, dynamic> accountBranding,
     required String receiptStatus,
     required BuildContext context, //  ADD CONTEXT
   }) async {
     try {
+      final accountId = Provider.of<AccountProvider>(context, listen: false).activeAccountId;
+      final billsCollection = FirebaseFirestore.instance
+          .collection('accounts')
+          .doc(accountId)
+          .collection('bills');
+
       //  CHECK FOR DUPLICATE BILL NUMBER (only in create mode)
       if (existingBillId == null) {
-        final duplicateCheck = await FirebaseFirestore.instance
-            .collection('bills')
+        final duplicateCheck = await billsCollection
             .where('billNo', isEqualTo: billNo)
             .limit(1)
             .get();
@@ -148,9 +202,9 @@ class PdfGenerator {
         }
       }
 
-      //load the logo image
-      final logoData = await rootBundle.load('assets/AksharBill.png');
-      final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
+      final branding = _resolvedBranding(accountBranding);
+      final logoBytes = await _loadBrandingLogoBytes(branding);
+      final logoImage = logoBytes == null ? null : pw.MemoryImage(logoBytes);
       final PdfPageFormat pageFormat = PdfPageFormat.a4;
 
       final pdf = pw.Document();
@@ -194,7 +248,7 @@ class PdfGenerator {
             margin: pw.EdgeInsets.all(8),
             header: (context) => pw.Column(
               children: [
-                _buildHeader(logoImage),
+                _buildHeader(logoImage, branding),
                 _buildPartyAndBillBlock(
                   clientName,
                   clientAddress,
@@ -246,8 +300,9 @@ class PdfGenerator {
                       igstAmount: igstAmount,
                       roundOff: roundOff,
                       grandTotal: grandTotal,
+                      branding: branding,
                     ),
-                    _buildTermsAndSign(logoImage),
+                    _buildTermsAndSign(logoImage, branding),
                     _buildAutoGenNote(),
                   ],
                 )
@@ -299,7 +354,7 @@ class PdfGenerator {
         if (savedFile != null) {
           final storageRef = FirebaseStorage.instance
               .ref()
-              .child('bills/$billNo/bill_$billNo.pdf');
+              .child('accounts/$accountId/bills/$billNo/bill_$billNo.pdf');
           await storageRef.putFile(savedFile);
           pdfUrl = await storageRef.getDownloadURL();
           debugPrint(" PDF uploaded to Firebase Storage");
@@ -346,8 +401,7 @@ class PdfGenerator {
 
         if (existingBillId != null) {
           //  EDIT MODE: Update existing
-          await FirebaseFirestore.instance
-              .collection('bills')
+          await billsCollection
               .doc(existingBillId)
               .update(billDataToSave);
           debugPrint("Voucher updated in Firestore");
@@ -401,8 +455,7 @@ class PdfGenerator {
         } else {
           //  CREATE MODE: Add new
           billDataToSave['createdAt'] = DateTime.now();
-          final docRef = await FirebaseFirestore.instance
-              .collection('bills')
+          final docRef = await billsCollection
               .add(billDataToSave);
           debugPrint("Voucher created in Firestore");
           await AppNotificationService.instance.record(
@@ -489,7 +542,7 @@ class PdfGenerator {
   }
 
   // ---------- HEADER (TOP STRIP) ----------
-  static pw.Widget _buildHeader(pw.MemoryImage logoImage) {
+  static pw.Widget _buildHeader(pw.MemoryImage? logoImage, Map<String, dynamic> branding) {
     return pw.Container(
       decoration: pw.BoxDecoration(
         border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -502,7 +555,7 @@ class PdfGenerator {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'GSTIN: 24APMPM3119F1Z2',
+                'GSTIN: ${branding['gstin']}',
                 style: pw.TextStyle(
                   fontSize: 9,
                   fontWeight: pw.FontWeight.bold,
@@ -520,39 +573,45 @@ class PdfGenerator {
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
-                  pw.Text(
-                    'Pranav - 9879929270',
-                    style: pw.TextStyle(
-                      fontSize: 9,
-                      fontWeight: pw.FontWeight.bold,
+                    pw.Text(
+                      'Pranav - 9879929270',
+                      style: pw.TextStyle(
+                        fontSize: 9,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  pw.Text(
-                    'Aakash - 9408890989',
-                    style: pw.TextStyle(
-                      fontSize: 9,
-                      fontWeight: pw.FontWeight.bold,
+                    pw.Text(
+                     'Aakash - 9408890989',
+                      style: pw.TextStyle(
+                        fontSize: 9,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
           ),
-          pw.SizedBox(height: 6),
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.center,
-            children: [
-              pw.Image(logoImage,
-                  width: 270, height: 90), // Adjust width/height as needed
-            ],
-          ),
-          // pw.SizedBox(height: 4),
-          // pw.Center(
-          //   child: pw.Text(
-          //     'Distributor & Wholesaler in All Kind of Hosiery, Children Wear & Night Wear',
-          //     style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
-          //   ),
-          // ),
+          if (logoImage != null) ...[
+            pw.SizedBox(height: 6),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.center,
+              children: [
+                pw.Image(logoImage, width: 270, height: 90),
+              ],
+            ),
+          ] else ...[
+            pw.SizedBox(height: 10),
+            pw.Center(
+              child: pw.Text(
+                branding['name'].toString(),
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+            ),
+            pw.SizedBox(height: 10),
+          ],
           pw.SizedBox(height: 10),
           pw.Container(
             padding: pw.EdgeInsets.only(
@@ -564,7 +623,7 @@ class PdfGenerator {
             ),
             child: pw.Center(
               child: pw.Text(
-                'F-135, Sumel-11, Opp. Namaskar Circle, Shahibaug, Ahmedabad-380004.',
+                branding['address'].toString(),
                 style:
                     pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold),
               ),
@@ -1022,6 +1081,7 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
     required String igst,
     required String roundOff,
     required String grandTotal,
+    required Map<String, dynamic> branding,
   }) {
     return pw.Container(
       height: billFormat == 2 ? 126 : 148,
@@ -1046,7 +1106,7 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    'KOTAK MAHINDRA BANK',
+                    branding['bank'].toString(),
                     style: pw.TextStyle(
                       fontSize: 12,
                       fontWeight: pw.FontWeight.bold,
@@ -1054,12 +1114,12 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
                   ),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    'A/C No. : 9150233955',
+                    'A/C No. : ${branding['bankAc']}',
                     style: const pw.TextStyle(fontSize: 10),
                   ),
                   pw.SizedBox(height: 2),
                   pw.Text(
-                    'IFSC Code : KKBK0000827',
+                    'IFSC Code : ${branding['ifsc']}',
                     style: const pw.TextStyle(fontSize: 10),
                   ),
                   pw.Spacer(),
@@ -1151,7 +1211,7 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
   }
 
   // ---------- TERMS & SIGNATURE ----------
-  static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
+  static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage, Map<String, dynamic> branding) {
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       decoration: pw.BoxDecoration(
@@ -1215,7 +1275,15 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
                     ),
                     pw.SizedBox(height: 4),
                     if (logoImage != null)
-                      pw.Image(logoImage, width: 100, height: 33),
+                      pw.Image(logoImage, width: 100, height: 33)
+                    else
+                      pw.Text(
+                        branding['name'].toString(),
+                        style: pw.TextStyle(
+                          fontSize: 10,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
                   ],
                 ),
               ),

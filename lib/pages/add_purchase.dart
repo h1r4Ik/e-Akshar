@@ -13,6 +13,10 @@ import 'package:dropdown_search/dropdown_search.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'dart:ui';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
+
 // Import your AppWidget, CustomSnackBar, JumpingDots if used
 
 class PurchaseVoucherScreen extends StatefulWidget {
@@ -42,6 +46,56 @@ class _PurchaseVoucherScreenState extends State<PurchaseVoucherScreen> {
   bool isLoadingLedgers = true;
    bool _isEditing = false;
   String? _purchaseId;
+  String accountName = '';
+  static const String _defaultAccountId = 'akshar_depo';
+
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+  FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+
+  void _handleAccountSwitch(String accountId) {
+    if (_accountId == accountId) return;
+    setState(() {
+      _accountId = accountId;
+      ledgers = [];
+      isLoadingLedgers = true;
+      selectedLedgerId = '';
+      parentFolder = '';
+      supplierNameController.clear();
+      pdfNameController.clear();
+    });
+    _loadLedgers();
+    if (widget.purchaseId != null && widget.purchaseData != null) {
+      _loadAndEditPurchase();
+    } else {
+      _getNextVoucherNumber();
+    }
+  }
+
+ @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    _handleAccountSwitch(accountId);
+      final accountProvider = context.watch<AccountProvider>();
+    final activeAccount = accountProvider.activeAccountData;
+    final resolvedName = activeAccount?['name']?.toString() ??
+        activeAccount?['displayName']?.toString() ??
+        activeAccount?['id']?.toString() ??
+        '';
+    if (_accountId != accountId || accountName != resolvedName) {
+      setState(() {
+        _accountId = accountId;
+        accountName = resolvedName;
+      });
+    }
+  }
+
 @override
 void initState() {
   super.initState();
@@ -64,11 +118,8 @@ void initState() {
 Future<void> _loadAndEditPurchase() async {
   debugPrint('🔍 _loadAndEditPurchase called with _purchaseId: $_purchaseId'); // ADD
   try {
-    final doc = await FirebaseFirestore.instance
-        .collection('purchases')
-        .doc(_purchaseId!)
-        .get();
-    
+    final doc = await _accountCollection('purchases').doc(_purchaseId!).get();
+
     debugPrint('🔍 Document exists: ${doc.exists}'); // ADD
     debugPrint('🔍 Document data: ${doc.data()}'); // ADD
     
@@ -100,7 +151,7 @@ Future<void> _loadAndEditPurchase() async {
 
   Future<void> _loadLedgers() async {
     try {
-      final snapshot = await FirebaseFirestore.instance.collection('ledgers').get();
+      final snapshot = await _accountCollection('ledgers').get();
       setState(() {
         ledgers = snapshot.docs.map((doc) {
           final data = doc.data();
@@ -125,8 +176,7 @@ Future<void> _loadAndEditPurchase() async {
 
   Future<void> _getNextVoucherNumber() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('purchases')
+      final snapshot = await _accountCollection('purchases')
           .where('voucherType', isEqualTo: 'Purchase')
           .orderBy('purchaseNo', descending: true)
           .limit(1)
@@ -203,14 +253,13 @@ Future<void> _savePurchase() async {
 
     if (_isEditing && _purchaseId != null) {
       // Update existing
-      await FirebaseFirestore.instance
-          .collection('purchases')
+      await _accountCollection('purchases')
           .doc(widget.purchaseId)
           .update(purchaseData);
       await AppNotificationService.instance.record(
         kind: AppNotificationKind.updated,
-        title: 'Purchase updated',
-        body: 'Purchase ${purchaseData['voucherNo']} was updated successfully.',
+        title: '$accountName: Purchase ${purchaseData['voucherNo']} updated',
+        body: '$accountName: Purchase ${purchaseData['voucherNo']} was updated successfully.',
         source: 'Purchase Voucher',
         payload: {
           'module': 'voucher',
@@ -234,11 +283,11 @@ Future<void> _savePurchase() async {
       }
     } else {
       // Create new
-      final docRef = await FirebaseFirestore.instance.collection('purchases').add(purchaseData);
+      final docRef = await _accountCollection('purchases').add(purchaseData);
       await AppNotificationService.instance.record(
         kind: AppNotificationKind.created,
-        title: 'Purchase created',
-        body: 'Purchase ${purchaseData['voucherNo']} was created successfully.',
+        title: '$accountName: Purchase ${purchaseData['voucherNo']} created',
+        body: '$accountName: Purchase ${purchaseData['voucherNo']} was created successfully.',
         source: 'Purchase Voucher',
         payload: {
           'module': 'voucher',

@@ -19,6 +19,7 @@ import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/nav_provider.dart';
 import 'package:e_akshar/widget/connection_listener.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
 import 'package:e_akshar/pages/single_group.dart';
 import 'package:e_akshar/pages/multiple_group.dart';
 import 'package:e_akshar/pages/multiple_ledger.dart';
@@ -27,7 +28,7 @@ import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:e_akshar/services/temp_file_helper.dart';
 import 'package:e_akshar/services/update_service.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
-
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:e_akshar/widget/update_dialog.dart';
 import 'package:e_akshar/services/connectivity_service.dart';
 import 'dart:async';
@@ -40,40 +41,16 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 }
 
-Future<void> _loadEnvFile() async {
-  try {
-    final envString = await rootBundle.loadString('assets/.env');
-    final lines = envString.split('\n');
-    for (final line in lines) {
-      if (line.isNotEmpty && !line.startsWith('#')) {
-        final parts = line.split('=');
-        if (parts.length == 2) {
-          envVars[parts[0].trim()] = parts[1].trim();
-        }
-      }
-    }
-    if (kDebugMode) {
-      print('✅ Loaded ${envVars.length} environment variables');
-      for (final key in envVars.keys) {
-        print(
-            '  - $key: ${envVars[key]!.substring(0, envVars[key]!.length > 10 ? 10 : envVars[key]!.length)}...');
-      }
-    }
-  } catch (e) {
-    if (kDebugMode) {
-      print('❌ Error loading .env file: $e');
-    }
-  }
-}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await _loadEnvFile();
+  await dotenv.load(fileName: ".env");
   await cleanupOldTempPdfs();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   await AppNotificationService.instance.initialize();
   
+  // Load the environment file
   SharedPreferences prefs = await SharedPreferences.getInstance();
   bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
   bool hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
@@ -349,8 +326,11 @@ void _startPauseTimer() {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => ThemeProvider(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => AccountProvider()),
+      ],
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, child) {
           return MaterialApp(
@@ -492,7 +472,7 @@ void _startPauseTimer() {
                 bodyMedium: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w400,
-                    color: Theme.of(context).colorScheme.secondary,
+                    color: Color.fromRGBO(142, 142, 142, 1),
                     fontFamily: 'Roboto'),
                 bodySmall: TextStyle(
                     fontSize: 12,

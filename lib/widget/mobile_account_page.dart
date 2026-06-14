@@ -51,11 +51,19 @@ class _MobileAccountPageState extends State<MobileAccountPage> {
   }
 
   String _collectionForVoucherType(String? t) {
-    switch ((t ?? '').toLowerCase()) {
-      case 'Receipt':
+    final type = (t ?? '').toLowerCase().trim();
+    switch (type) {
+      case 'receipt':
         return 'receipts';
+      case 'payment':
+        return 'payments';
       case 'purchase':
         return 'purchases';
+      case 'debit note':
+        return 'debit_notes';
+      case 'credit note':
+        return 'credit_notes';
+      case 'sales':
       default:
         return 'bills';
     }

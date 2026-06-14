@@ -1,12 +1,20 @@
+
 import 'package:e_akshar/pages/login.dart';
+import 'package:e_akshar/pages/manage_accounts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/settings.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 
 class Profile extends StatefulWidget {
   final VoidCallback? onTap;
-  const Profile({super.key, this.onTap});
+  const Profile({super.key, this.onTap, this.account});
+ final Map<String, dynamic>? account;
+
 
   @override
   State<Profile> createState() => _ProfileState();
@@ -84,16 +92,18 @@ class _ProfileState extends State<Profile> {
                     Navigator.of(context).pop();
                   },
                 ),
-                title: Text(
-                  'Akshar Depo',
-                  style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
-                  textAlign: TextAlign.center,
-                ),
+                title:
+                // Text(
+                //   'Akshar Depo',
+                //   style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
+                //   textAlign: TextAlign.center,
+                // ),
+                _buildAccountSwitcher(context)
               ),
             Expanded(
               child: Padding(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 16.0, vertical: 25),
+                    const EdgeInsets.only(left: 16, right: 16, top: 25, bottom: 0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
@@ -147,6 +157,7 @@ class _ProfileState extends State<Profile> {
                       ],
                     ),
                     const SizedBox(height: 30),
+                   
                     ..._buildProfileOptions(context),
                     const Spacer(),
                     _buildFooter(context),
@@ -192,17 +203,57 @@ class _ProfileState extends State<Profile> {
     });
   }
 
+  Widget _buildAccountSwitcher(BuildContext context) {
+    return Consumer<AccountProvider>(
+      builder: (context, accountProvider, child) {
+       
+
+      
+
+        final accounts = accountProvider.accounts;
+        final activeAccount = accounts.firstWhere(
+          (account) => account['id'] == accountProvider.activeAccountId,
+          orElse: () => {},
+        );
+          final accountId = activeAccount['id'].toString();
+                    final accountName = (activeAccount['name'] ??
+                            activeAccount['displayName'] ??
+                            accountId)
+                        .toString();
+                    
+
+        return Text(accountName,style:Theme.of(context).appBarTheme.titleTextStyle?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color,fontWeight: FontWeight.w800));
+  });
+                  }
+               
+      
+    
+  
+
   List<Widget> _buildProfileOptions(BuildContext context) {
     final options = {
+      'Manage Accounts': Icons.account_circle_outlined,
       'Settings': Icons.settings_outlined,
       'Log Out': Icons.logout,
+
     };
 
     return options.entries.map((entry) {
       final isDestructive = entry.key == 'Delete Account';
       final isLogout = entry.key == 'Log Out';
       final bool isMobile = MediaQuery.of(context).size.width <= 600;
-      return ListTile(
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor.withAlpha(150),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),
+          ),
+        ),
+        child:
+      ListTile(
+        
         leading: Icon(
           entry.value,
           color: Theme.of(context).textTheme.titleSmall?.color,
@@ -221,6 +272,13 @@ class _ProfileState extends State<Profile> {
         onTap: () async {
           if (isLogout) {
             await _confirmLogout(context);
+          } else if (entry.key == 'Manage Accounts') {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const ManageAccountsPage(),
+              ),
+            );
           } else if (entry.key == 'Settings') {
             if (isMobile) {
               Navigator.push(
@@ -234,7 +292,7 @@ class _ProfileState extends State<Profile> {
             }
           }
         },
-      );
+      ));
     }).toList();
   }
 
@@ -270,12 +328,40 @@ class _ProfileState extends State<Profile> {
   }
 }
 
+
+
 Widget _buildFooter(context) {
+   return Consumer<AccountProvider>(
+      builder: (context, accountProvider, child) {
+       
+  final account = accountProvider.accounts.firstWhere(
+    (account) => account['id'] == accountProvider.activeAccountId,
+    orElse: () => {},
+  );
+  final logoAsset = account['logoAsset']?.toString() ?? '';
+  ImageProvider? imageProvider;
+    if (logoAsset.isNotEmpty) {
+      imageProvider = AssetImage(logoAsset);
+    }
   return Column(
     children: [
       const Divider(color: Color.fromARGB(255, 76, 76, 76), thickness: 0.5),
+      Container(height: 120, width: double.infinity, 
+        decoration: BoxDecoration(
+      image: imageProvider != null
+          ?
+       DecorationImage(
+        image: imageProvider!,
+        fit: BoxFit.cover,
+        scale: 2,
+        opacity: 0.15,
+      ): null,
+      borderRadius: BorderRadius.circular(8),
+      ), child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
        Text(
-        'Akshar Depo',
+        'e - Akshar',
         style: TextStyle(
             fontSize: 18,
             fontFamily: 'Roboto',
@@ -292,7 +378,7 @@ Widget _buildFooter(context) {
       //     )),
       // const SizedBox(height: 5),
       
-      Text('App Version: v2.2.45', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
+      Text('App Version: v2.5.00', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
       const SizedBox(height: 3),
       Text(
           'Copyright 2025 | Terms & Conditions',
@@ -301,5 +387,8 @@ Widget _buildFooter(context) {
       
       ),
     ],
+      ),
+  ),],
   );
+      });
 }

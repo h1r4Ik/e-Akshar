@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
@@ -10,6 +11,10 @@ import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'dart:ui';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
+import 'package:http/http.dart' as http;
 
 class AddReceipt extends StatefulWidget {
   final String? receiptId;
@@ -38,13 +43,115 @@ class _AddReceiptState extends State<AddReceipt> {
   final _clientCityController = TextEditingController();
   final _clientStateController = TextEditingController();
   final _clientCPSController = TextEditingController();
+  static const String _defaultAccountId = '';
+    Uint8List? logoData;
+     MemoryImage? voucherLogoImage;
+String _accountGstin = '';
+  String _accountBank = '';
+  String _accountBankAc = '';
+  String _accountIfsc = '';
+  String _accountName = '';
+  String _accountAddress = '';
+  String _accountContactNo = '';
+  String _accountPhone = '';
 
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+  FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+
+  Future<void> _loadBranding(String accountId) async {
+    try {
+      final accountDoc = await FirebaseFirestore.instance
+          .collection('accounts')
+          .doc(accountId)
+          .get();
+      final accountData = accountDoc.data() ?? {};
+      final gstin = (accountData['gstin'] ?? accountData['salesTaxNo'] ?? '')
+          .toString();
+      final bank = (accountData['bank'] ?? '').toString();
+      final bankAc = (accountData['bankAc'] ?? '').toString();
+      final ifsc = (accountData['ifsc'] ?? '').toString();
+      final name = (accountData['name'] ?? accountData['companyName'] ?? '').toString();
+      final address = (accountData['address'] ?? accountData['location'] ?? '').toString();
+      final contactNo = (accountData['contactNo'] ?? accountData['phone'] ?? accountData['mobile'] ?? '').toString();
+      final phone = (accountData['phone'] ?? '').toString();
+      final voucherLogoAsset = (accountData['voucherLogoAsset'] ?? '').toString();
+      final voucherLogoUrl = (accountData['voucherLogoUrl'] ?? '').toString();
+
+      Uint8List? bytes;
+      if (voucherLogoUrl.isNotEmpty) {
+        final response = await http.get(Uri.parse(voucherLogoUrl));
+        if (response.statusCode == 200) {
+          bytes = response.bodyBytes;
+        }
+      } else if (voucherLogoAsset.isNotEmpty) {
+        final data = await rootBundle.load(voucherLogoAsset);
+        bytes = data.buffer.asUint8List();
+      }
+
+      setState(() {
+        _accountGstin = gstin;
+        _accountBank = bank;
+        _accountBankAc = bankAc;
+        _accountIfsc = ifsc;
+        _accountName = name;
+        _accountAddress = address;
+        _accountContactNo = contactNo;
+        _accountPhone = phone;
+
+        if (bytes != null) {
+          logoData = bytes;
+          voucherLogoImage = MemoryImage(bytes);
+        } else {
+          logoData = null;
+          voucherLogoImage = null;
+        }
+      });
+    } catch (e) {
+      debugPrint(' Error loading branding: $e');
+    }
+  }
+
+
+
+  void _handleAccountSwitch(String accountId) {
+    if (_accountId == accountId) return;
+    setState(() {
+      _accountId = accountId;
+      _ledgers = [];
+      _pendingBills = [];
+      _isLoadingClients = true;
+      _isLoadingBills = false;
+      _selectedLedgerId = '';
+      _selectedBillId = '';
+      billAmount = '0';
+      billParty = '';
+      _ledgerOutstandingBalance = 0;
+      _autocompleteController?.dispose();
+      _autocompleteController = null;
+        logoData = null;
+      voucherLogoImage = null;
+    
+      _accountGstin = '';
+    });
+    _loadLedgers().then((_) {
+      if (mounted) {
+        _getNextVoucherNumber();
+      }
+    });
+  }
   bool _isGeneratingPdf = false;
 
   String _selectedReceiptMode = 'Cash';
   String _selectedParentFolder = 'Uncategorized';
   String _selectedLedgerId = '';
   String _selectedBillId = '';
+  String accountName = '';
   Timestamp updatedAt = Timestamp.now();
 
   late TextEditingController _updatedAtController;
@@ -67,10 +174,38 @@ class _AddReceiptState extends State<AddReceipt> {
     return 0.0;
   }
 
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    _handleAccountSwitch(accountId);
+
+      final accountProvider = context.watch<AccountProvider>();
+    final activeAccount = accountProvider.activeAccountData;
+    final resolvedName = activeAccount?['name']?.toString() ??
+        activeAccount?['displayName']?.toString() ??
+        activeAccount?['id']?.toString() ??
+        '';
+    if (_accountId != accountId || accountName != resolvedName) {
+      setState(() {
+        _accountId = accountId;
+        accountName = resolvedName;
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    final accountProvider = Provider.of<AccountProvider>(context, listen: false);
+    _accountId = accountProvider.activeAccountId;
+    final activeAccount = accountProvider.activeAccountData;
+    accountName = activeAccount?['name']?.toString() ??
+        activeAccount?['displayName']?.toString() ??
+        activeAccount?['id']?.toString() ??
+        '';
 
+    _loadBranding(_accountId);
     _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
 
     _updatedAtController = TextEditingController(text: _formatUpdatedAt());
@@ -171,7 +306,7 @@ class _AddReceiptState extends State<AddReceipt> {
   Future<void> _loadLedgers() async {
     try {
       final snapshot =
-          await FirebaseFirestore.instance.collection('ledgers').get();
+          await _accountCollection('ledgers').get();
 
       setState(() {
         _ledgers = snapshot.docs.map((doc) {
@@ -203,8 +338,7 @@ class _AddReceiptState extends State<AddReceipt> {
   Future<void> _getNextVoucherNumber() async {
     try {
       // Get the highest bill number for this voucher type
-      final snapshot = await FirebaseFirestore.instance
-          .collection('receipts')
+      final snapshot = await _accountCollection('receipts')
           .where('voucherType', isEqualTo: 'Receipt')
           .orderBy('receiptNo', descending: true)
           .limit(1)
@@ -243,8 +377,7 @@ class _AddReceiptState extends State<AddReceipt> {
   //  CHECK FOR DUPLICATE VOUCHER NUMBERS
   Future<bool> _isDuplicateVoucherNumber(String receiptNo) async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('receipts')
+      final snapshot = await _accountCollection('receipts')
           .where('receiptNo', isEqualTo: receiptNo)
           .get();
 
@@ -290,13 +423,11 @@ class _AddReceiptState extends State<AddReceipt> {
         return;
       }
 
-      final billsSnapshot = await FirebaseFirestore.instance
-          .collection('bills')
+      final billsSnapshot = await _accountCollection('bills')
           .where('clientName', isEqualTo: ledgerName)
           .get();
 
-      final receiptsSnapshot = await FirebaseFirestore.instance
-          .collection('receipts')
+      final receiptsSnapshot = await _accountCollection('receipts')
           .where('clientName', isEqualTo: ledgerName)
           .get();
 
@@ -376,8 +507,7 @@ class _AddReceiptState extends State<AddReceipt> {
           }
 
           if (selectedBill == null) {
-            final doc = await FirebaseFirestore.instance
-                .collection('bills')
+            final doc = await _accountCollection('bills')
                 .doc(_selectedBillId)
                 .get();
             if (doc.exists) {
@@ -542,15 +672,15 @@ class _AddReceiptState extends State<AddReceipt> {
 
       String receiptDocId;
       if (isEditMode) {
-        await FirebaseFirestore.instance
-            .collection('receipts')
+        await _accountCollection('receipts')
             .doc(widget.receiptId)
             .update(receiptData);
         receiptDocId = widget.receiptId!;
+        if(!kDebugMode){
         await AppNotificationService.instance.record(
           kind: AppNotificationKind.updated,
-          title: 'Receipt updated',
-          body: 'Receipt ${receiptData['receiptNo']} was updated successfully.',
+          title: '$accountName: Receipt ${receiptData['receiptNo']} updated',
+          body: '$accountName: Receipt ${receiptData['receiptNo']} was updated successfully.',
           source: 'Receipt Voucher',
           payload: {
             'module': 'voucher',
@@ -565,16 +695,16 @@ class _AddReceiptState extends State<AddReceipt> {
             'voucherId': receiptDocId,
           },
         );
+        }
       } else {
         receiptData['createdAt'] = DateTime.now();
-        final docRef = await FirebaseFirestore.instance
-            .collection('receipts')
-            .add(receiptData);
+        final docRef = await _accountCollection('receipts').add(receiptData);
         receiptDocId = docRef.id;
+        if(!kDebugMode){
         await AppNotificationService.instance.record(
           kind: AppNotificationKind.created,
-          title: 'Receipt created',
-          body: 'Receipt ${receiptData['receiptNo']} was created successfully.',
+          title: '$accountName: Receipt ${receiptData['receiptNo']} created',
+          body: '$accountName: Receipt ${receiptData['receiptNo']} was created successfully.',
           source: 'Receipt Voucher',
           payload: {
             'module': 'voucher',
@@ -589,10 +719,11 @@ class _AddReceiptState extends State<AddReceipt> {
             'voucherId': receiptDocId,
           },
         );
-      }
+        }}
 
       // Generate + Upload PDF
       final pdfBytes = await ReceiptPdfService.generateReceiptReceipt(
+        context: context,
         receiptNo: _voucherNoController.text,
         date: _dateController.text,
         updatedAt: updatedAt,
@@ -605,17 +736,29 @@ class _AddReceiptState extends State<AddReceipt> {
         remarks: _remarksController.text,
         billRefNo: billRefNo,
         billAmount: billAmount,
-      );
+          accountBranding: {
+          'logoData': logoData,
+          'logoAsset': voucherLogoImage,
+          'gstin': _accountGstin,
+          'bank': _accountBank,
+          'bankAc': _accountBankAc,
+          'ifsc': _accountIfsc,
+          'name': _accountName,
+          'address': _accountAddress,
+          'contactNo': _accountContactNo,
+          'phone': _accountPhone,
+         
+        },);
 
       final pdfUrl = await ReceiptPdfService.uploadReceiptPdfToFirebase(
         pdfBytes: pdfBytes,
         receiptNo: _voucherNoController.text,
         clientName: _clientNameController.text,
+        accountId: _accountId,
       );
 
       // Save PDF URL to Firestore
-      await FirebaseFirestore.instance
-          .collection('receipts')
+      await _accountCollection('receipts')
           .doc(receiptDocId)
           .update({
         'url': pdfUrl,

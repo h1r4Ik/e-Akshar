@@ -132,8 +132,11 @@ class _SettingsState extends State<SettingsScreen> {
                 margin: const EdgeInsets.only(left: 20,right: 20, top: 20.0),
                 padding: const EdgeInsets.all(12.0),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
+                  color: Theme.of(context).cardColor.withAlpha(150),
                   borderRadius: BorderRadius.circular(12.0),
+                   border: Border.all(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),
+          ),
                   // boxShadow: [
                   //   BoxShadow(
                   //     color: Colors.grey.withAlpha(25),
@@ -252,8 +255,11 @@ class _SettingsState extends State<SettingsScreen> {
                                margin: const EdgeInsets.only(left: 20,right: 20, top: 20.0),
                 padding: const EdgeInsets.all(15.0),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
+                  color: Theme.of(context).cardColor.withAlpha(150),
                   borderRadius: BorderRadius.circular(12.0),
+                   border: Border.all(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),
+          ),
                 ),
                 child: Row(
                   children: [
@@ -297,8 +303,11 @@ class _SettingsState extends State<SettingsScreen> {
 
                 padding: const EdgeInsets.all(15.0),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
+                 color: Theme.of(context).cardColor.withAlpha(150),
                   borderRadius: BorderRadius.circular(12.0),
+                   border: Border.all(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),
+          ),
                 ),
                 child: Row(
                   children: [
@@ -343,8 +352,11 @@ class _SettingsState extends State<SettingsScreen> {
                 ),
                 padding: const EdgeInsets.all(15.0),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
+                  color: Theme.of(context).cardColor.withAlpha(150),
                   borderRadius: BorderRadius.circular(12.0),
+                   border: Border.all(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),
+          ),
                   // boxShadow: [
                   //   BoxShadow(
                   //     color: Colors.grey.withAlpha(25),

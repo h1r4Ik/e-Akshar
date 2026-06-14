@@ -5,10 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/accountledger.dart';
+import 'package:e_akshar/pages/single_ledger.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:ui';
 import 'package:iconsax/iconsax.dart';
+import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+
 
 class AccountBook extends StatefulWidget {
   final void Function(String, String, double)? onLedgerTap;
@@ -21,10 +26,12 @@ class AccountBook extends StatefulWidget {
 class LastTransactionInfo {
   final double amount;
   final bool isCredit;
+  final String lastTransactionDate;
 
   const LastTransactionInfo({
     required this.amount,
     required this.isCredit,
+    required this.lastTransactionDate,
   });
 }
 
@@ -34,12 +41,33 @@ class _AccountBookState extends State<AccountBook> {
   String _selectedGroupFilter = 'All';
   bool _sortAscending = false;
   bool _sortDescending = true;
+    Offset _tapPosition = Offset.zero;
+
   TextEditingController ledgerSearchController = TextEditingController();
   late FocusNode _ledgerSearchFocusNode;
   bool _showLedgerSearch = false;
   Timer? _debounceTimer;
   final formatter = NumberFormat('#,##,##0.00', 'en_IN');
+    static const String _defaultAccountId = 'akshar_depo';
 
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+  FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    if (_accountId != accountId) {
+      setState(() {
+        _accountId = accountId;
+      });
+    }
+  }
   final List<String> _groupFilters = [
     'All',
     'Sundry Creditors',
@@ -62,8 +90,90 @@ class _AccountBookState extends State<AccountBook> {
 
   Stream<QuerySnapshot> _getLedgersStream() {
     // Return ledgers without server-side ordering; we'll sort client-side by name A→Z
-    return _firestore.collection('ledgers').snapshots();
+    return _accountCollection('ledgers').snapshots();
   }
+
+   Future<void> _showVoucherActionMenu(
+  BuildContext context,
+  Offset globalPosition,
+  String docId,
+  Map<String, dynamic> voucher,
+) async {
+  final selected = await showMenu<String>(
+    context: context,
+    position: RelativeRect.fromLTRB(
+      globalPosition.dx,
+      globalPosition.dy,
+      globalPosition.dx,
+      globalPosition.dy,
+    ),
+    elevation: 8,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    items: [
+      PopupMenuItem<String>(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        enabled: false,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: Icon(Iconsax.send_1, color: Theme.of(context).iconTheme.color),
+              tooltip: 'Share',
+              onPressed: () => Navigator.of(context).pop('share'),
+            ),
+           
+            const SizedBox(width: 4),
+            IconButton(
+              icon: Icon(Iconsax.printer, color: Theme.of(context).iconTheme.color),
+              tooltip: 'Print',
+              onPressed: () => Navigator.of(context).pop('print'),
+            ),
+
+          ],
+        ),
+      ),
+    ],
+  );
+
+  if (selected == null) return;
+  if (!context.mounted) return;
+
+  final safeId = docId;
+  final safeName = voucher['name']?.toString() ?? 'Unknown';
+  final safeOpeningBalance =
+      double.tryParse(voucher['openingBalance']?.toString() ?? '0') ?? 0.0;
+
+  switch (selected) {
+    case 'share':
+      widget.onLedgerTap?.call(safeId, safeName, safeOpeningBalance);
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AccountLedger(
+            ledgerId: safeId,
+            ledgerName: safeName,
+            openingBalance: safeOpeningBalance,
+            autoAction: LedgerAutoAction.sharePdf,
+          ),
+        ),
+      );
+      break;
+    case 'print':
+      widget.onLedgerTap?.call(safeId, safeName, safeOpeningBalance);
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AccountLedger(
+            ledgerId: safeId,
+            ledgerName: safeName,
+            openingBalance: safeOpeningBalance,
+            autoAction: LedgerAutoAction.printPreview,
+          ),
+        ),
+      );
+      break;
+   
+  }
+}
+ 
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +193,7 @@ class _AccountBookState extends State<AccountBook> {
                 ),
                 onChanged: (value) {
                   if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
-                  _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+                  _debounceTimer = Timer(const Duration(milliseconds: 1000), () {
                     if (mounted) setState(() => _ledgerSearchQuery = value.toLowerCase());
                   });
                 },
@@ -161,7 +271,7 @@ class _AccountBookState extends State<AccountBook> {
             Text(
               label,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: selected
                     ? Theme.of(context).textTheme.bodySmall?.color
@@ -199,17 +309,19 @@ class _AccountBookState extends State<AccountBook> {
 
  
   Widget _buildLedgersStreamWidget() {
+    final ScrollController localScrollController = ScrollController();
     return StreamBuilder<QuerySnapshot>(
       stream: _getLedgersStream(),
       builder: (context, snapshot) {
+       
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return Center(
-            child: JumpingDots(
-              color:
-                  Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey,
-              numberOfDots: 4,
-              innerPadding: 4,
-            ),
+          return ListView.builder(
+            padding: const EdgeInsets.only(top: 30),
+            controller: localScrollController,
+            itemCount: 8,
+            itemBuilder: (context, index) {
+              return ShimmerAccountCard();
+            },
           );
         }
 
@@ -229,16 +341,17 @@ class _AccountBookState extends State<AccountBook> {
         return FutureBuilder<List<Map<String, dynamic>>>(
           future: _decorateLedgersWithClosingBalance(allLedgers),
           builder: (context, balanceSnapshot) {
-            if (balanceSnapshot.connectionState == ConnectionState.waiting) {
-              return Center(
-                child: JumpingDots(
-                  color:
-                      Theme.of(context).secondaryHeaderColor ?? Colors.grey,
-                  numberOfDots: 4,
-                  innerPadding: 4,
-                ),
-              );
-            }
+             if (balanceSnapshot.connectionState == ConnectionState.waiting) {
+            return ListView.builder(
+              padding: const EdgeInsets.only(top: 30),
+              controller: localScrollController,
+              itemCount: 8,
+              itemBuilder: (context, index) {
+                return ShimmerAccountCard();
+              },
+            );
+          }
+
 
             final ledgersWithBalance = balanceSnapshot.data ?? const [];
 
@@ -283,7 +396,7 @@ class _AccountBookState extends State<AccountBook> {
               return _sortAscending ? compare : _sortDescending ? -compare : 0;
             });
 
-            if (filteredLedgers.isEmpty) {
+            if (filteredLedgers.isEmpty && snapshot.connectionState != ConnectionState.waiting && !snapshot.hasData && snapshot.data!.docs.isEmpty && snapshot.connectionState != ConnectionState.active) {
               return Center(
                 child: Text(
                   _ledgerSearchQuery.isNotEmpty
@@ -296,9 +409,11 @@ class _AccountBookState extends State<AccountBook> {
               );
             }
 
+
             return Stack(
 
               children: [
+              
                  ListView.builder(
                   padding: const EdgeInsets.only(top: 60),
                     itemCount: filteredLedgers.length,
@@ -356,7 +471,7 @@ class _AccountBookState extends State<AccountBook> {
                                 child: Text(
                                   group,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w500,
                                     color: isSelected
                                         ? Theme.of(context).textTheme.bodySmall?.color
@@ -434,25 +549,100 @@ class _AccountBookState extends State<AccountBook> {
   Future<List<Map<String, dynamic>>> _decorateLedgersWithClosingBalance(
     List<Map<String, dynamic>> ledgers,
   ) async {
-    final decorated = <Map<String, dynamic>>[];
-
-    for (final ledger in ledgers) {
+    final decorated = await Future.wait(ledgers.map((ledger) async {
       final safeName = (ledger['name'] ?? 'Unknown').toString();
       final openingBalance =
           double.tryParse(ledger['openingBalance']?.toString() ?? '0') ?? 0.0;
-      final closingBalance = await _calculateClosingBalance(
-        ledgerName: safeName,
-        openingBalance: openingBalance,
-      );
 
-      decorated.add({
+      final results = await Future.wait([
+        _accountCollection('bills').where('clientName', isEqualTo: safeName).get(),
+        _accountCollection('receipts').where('clientName', isEqualTo: safeName).get(),
+        _accountCollection('purchases').where('clientName', isEqualTo: safeName).get(),
+        _accountCollection('payments').where('clientName', isEqualTo: safeName).get(),
+      ]);
+
+      double balance = openingBalance;
+      
+      for (final doc in results[0].docs) {
+        final data = doc.data() as Map<String, dynamic>;
+        final voucherType = data['voucherType']?.toString() ?? 'Sales';
+        final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        final isDebit = voucherType == 'Sales' || voucherType == 'Debit Note';
+        balance += isDebit ? amount : 0.0;
+        balance -= isDebit ? 0.0 : amount;
+      }
+      for (final doc in results[1].docs) {
+        final data = doc.data() as Map<String, dynamic>;
+        final voucherType = data['voucherType']?.toString() ?? 'Receipt';
+        final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
+        final isCredit = voucherType == 'Receipt';
+        balance += isCredit ? 0.0 : amount;
+        balance -= isCredit ? amount : 0.0;
+      }
+      for (final doc in results[2].docs) {
+        final data = doc.data() as Map<String, dynamic>;
+        final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        balance -= amount;
+      }
+      for (final doc in results[3].docs) {
+        final data = doc.data() as Map<String, dynamic>;
+        final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
+        balance += amount;
+      }
+
+      Map<String, dynamic>? latestTransaction;
+      DateTime latestDate = DateTime.fromMillisecondsSinceEpoch(0);
+
+      DateTime extractDate(Map<String, dynamic> data) {
+        final createdAt = data['createdAt'];
+        if (createdAt is Timestamp) return createdAt.toDate();
+        final dateValue = data['date'];
+        if (dateValue is Timestamp) return dateValue.toDate();
+        if (dateValue is String) return DateTime.tryParse(dateValue) ?? latestDate;
+        return latestDate;
+      }
+
+      void inspectDocs(Iterable<QueryDocumentSnapshot<Object?>> docs) {
+        for (final doc in docs) {
+          final data = doc.data() as Map<String, dynamic>;
+          final currentDate = extractDate(data);
+          if (currentDate.isAfter(latestDate)) {
+            latestDate = currentDate;
+            latestTransaction = data;
+          }
+        }
+      }
+
+      inspectDocs(results[0].docs);
+      inspectDocs(results[1].docs);
+      inspectDocs(results[2].docs);
+      inspectDocs(results[3].docs);
+
+      double lastAmount = 0.0;
+      bool isCredit = true;
+
+      if (latestTransaction != null) {
+        final voucherType = latestTransaction?['voucherType']?.toString() ?? '';
+        isCredit = _isCreditVoucherType(voucherType);
+        if (latestTransaction!.containsKey('grandTotal')) {
+          lastAmount = double.tryParse(latestTransaction!['grandTotal']?.toString() ?? '0') ?? 0.0;
+        } else if (latestTransaction!.containsKey('amount')) {
+          lastAmount = (latestTransaction!['amount'] as num?)?.toDouble() ?? 0.0;
+        }
+      }
+
+      final lastTransactionInfo = LastTransactionInfo(amount: lastAmount, isCredit: isCredit,lastTransactionDate: latestDate != DateTime.fromMillisecondsSinceEpoch(0) ? DateFormat('dd/MM, hh:mm a').format(latestDate.toLocal()) : 'No transactions');
+
+      return {
         ...ledger,
-        'closingBalance': closingBalance,
-      });
-    }
+        'closingBalance': balance,
+        'lastTransaction': lastTransactionInfo,
+      };
+    }));
 
     return decorated;
   }
+ 
 
   Widget _buildLedgerDetailsCard(Map<String, dynamic> ledger) {
     final name = ledger['name'] ?? 'Unknown';
@@ -503,38 +693,15 @@ class _AccountBookState extends State<AccountBook> {
               ),
             ),
           ),
-        Dismissible(
-      key: ValueKey('ledger_${ledger['docId'] ?? name}_$openingBalance'),
-      direction: DismissDirection.horizontal,
-      background: Container(
-        alignment: Alignment.centerLeft,
-        padding: const EdgeInsets.symmetric(horizontal: 30),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor.withAlpha(200),
-          borderRadius: BorderRadius.circular(0),
-        ),
-        child: Icon(Iconsax.send_1, color: Theme.of(context).iconTheme.color?.withAlpha(200)),
-      ),
-      secondaryBackground: 
-      Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.symmetric(horizontal: 30),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor.withAlpha(200),
-          borderRadius: BorderRadius.circular(0),
-        ),
-        child: Icon(Iconsax.printer, color: Theme.of(context).iconTheme.color?.withAlpha(200)),
-      ),
-      confirmDismiss: (direction) async {
-        if (direction == DismissDirection.startToEnd) {
-          openLedger(autoAction: LedgerAutoAction.sharePdf);
-        } else if (direction == DismissDirection.endToStart) {
-          openLedger(autoAction: LedgerAutoAction.printPreview);
-        }
-        return false;
-      },
-      child: GestureDetector(
+ GestureDetector(
         onTap: () => openLedger(),
+        onTapDown: (details) {
+          _tapPosition = details.globalPosition;
+        },
+        onLongPress: () {
+          _showVoucherActionMenu(context, _tapPosition, ledger['docId']?.toString() ?? '', ledger);
+        },
+        behavior: HitTestBehavior.opaque,
         child: Container(
           decoration: BoxDecoration(
           
@@ -588,17 +755,11 @@ class _AccountBookState extends State<AccountBook> {
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyLarge
-                                        ?.copyWith(fontSize: 12),
+                                        ?.copyWith(fontSize: 14),
                                     overflow: TextOverflow.ellipsis,
                                   ),
-                                  if (contact.toString().trim().isNotEmpty)
-
-                                  const SizedBox(width: 5),
-                                  if (contact.toString().trim().isNotEmpty)
-                                  GestureDetector(
-                                    onTap: dialContact,
-                                    child:  Icon(Iconsax.call, size: 13, color: Theme.of(context).textTheme.bodySmall?.color),
-                                  ),    
+                
+                                    
                                       
                                     ],
                                   
@@ -610,26 +771,16 @@ class _AccountBookState extends State<AccountBook> {
                         ],
                       ),
                     ),
-                     FutureBuilder<double>(
-                      future: _calculateClosingBalance(
-                        ledgerName: safeName,
-                        openingBalance: safeOpeningBalance,
-                      ),
-                      builder: (context, snapshot) {
-                        final closingBalance =
-                            snapshot.data ?? safeOpeningBalance;
-                        return Text(
-                          '₹ ${formatter.format(closingBalance)}',
+                        Text(
+                          '₹ ${formatter.format((ledger['closingBalance'] as num?)?.toDouble() ?? safeOpeningBalance)}',
                           style: Theme.of(context)
                               .textTheme
                               .titleMedium
                               ?.copyWith(
-                                fontSize: 16,
+                                fontSize: 17,
                                 color: Theme.of(context).textTheme.bodySmall?.color,
                               ),
-                        );
-                      },
-                    ),
+                        ),
                   
                   ],
                 ),
@@ -639,20 +790,29 @@ class _AccountBookState extends State<AccountBook> {
                     Expanded(
                       child: Row(
                         children: [
+                          
                           Expanded(
                             child: Row(
                               children: [
                                 Expanded(
                                   child: Row(
                                     children: [
-                                   Text(
-                                      'Last updated: ${ledger['createdAt'] != null ? DateFormat('dd/MM, hh:mm a').format((ledger['createdAt'] as Timestamp).toDate().toLocal()) : 'N/A'}', 
+                                       Builder(
+                      builder: (context) {
+                        final lastTransaction = ledger['lastTransaction'] as LastTransactionInfo? ??
+                            const LastTransactionInfo(amount: 0.0, isCredit: true, lastTransactionDate: 'No transactions');
+                        final sign = lastTransaction.isCredit ? '+' : '-';
+                        return Text(
+                          'Last Updated: ${lastTransaction.lastTransactionDate}',
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodyLarge
-                                        ?.copyWith(fontSize: 12),
+                                        ?.copyWith(fontSize: 13),
                                     overflow: TextOverflow.ellipsis,
-                                  ),
+                                  );
+                      },
+                    ),
+                                   
                                    ],
                                   
                                   ),
@@ -663,13 +823,10 @@ class _AccountBookState extends State<AccountBook> {
                         ],
                       ),
                     ),
-                       FutureBuilder<LastTransactionInfo>(
-                      future: _calculateLastTransactionAmount(
-                        ledgerName: safeName,
-                      ),
-                      builder: (context, snapshot) {
-                        final lastTransaction = snapshot.data ??
-                            const LastTransactionInfo(amount: 0.0, isCredit: true);
+                       Builder(
+                      builder: (context) {
+                        final lastTransaction = ledger['lastTransaction'] as LastTransactionInfo? ??
+                            const LastTransactionInfo(amount: 0.0, isCredit: true, lastTransactionDate: 'No transactions');
                         final sign = lastTransaction.isCredit ? '+' : '-';
                         return Text(
                           '$sign ${formatter.format(lastTransaction.amount)}',
@@ -677,7 +834,7 @@ class _AccountBookState extends State<AccountBook> {
                               .textTheme
                               .titleMedium
                               ?.copyWith(
-                                fontSize: 12,
+                                fontSize: 14,
                                 color: lastTransaction.isCredit
                                     ? Colors.green
                                     : Colors.red,
@@ -693,39 +850,43 @@ class _AccountBookState extends State<AccountBook> {
           ),
         ),
       ),
-    ),
+    
       ],
     );
+  }
+
+  Future<List<QuerySnapshot>> _getVoucherStreamsForLedger(String ledgerName) async {
+     final results = await Future.wait([
+        _accountCollection('bills')
+            .where('clientName', isEqualTo: ledgerName)
+            .get(),
+        _accountCollection('receipts')
+            .where('clientName', isEqualTo: ledgerName)
+            .get(),
+        _accountCollection('purchases')
+            .where('clientName', isEqualTo: ledgerName)
+            .get(),
+        _accountCollection('payments')
+            .where('clientName', isEqualTo: ledgerName)
+            .get(),
+      ]);
+      return results;
   }
 
   Future<double> _calculateClosingBalance({
     required String ledgerName,
     required double openingBalance,
-  }) async {
+  })async {
+     
+        
+   
     try {
-      final results = await Future.wait([
-        _firestore
-            .collection('bills')
-            .where('clientName', isEqualTo: ledgerName)
-            .get(),
-        _firestore
-            .collection('receipts')
-            .where('clientName', isEqualTo: ledgerName)
-            .get(),
-        _firestore
-            .collection('purchases')
-            .where('clientName', isEqualTo: ledgerName)
-            .get(),
-        _firestore
-            .collection('payments')
-            .where('clientName', isEqualTo: ledgerName)
-            .get(),
-      ]);
+      final results = await _getVoucherStreamsForLedger(ledgerName);
 
       double balance = openingBalance;
 
       for (final doc in results[0].docs) {
-        final data = doc.data();
+        final data = doc.data() as Map<String, dynamic>;
         final voucherType = data['voucherType']?.toString() ?? 'Sales';
         final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
         final isDebit = voucherType == 'Sales' || voucherType == 'Debit Note';
@@ -734,7 +895,7 @@ class _AccountBookState extends State<AccountBook> {
       }
 
       for (final doc in results[1].docs) {
-        final data = doc.data();
+        final data = doc.data() as Map<String, dynamic>;
         final voucherType = data['voucherType']?.toString() ?? 'Receipt';
         final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
         final isCredit = voucherType == 'Receipt';
@@ -743,13 +904,13 @@ class _AccountBookState extends State<AccountBook> {
       }
 
       for (final doc in results[2].docs) {
-        final data = doc.data();
+        final data = doc.data() as Map<String, dynamic>;
         final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
         balance -= amount;
       }
 
       for (final doc in results[3].docs) {
-        final data = doc.data();
+        final data = doc.data() as Map<String, dynamic>;
         final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
         balance += amount;
       }
@@ -762,23 +923,20 @@ class _AccountBookState extends State<AccountBook> {
 
   Future<LastTransactionInfo> _calculateLastTransactionAmount({
     required String ledgerName,
-  }) async {
+    
+  })  async {
     try {
       final results = await Future.wait([
-        _firestore
-            .collection('bills')
+        _accountCollection('bills')
             .where('clientName', isEqualTo: ledgerName)
             .get(),
-        _firestore
-            .collection('receipts')
+        _accountCollection('receipts')
             .where('clientName', isEqualTo: ledgerName)
             .get(),
-        _firestore
-            .collection('purchases')
+        _accountCollection('purchases')
             .where('clientName', isEqualTo: ledgerName)
             .get(),
-        _firestore
-            .collection('payments')
+        _accountCollection('payments')
             .where('clientName', isEqualTo: ledgerName)
             .get(),
       ]);
@@ -812,7 +970,7 @@ class _AccountBookState extends State<AccountBook> {
       inspectDocs(results[3]);
 
       if (latestTransaction == null) {
-        return const LastTransactionInfo(amount: 0.0, isCredit: true);
+        return const LastTransactionInfo(amount: 0.0, isCredit: true, lastTransactionDate: 'No transactions');
       }
 
       final voucherType = latestTransaction!['voucherType']?.toString() ?? '';
@@ -823,17 +981,19 @@ class _AccountBookState extends State<AccountBook> {
                   latestTransaction!['grandTotal']?.toString() ?? '0') ??
               0.0,
           isCredit: isCredit,
+          lastTransactionDate: latestDate != DateTime.fromMillisecondsSinceEpoch(0) ? DateFormat('dd/MM, hh:mm a').format(latestDate.toLocal()) : 'No transactions',
         );
       }
       if (latestTransaction!.containsKey('amount')) {
         return LastTransactionInfo(
           amount: (latestTransaction!['amount'] as num?)?.toDouble() ?? 0.0,
           isCredit: isCredit,
+          lastTransactionDate: latestDate != DateTime.fromMillisecondsSinceEpoch(0) ? DateFormat('dd/MM, hh:mm a').format(latestDate.toLocal()) : 'No transactions',
         );
       }
-      return const LastTransactionInfo(amount: 0.0, isCredit: true);
+      return const LastTransactionInfo(amount: 0.0, isCredit: true, lastTransactionDate: 'No transactions');
     } catch (_) {
-      return const LastTransactionInfo(amount: 0.0, isCredit: true);
+      return const LastTransactionInfo(amount: 0.0, isCredit: true, lastTransactionDate: 'No transactions');
     }
   }
   bool _isCreditVoucherType(String voucherType) {

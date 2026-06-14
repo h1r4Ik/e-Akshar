@@ -18,6 +18,12 @@ import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:ui';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+
 
 class ApiKeyManager {
   static final ApiKeyManager _instance = ApiKeyManager._internal();
@@ -25,10 +31,9 @@ class ApiKeyManager {
   ApiKeyManager._internal();
 
   final List<String> _apiKeys = [
-    'AQ.Ab8RN6JzOhc5lSkhbY1xOLtTpCvYz3ICqMDujSsBll4PjN9LVQ',
-    'AQ.Ab8RN6JWLuypn4LbMm1aIQIKofoamm8Xt_NfkGWd5_jqEG_WdA',
-    'AQ.Ab8RN6J0qUEvAVyR7cIb7gEOD1l1rSxg4woLNxrrw9LA6t2WEg',
-    
+   dotenv.env['GEMINI_API_KEY_1'] ?? '',
+    dotenv.env['GEMINI_API_KEY_2'] ?? '',
+    dotenv.env['GEMINI_API_KEY_3'] ?? '',
   ];
   int _currentIndex = 0;
   final Set<int> _exhaustedIndices = <int>{};
@@ -194,7 +199,54 @@ class _AddBillsState extends State<AddBills> {
   final _roundoffController = TextEditingController(text: '0.00');
   final _grandTotalController = TextEditingController(text: '0');
   final _taxableAmountController = TextEditingController(text: '0');
-  
+
+  String _accountId = '';
+  String accountName = '';
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+      FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+
+  void _handleAccountSwitch(String accountId) {
+    if (_accountId == accountId) return;
+    setState(() {
+      _accountId = accountId;
+      _ledgers = [];
+      _isLoadingClients = true;
+      _autocompleteController?.dispose();
+      _autocompleteController = null;
+      _selectedParentFolder = 'Uncategorized';
+      logoData = null;
+      voucherLogoImage = null;
+    
+      _accountGstin = '';
+      Future.delayed(const Duration(milliseconds: 500));
+    });
+    _loadBranding(accountId);
+    _loadLedgers();
+  }
+
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    _handleAccountSwitch(accountId);
+      final accountProvider = context.watch<AccountProvider>();
+    final activeAccount = accountProvider.activeAccountData;
+    final resolvedName = activeAccount?['name']?.toString() ??
+        activeAccount?['displayName']?.toString() ??
+        activeAccount?['id']?.toString() ??
+        '';
+    if (_accountId != accountId || accountName != resolvedName) {
+      setState(() {
+        _accountId = accountId;
+        accountName = resolvedName;
+      });
+    }
+  }
 
   Future<String> _callGeminiForText(
     String prompt, {
@@ -314,18 +366,66 @@ class _AddBillsState extends State<AddBills> {
   bool _isLoadingClients = true;
   TextEditingController? _autocompleteController;
   Uint8List? logoData;
-  MemoryImage? logoImage;
+  MemoryImage? voucherLogoImage;
+  String _accountGstin = '';
+  String _accountBank = '';
+  String _accountBankAc = '';
+  String _accountIfsc = '';
+  String _accountName = '';
+  String _accountAddress = '';
+  String _accountContactNo = '';
+  String _accountPhone = '';
 
-  Future<void> _loadLogo() async {
+  Future<void> _loadBranding(String accountId) async {
     try {
-      final data = await rootBundle.load('assets/AksharBill.png');
-      final bytes = data.buffer.asUint8List();
+      final accountDoc = await FirebaseFirestore.instance
+          .collection('accounts')
+          .doc(accountId)
+          .get();
+      final accountData = accountDoc.data() ?? {};
+      final gstin = (accountData['gstin'] ?? accountData['salesTaxNo'] ?? '')
+          .toString();
+      final bank = (accountData['bank'] ?? '').toString();
+      final bankAc = (accountData['bankAc'] ?? '').toString();
+      final ifsc = (accountData['ifsc'] ?? '').toString();
+      final name = (accountData['name'] ?? accountData['companyName'] ?? '').toString();
+      final address = (accountData['address'] ?? accountData['location'] ?? '').toString();
+      final contactNo = (accountData['contactNo'] ?? accountData['phone'] ?? accountData['mobile'] ?? '').toString();
+      final phone = (accountData['phone'] ?? '').toString();
+      final voucherLogoAsset = (accountData['voucherLogoAsset'] ?? '').toString();
+      final voucherLogoUrl = (accountData['voucherLogoUrl'] ?? '').toString();
+
+      Uint8List? bytes;
+      if (voucherLogoUrl.isNotEmpty) {
+        final response = await http.get(Uri.parse(voucherLogoUrl));
+        if (response.statusCode == 200) {
+          bytes = response.bodyBytes;
+        }
+      } else if (voucherLogoAsset.isNotEmpty) {
+        final data = await rootBundle.load(voucherLogoAsset);
+        bytes = data.buffer.asUint8List();
+      }
+
       setState(() {
-        logoData = bytes;
-        logoImage = MemoryImage(bytes);
+        _accountGstin = gstin;
+        _accountBank = bank;
+        _accountBankAc = bankAc;
+        _accountIfsc = ifsc;
+        _accountName = name;
+        _accountAddress = address;
+        _accountContactNo = contactNo;
+        _accountPhone = phone;
+
+        if (bytes != null) {
+          logoData = bytes;
+          voucherLogoImage = MemoryImage(bytes);
+        } else {
+          logoData = null;
+          voucherLogoImage = null;
+        }
       });
     } catch (e) {
-      debugPrint(' Error loading logo: $e');
+      debugPrint(' Error loading branding: $e');
     }
   }
 
@@ -339,7 +439,7 @@ class _AddBillsState extends State<AddBills> {
   @override
   void initState() {
     super.initState();
-    _loadLogo();
+    _loadBranding(_accountId);
 
     // Default date
     _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
@@ -465,9 +565,10 @@ _demoController = TextEditingController();
   }
 
   Future<void> _loadLedgers() async {
+    await Future.delayed(const Duration(milliseconds: 500));
     try {
       final snapshot =
-          await FirebaseFirestore.instance.collection('ledgers').get();
+          await _accountCollection('ledgers').get();
 
       setState(() {
         _ledgers = snapshot.docs.map((doc) {
@@ -496,7 +597,7 @@ _demoController = TextEditingController();
       if (!mounted) return;
       CustomSnackBar.show(
         context,
-        message: 'Ledgers couldn' 'nt be loaded!',
+        message: 'Ledgers could not be loaded!',
         type: SnackBarType.error,
       );
     }
@@ -743,8 +844,7 @@ _demoController = TextEditingController();
   //  CHECK FOR DUPLICATE BILL NUMBER
   Future<bool> _isDuplicateBillNumber(String billNo) async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('bills')
+      final snapshot = await _accountCollection('bills')
           .where('billNo', isEqualTo: billNo)
           .get();
 
@@ -809,6 +909,18 @@ _demoController = TextEditingController();
 
     try {
       await PdfGenerator.generateAndOpenPdf(
+        accountBranding: {
+          'logoData': logoData,
+          'logoAsset': voucherLogoImage,
+          'gstin': _accountGstin,
+          'bank': _accountBank,
+          'bankAc': _accountBankAc,
+          'ifsc': _accountIfsc,
+          'name': _accountName,
+          'address': _accountAddress,
+          'contactNo': _accountContactNo,
+          'phone': _accountPhone,
+        },
         billNo: _billNoController.text,
         lrNo: _lrNoController.text,
         date: _dateController.text,
@@ -1247,8 +1359,7 @@ _demoController = TextEditingController();
 
     try {
       // Fetch all scanned PDFs from Firestore
-      final snapshot = await FirebaseFirestore.instance
-          .collection('scanned_pdfs')
+      final snapshot = await _accountCollection('scanned_pdfs')
           .where('userId', isEqualTo: 'JxUwZWP2H6RsA64wQvxQPEpvW423')
           .orderBy('timestamp', descending: true)
           .get();
@@ -2844,8 +2955,7 @@ Widget _headerCell(String text) {
   Future<void> _getNextBillNumber() async {
     try {
       // Get the highest bill number for this voucher type
-      final snapshot = await FirebaseFirestore.instance
-          .collection('bills')
+      final snapshot = await _accountCollection('bills')
           .where('voucherType', isEqualTo: _selectedVoucherType)
           .orderBy('billNo', descending: true)
           .limit(1)
@@ -2898,9 +3008,9 @@ Widget _headerCell(String text) {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'GSTIN: 24APMPM3119F1Z2',
+                'GSTIN: ${_accountGstin.isEmpty ? 'N/A' : _accountGstin}',
                 style: TextStyle(
-                  fontSize: isMobile?6:11,
+                  fontSize: isMobile ? 6 : 11,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -2937,12 +3047,13 @@ Widget _headerCell(String text) {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (logoImage != null)
+              if (voucherLogoImage != null)
                 Image(
-                    image: logoImage!,
-                    width: isMobile ? 200 : 300,
-                    height: isMobile ? 40 : 100,
-                    fit: BoxFit.contain)
+                  image: voucherLogoImage!,
+                  width: isMobile ? 200 : 300,
+                  height: isMobile ? 40 : 100,
+                  fit: BoxFit.contain,
+                )
               else
                 SizedBox(width: isMobile ? 200 : 300, height: isMobile ? 60 : 100, child: Placeholder()),
             ],
@@ -3035,9 +3146,9 @@ Widget _headerCell(String text) {
                       ),
                     ),
                     SizedBox(height: 4),
-                    if (logoImage != null)
+                    if (voucherLogoImage != null)
                       Image(
-                          image: logoImage!,
+                          image: voucherLogoImage!,
                           width: isMobile ? 100 : 120,
                           height: isMobile ? 10 : 40,
                           fit: BoxFit.contain)
@@ -3964,7 +4075,7 @@ final int emptyRows =
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  'KOTAK MAHINDRA BANK',
+                                                  _accountBank,
                                                   style: TextStyle(
                                                     fontSize: 15,
                                                     fontWeight: FontWeight.bold,
@@ -3972,13 +4083,13 @@ final int emptyRows =
                                                 ),
                                                 SizedBox(height: 4),
                                                 Text(
-                                                  'A/C No. : 9150233955',
+                                                  'A/C No. : ${_accountBankAc}',
                                                   style: const TextStyle(
                                                       fontSize: 13),
                                                 ),
                                                 SizedBox(height: 2),
                                                 Text(
-                                                  'IFSC Code : KKBK0000827',
+                                                  'IFSC Code : ${_accountIfsc}',
                                                   style: const TextStyle(
                                                       fontSize: 13),
                                                 ),
@@ -4154,7 +4265,7 @@ final int emptyRows =
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  'KOTAK MAHINDRA BANK',
+                                                  _accountBank,
                                                   style: TextStyle(
                                                     fontSize: isMobile? 10: 15,
                                                     fontWeight: FontWeight.bold,
@@ -4162,13 +4273,13 @@ final int emptyRows =
                                                 ),
                                                 SizedBox(height: 4),
                                                 Text(
-                                                  'A/C No. : 9150233955',
+                                                  'A/C No. : ${_accountBankAc}',
                                                   style: TextStyle(
                                                       fontSize: isMobile? 7: 15,),
                                                 ),
                                                 SizedBox(height: 2),
                                                 Text(
-                                                  'IFSC Code : KKBK0000827',
+                                                  'IFSC Code : ${_accountIfsc}',
                                                   style: TextStyle(
                                                       fontSize: isMobile? 7: 15),
                                                 ),

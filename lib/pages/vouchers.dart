@@ -3,12 +3,14 @@ import 'package:flutter/gestures.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:provider/provider.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart'; //
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:flutter/foundation.dart';
 import 'dart:io';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
@@ -18,6 +20,8 @@ import 'dart:ui';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
+import 'dart:async';
+import 'package:e_akshar/providers/account_provider.dart';
 // Ensure this is enabled
 
 class _ConfirmDeleteDialog extends StatefulWidget {
@@ -149,18 +153,22 @@ class Vouchers extends StatefulWidget {
 
 class _VouchersState extends State<Vouchers>
     with SingleTickerProviderStateMixin {
-  final _firestore = FirebaseFirestore.instance;
+  static const String _defaultAccountId = '';
+  String accountName = '';
+  String _accountId = _defaultAccountId;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
   String selectedVoucherType = 'All';
   late FocusNode _keyboardFocusNode;
   late FocusNode _searchFocusNode;
   bool _showVoucherSearch = false;
+  Offset _tapPosition = Offset.zero;
 
   final ScrollController scrollController = ScrollController();
   double topOpacity = 0.0;
   double bottomOpacity = 0.0;
-
+  bool showTotal = false;
+    Timer? _debounceTimer;
   // New features state
   String sortBy = 'date'; // date, amount, name
   List<String> selectedVoucherIds = [];
@@ -170,14 +178,460 @@ class _VouchersState extends State<Vouchers>
   String? _activeSwipeDocId;
   Offset? _activeSwipeStartPosition;
   bool _activeSwipeAllowed = false;
-
+   double _totalSales = 0;
+   double _totalReceipts = 0;
+   double _totalPayment = 0;
+   double _totalPurchase = 0;
   // Keys and overlay target for interactive demo
   final Map<String, GlobalKey> _itemKeys = {};
-  late AnimationController _demoController;
   late Animation<Offset> _cardOffset;
   late Animation<double> _handOpacity;
   int _demoCycle = 0;
+  double _getVoucherAmount(Map<String, dynamic> voucher) {
+  return double.tryParse(
+        (voucher['grandTotal'] ??
+                voucher['amount'] ??
+                voucher['total'] ??
+                voucher['totalAmount'] ??
+                '0')
+            .toString(),
+      ) ??
+      0.0;
+}
 
+List<Map<String, dynamic>> _applyVoucherFilters(
+  List<Map<String, dynamic>> allVouchers,
+) {
+  var filtered = List<Map<String, dynamic>>.from(allVouchers);
+
+  if (selectedVoucherType != 'All') {
+    filtered = filtered
+        .where(
+          (voucher) =>
+              (voucher['voucherType'] ?? '').toString() == selectedVoucherType,
+        )
+        .toList();
+  }
+
+  if (searchQuery.isNotEmpty) {
+    final q = searchQuery.toLowerCase();
+    filtered = filtered.where((voucher) {
+      final voucherNo = (voucher['billNo'] ??
+              voucher['receiptNo'] ??
+              voucher['purchaseNo'] ??
+              voucher['paymentNo'] ??
+              voucher['crNoteNo'] ??
+              voucher['dbNoteNo'] ??
+              '')
+          .toString()
+          .toLowerCase();
+
+      final clientName = (voucher['clientName']?.toString() ??
+              voucher['party']?.toString() ??
+              'Unknown')
+          .toLowerCase();
+
+      return voucherNo.contains(q) || clientName.contains(q);
+    }).toList();
+  }
+
+  switch (sortBy) {
+    case 'amount':
+      filtered.sort((a, b) => _getVoucherAmount(b).compareTo(_getVoucherAmount(a)));
+      break;
+    case 'name':
+      filtered.sort((a, b) {
+        final nameA =
+            (a['clientName']?.toString() ?? a['party']?.toString() ?? 'Unknown');
+        final nameB =
+            (b['clientName']?.toString() ?? b['party']?.toString() ?? 'Unknown');
+        return nameA.compareTo(nameB);
+      });
+      break;
+    case 'createdAt':
+      filtered.sort((a, b) {
+        final dateA = a['createdAt'] as Timestamp?;
+        final dateB = b['createdAt'] as Timestamp?;
+        if (dateA == null || dateB == null) return 0;
+        return dateB.compareTo(dateA);
+      });
+      break;
+    case 'date':
+    default:
+      filtered.sort((a, b) {
+        DateTime parseDate(dynamic d) {
+          if (d is Timestamp) return d.toDate();
+          if (d is String) {
+            final parsed = DateTime.tryParse(d);
+            if (parsed != null) return parsed;
+            
+            try {
+              if (d.contains('/')) {
+                final parts = d.split('/');
+                return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+              } else if (d.contains('-')) {
+                final parts = d.split('-');
+                if (parts[0].length == 4) {
+                   return DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+                }
+                return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+              }
+            } catch (_) {}
+          }
+          return DateTime.fromMillisecondsSinceEpoch(0);
+        }
+        final dateA = parseDate(a['date'] ?? a['createdAt']);
+        final dateB = parseDate(b['date'] ?? b['createdAt']);
+        return dateB.compareTo(dateA);
+      });
+  }
+
+  return filtered;
+}
+
+Widget _buildSearchContainer() {
+  return Container(
+    margin: const EdgeInsets.only(top: 10, left: 12, right: 12, bottom: 3),
+    child: SizedBox(
+      width: double.infinity,
+      child: TextField(
+        controller: searchController,
+        focusNode: _searchFocusNode,
+        style: TextStyle(
+          color: Theme.of(context).textTheme.bodySmall?.color,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Search vouchers',
+          hintStyle: TextStyle(
+            color: Theme.of(context).textTheme.bodySmall?.color,
+          ),
+          suffixIcon: searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: Icon(
+                    Icons.clear,
+                    color: Theme.of(context).secondaryHeaderColor,
+                  ),
+                  onPressed: _clearSearch,
+                )
+              : null,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(
+              color: Theme.of(context).secondaryHeaderColor,
+            ),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(
+              color: Theme.of(context).secondaryHeaderColor,
+            ),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(
+              color: Theme.of(context).secondaryHeaderColor,
+            ),
+          ),
+          filled: true,
+          fillColor: Theme.of(context).cardColor.withAlpha(100),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        ),
+        onChanged: (value) {
+          if (!mounted) return;
+           if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
+                  _debounceTimer = Timer(const Duration(milliseconds: 1000), () {
+                 
+          setState(() {
+            _showVoucherSearch = true;
+
+            searchQuery = value.trim().toLowerCase();
+          });
+                  });        },
+      ),
+    ),
+  );
+}
+
+Widget _buildVoucherTypeTotalBar(List<Map<String, dynamic>> filtered) {
+  final totalAmount = filtered.fold<double>(
+    0.0,
+    (sum, voucher) => sum + _getVoucherAmount(voucher),
+  );
+
+  final formatter = NumberFormat('#,##,##0.00', 'en_IN');
+  final isMobile = MediaQuery.of(context).size.width <= 600;
+
+  return Padding(
+    padding: EdgeInsets.fromLTRB(12, isMobile ? 8 : 12, 12, 6),
+    child: Container(
+      padding: EdgeInsets.symmetric( vertical: 10),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(
+          color: Theme.of(context).secondaryHeaderColor.withAlpha(120),
+          width:0.5,
+        )),
+      ),
+      width: double.infinity,
+     
+      child: Row(
+        children: [
+         
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$selectedVoucherType (${filtered.length})',
+                  style:  TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color:Theme.of(context).textTheme.bodySmall?.color,
+                    fontSize: 18,
+                  ),
+                ),
+              
+              ],
+            ),
+          ),
+          Text(
+            '₹ ${formatter.format(totalAmount)}',
+            style:  TextStyle(
+              fontWeight: FontWeight.w800,
+                                 color:Theme.of(context).textTheme.bodySmall?.color,
+
+              fontSize: 18,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+Widget buildVoucherAllTypeTotalBar(List<Map<String, dynamic>> vouchers) {
+  final formatter = NumberFormat('#,##,##0.00', 'en_IN');
+
+  final isMobile = MediaQuery.of(context).size.width < 600;
+
+  final types = [
+    'Sales',
+    'Purchase',
+    'Receipt',
+    'Payment',
+    'Credit Note',
+    'Debit Note',
+    
+  ];
+
+  final totals = <String, double>{};
+  final counts = <String, int>{};
+
+  for (final type in types) {
+    final items = vouchers
+        .where((v) => (v['voucherType'] ?? '').toString() == type)
+        .toList();
+
+    counts[type] = items.length;
+    totals[type] = items.fold<double>(
+      0.0,
+      (sum, v) => sum + _getVoucherAmount(v),
+    );
+  }
+
+  return Padding(
+    padding: EdgeInsets.fromLTRB(12, isMobile ? 8 : 12, 12, 6),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor.withAlpha(100),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: Theme.of(context).secondaryHeaderColor.withAlpha(100),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: types.map((type) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '$type (${counts[type]})',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(context).textTheme.bodySmall?.color,
+                  ),
+                ),
+                Text(
+                  formatter.format(totals[type] ?? 0),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).textTheme.bodySmall?.color,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    ),
+  );
+}
+Widget _buildTopHeader(List<Map<String, dynamic>> filtered) {
+  return Column(
+    children: [
+      if (selectedVoucherType == 'All' )
+        Row(
+          children: [
+            Expanded(child: _buildSearchContainer()),
+           
+            GestureDetector(
+              onTap: () => setState(() {
+                showTotal = !showTotal;
+              }),
+          child: Icon(showTotal? Iconsax.arrow_up_2 : Iconsax.arrow_down_1, size: 25, color: Theme.of(context).textTheme.bodySmall?.color),
+        ),],),
+      if ((selectedVoucherType == 'All' && showTotal))
+
+        buildVoucherAllTypeTotalBar(filtered),
+      if ((selectedVoucherType != 'All' && _showVoucherSearch) || (selectedVoucherType != 'All' && searchQuery.isNotEmpty))
+        _buildSearchContainer(),
+      
+      if ((selectedVoucherType != 'All'&& !_showVoucherSearch) )
+       
+        _buildVoucherTypeTotalBar(filtered),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: voucherTypes.map((type) {
+              final isSelected = selectedVoucherType == type;
+              return GestureDetector(
+                onTap: () {
+                  setState(() {
+                    selectedVoucherType = type;
+                   
+                  });
+                },
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor.withAlpha(100),
+                    border: Border.all(
+                      color: isSelected
+                          ? (Theme.of(context).textTheme.bodySmall?.color ??
+                              Theme.of(context).colorScheme.onSurface)
+                          : const Color.fromARGB(255, 67, 67, 67),
+                      width: 1,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    type,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: isSelected
+                          ? Theme.of(context).textTheme.bodySmall?.color
+                          : Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.color
+                              ?.withAlpha(160),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+Future<void> _showVoucherActionMenu(
+  BuildContext context,
+  Offset globalPosition,
+  String docId,
+  Map<String, dynamic> voucher,
+) async {
+  final selected = await showMenu<String>(
+    context: context,
+    position: RelativeRect.fromLTRB(
+      globalPosition.dx,
+      globalPosition.dy,
+      globalPosition.dx,
+      globalPosition.dy,
+    ),
+    elevation: 8,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    items: [
+      PopupMenuItem<String>(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        enabled: false,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: Icon(Iconsax.send_1, color: Theme.of(context).iconTheme.color),
+              tooltip: 'Share',
+              onPressed: () => Navigator.of(context).pop('share'),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              icon: Icon(Iconsax.edit_2, color: Theme.of(context).iconTheme.color),
+              tooltip: 'Edit',
+              onPressed: () => Navigator.of(context).pop('edit'),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              icon: const Icon(Iconsax.trash, color: Colors.red),
+              tooltip: 'Delete',
+              onPressed: () => Navigator.of(context).pop('delete'),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  if (selected == null) return;
+
+  final voucherNo = voucher['billNo']?.toString() ??
+      voucher['paymentNo']?.toString() ??
+      voucher['receiptNo']?.toString() ??
+      voucher['purchaseNo']?.toString() ??
+      voucher['crNoteNo']?.toString() ??
+      voucher['dbNoteNo']?.toString() ??
+      'N/A';
+
+  final collection = voucher['collection']?.toString() ?? 'bills';
+
+  switch (selected) {
+    case 'share':
+      await _shareVoucher(voucher);
+      break;
+    case 'edit':
+      _editVoucher(docId, voucher);
+      break;
+    case 'delete':
+      await _confirmDeleteVoucher(
+        context,
+        docId,
+        voucherNo,
+        collection,
+        voucher,
+      );
+      break;
+  }
+}
   void _updateShadows() {
     final maxExtent = scrollController.position.maxScrollExtent;
     final current = scrollController.position.pixels;
@@ -236,10 +690,10 @@ class _VouchersState extends State<Vouchers>
     'Purchase',
     'Receipt',
     'Payment',
+    'Credit Note',
+    'Debit Note',
     // 'Journal',
     // 'Contra',
-    // 'Credit Note',
-    // 'Debit Note'
   ];
 
   @override
@@ -259,13 +713,39 @@ class _VouchersState extends State<Vouchers>
     searchController.dispose();
     _keyboardFocusNode.dispose();
     _searchFocusNode.dispose();
-    _demoController.dispose();
     //  Dispose focus node
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountProvider = context.watch<AccountProvider>();
+    final accountId = accountProvider.activeAccountId;
+    final activeAccount = accountProvider.activeAccountData;
+    final resolvedName = activeAccount?['name']?.toString() ??
+        activeAccount?['displayName']?.toString() ??
+        activeAccount?['id']?.toString() ??
+        '';
+    if (_accountId != accountId || accountName != resolvedName) {
+      setState(() {
+        _accountId = accountId;
+        accountName = resolvedName;
+      });
+    }
+  }
+
   // Swipe hint state
   bool _showSwipeHint = false;
+
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+      FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
 
   Future<void> _loadSwipeHintPref() async {
     try {
@@ -342,14 +822,14 @@ class _VouchersState extends State<Vouchers>
      final voucherDataWithMeta = <String, dynamic>{...voucherData};
       voucherDataWithMeta['deletedAt'] = FieldValue.serverTimestamp();
     try {
-      await _firestore.collection(collection).doc(docId).set(voucherData);
+      await _accountCollection(collection).doc(docId).set(voucherData);
       if (mounted) {
         setState(() {
           deletedVouchers.remove(docId);
         });
         CustomSnackBar.show(
           context,
-          message: 'Voucher Restored Successfully',
+          message: '${voucherData['voucherType']} :  ${voucherData['billNo'] ?? voucherData['paymentNo'] ?? voucherData['receiptNo'] ?? voucherData['purchaseNo'] ?? 'Voucher'} restored',
           type: SnackBarType.error,
          );
       }
@@ -417,7 +897,11 @@ class _VouchersState extends State<Vouchers>
   }
 
   void _editVoucher(String docId, Map<String, dynamic> voucherData) async {
-    final voucherType = voucherData['voucherType']?.toString() ?? 'Sales';
+    final storedType = voucherData['voucherType']?.toString();
+    final voucherType = (storedType != null && storedType.isNotEmpty)
+        ? storedType
+        : ''; // Default to Sales if not specified
+        
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -483,6 +967,8 @@ class _VouchersState extends State<Vouchers>
 
     if (secondConfirm == true && enteredText == voucherNo) {
       try {
+
+
         // Store for undo
         final voucherDataWithMeta = <String, dynamic>{...voucherData};
         setState(() {
@@ -490,30 +976,28 @@ class _VouchersState extends State<Vouchers>
         });
 
         // Delete from Firebase
-        await FirebaseFirestore.instance
-            .collection(collection)
-            .doc(docId)
-            .delete();
+        await _accountCollection(collection).doc(docId).delete();
+        if(!kDebugMode){
         await AppNotificationService.instance.record(
           kind: AppNotificationKind.deleted,
-          title: 'Voucher deleted',
+          title: '$accountName: ${voucherData['voucherType']} $voucherNo deleted',
           body: '$voucherNo was deleted permanently.',
           source: 'Voucher List',
           payload: {
             'module': 'voucher',
             'collection': collection,
-            'voucherType': voucherData['voucherType']?.toString() ?? 'Sales',
+            'voucherType': voucherData['voucherType']?.toString() ?? 'Unknown',
             'voucherId': docId,
           },
         );
-
+        }
         // Use a delayed callback to ensure overlay is ready
         if (mounted) {
           Future.delayed(const Duration(milliseconds: 100), () {
             if (mounted) {
               CustomSnackBar.show(
                 context,
-                message: 'Voucher deleted',
+                message: '${voucherData['voucherType']} $voucherNo deleted',
                 type: SnackBarType.error,
                 duration: const Duration(seconds: 20),
                 actionLabel: 'Undo',
@@ -535,7 +1019,7 @@ class _VouchersState extends State<Vouchers>
             if (mounted) {
               CustomSnackBar.show(
                 context,
-                message: 'Error deleting Voucher : $e',
+                message: '$accountName: Error deleting Voucher : $e',
                 type: SnackBarType.error,
               );
             }
@@ -549,15 +1033,16 @@ class _VouchersState extends State<Vouchers>
     required String collection,
     required String docId,
     required String newStatus,
+    required Map<String, dynamic> voucherData,
   }) async {
     try {
-      await FirebaseFirestore.instance
-          .collection(collection)
+      await _accountCollection(collection)
           .doc(docId)
           .update({'receiptStatus': newStatus});
+      if(!kDebugMode){
       await AppNotificationService.instance.record(
         kind: AppNotificationKind.updated,
-        title: 'Voucher status changed',
+        title: '$accountName: ${voucherData['voucherType']} ${voucherData['voucherNo']} marked as $newStatus',
         body: 'Voucher status changed to $newStatus.',
         source: 'Voucher List',
         payload: {
@@ -567,11 +1052,12 @@ class _VouchersState extends State<Vouchers>
           'voucherId': docId,
         },
       );
+      }
 
       if (mounted) {
         CustomSnackBar.show(
           context,
-          message: 'Status updated to $newStatus',
+          message: ' ${voucherData['voucherType']} ${voucherData['voucherNo']} marked as $newStatus',
           type: SnackBarType.warning,
         );
       }
@@ -639,6 +1125,45 @@ class _VouchersState extends State<Vouchers>
                 }
               },
             ),
+            PopupMenuButton<String>(
+              icon: Icon(Icons.sort, color: Theme.of(context).iconTheme.color),
+              tooltip: 'Sort Vouchers',
+              onSelected: (value) {
+                setState(() {
+                  sortBy = value;
+                });
+              },
+              itemBuilder: (context) => [
+                 PopupMenuItem(
+                  value: 'date',
+                  child: Row(
+                    children: [
+                      Icon(Iconsax.calendar_1, size: 18, color: Theme.of(context).textTheme.bodySmall?.color),
+                      const SizedBox(width: 10),
+                      const Text('Date'),
+                      if (sortBy == 'date') ...[
+                        const Spacer(),
+                        Icon(Icons.check, size: 18, color: Theme.of(context).primaryColor),
+                      ]
+                    ],
+                  ),
+                ),
+               PopupMenuItem(
+                  value: 'createdAt',
+                  child: Row(
+                    children: [
+                      Icon(Iconsax.clock, size: 18, color: Theme.of(context).textTheme.bodySmall?.color),
+                      const SizedBox(width: 10),
+                      const Text('Generatied At'),
+                      if (sortBy == 'createdAt') ...[
+                        const Spacer(),
+                        Icon(Icons.check, size: 18, color: Theme.of(context).primaryColor),
+                      ]
+                    ],
+                  ),
+                ),
+              ],
+            ),
             // if (MediaQuery.of(context).size.width < 600 && !_showVoucherSearch)
             //   IconButton(
             //     icon: Icon(
@@ -660,149 +1185,52 @@ class _VouchersState extends State<Vouchers>
                     //     : BorderRadius.circular(30),
                     ),
                 child: _buildBillsList()),
-            Positioned(
-              top: 0,
-              right: 0,
-              left: 0,
-              child: ClipRRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 0, vertical: 10),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(0),
-                      color: const Color.fromARGB(0, 192, 190, 190),
-                      border: Border(
-                        bottom: BorderSide(
-                          color: Theme.of(context).dividerColor.withAlpha(30),
-                          width: 1,
-                        ),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Container(
-                          margin: const EdgeInsets.only(
-                              top: 10, left: 12, right: 12, bottom: 3),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: TextField(
-                              controller: searchController,
-                              focusNode: _searchFocusNode,
-                              style: TextStyle(
-                                  color:
-                                      Theme.of(context).textTheme.bodySmall?.color),
-                              decoration: InputDecoration(
-                                hintText: 'Search vouchers',
-                                hintStyle: TextStyle(
-                                  color: Theme.of(context).textTheme.bodySmall?.color,
-                                ),
-                                suffixIcon: searchQuery.isNotEmpty
-                                    ? IconButton(
-                                        icon: Icon(Icons.clear,
-                                            color: Theme.of(context)
-                                                .secondaryHeaderColor),
-                                        onPressed: _clearSearch,
-                                      )
-                                    : null,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(
-                                    color:
-                                        Theme.of(context).secondaryHeaderColor,
-                                  ),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(
-                                    color:
-                                        Theme.of(context).secondaryHeaderColor,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide(
-                                      color: Theme.of(context)
-                                          .secondaryHeaderColor,
-                                    )),
-                                filled: true,
-                                fillColor:
-                                    Theme.of(context).cardColor.withAlpha(100),
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10),
-                              ),
-                              onChanged: (value) {
-                                if (mounted) {
-                                  _showVoucherSearch = true;
-
-                                  setState(() =>
-                                      searchQuery = value.trim().toLowerCase());
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 10),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: voucherTypes.map((type) {
-                              final isSelected = selectedVoucherType == type;
-                              return GestureDetector(
-                                onTap: () {
-                                  setState(() {
-                                    selectedVoucherType = type;
-                                  });
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 13, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .cardColor
-                                        .withAlpha(100),
-                                    border: Border.all(
-                                      color: isSelected
-                                          ? Theme.of(context).textTheme.bodySmall?.color??Theme.of(context).colorScheme.onSurface
-                                          : Color.fromARGB(255, 67, 67, 67),
-                                      width: 1,
-                                    ),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    // Debug: manual demo trigger
-                                    type,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: isSelected
-                                          ? Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.color
-                                          : Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.color
-                                              ?.withAlpha(160),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }).toList(),
-                          ),
-                        ),
-
-                        // Search bar and voucher type filters
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+         Positioned(
+  top: 0,
+  right: 0,
+  left: 0,
+  child: ClipRRect(
+    child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(0),
+          color: const Color.fromARGB(0, 192, 190, 190),
+          border: Border(
+            bottom: BorderSide(
+              color: Theme.of(context).dividerColor.withAlpha(30),
+              width: 1,
             ),
-          ],
+          ),
+        ),
+        child: StreamBuilder<List<QuerySnapshot>>(
+          stream: _getCombinedVouchersStream(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return _buildTopHeader(const []);
+            }
+
+            final allVouchers = <Map<String, dynamic>>[];
+            for (final querySnapshot in snapshot.data!) {
+              for (final doc in querySnapshot.docs) {
+                final data = doc.data() as Map<String, dynamic>;
+                allVouchers.add({
+                  ...data,
+                  'docId': doc.id,
+                  'collection': _getCollectionName(data['voucherType'] ?? ''),
+                });
+              }
+            }
+
+            final filtered = _applyVoucherFilters(allVouchers);
+            return _buildTopHeader(filtered);
+          },
+        ),
+      ),
+    ),
+  ),
+),],
         ),
       ),
     );
@@ -846,50 +1274,6 @@ class _VouchersState extends State<Vouchers>
     );
   }
 
-  Future<void> _bulkShareVouchers(List<String> voucherIds) async {
-    CustomSnackBar.show(
-      context,
-      message: 'Preparing to share ${voucherIds.length} vouchers...',
-      type: SnackBarType.warning,
-    );
-
-    final files = <XFile>[];
-    for (final id in voucherIds) {
-      try {
-        final voucher = (await _firestore
-                .collectionGroup('')
-                .where(FieldPath.documentId, isEqualTo: id)
-                .get())
-            .docs
-            .firstOrNull
-            ?.data();
-        if (voucher != null) {
-          final pdfUrl = (voucher['url'] ?? '').toString();
-          if (pdfUrl.isNotEmpty) {
-            final localPath = await _downloadPdf(pdfUrl, voucher);
-            if (localPath != null) {
-              files.add(XFile(localPath));
-            }
-          }
-        }
-      } catch (e) {
-        debugPrint('Error processing voucher: $e');
-      }
-    }
-
-    if (files.isNotEmpty) {
-      await Share.shareXFiles(files,
-          text: 'Selected Vouchers from Akshar Depo');
-    } else {
-      if (mounted) {
-        CustomSnackBar.show(
-          context,
-          message: 'No PDFs to share',
-          type: SnackBarType.error,
-        );
-      }
-    }
-  }
 
   Future<String?> _downloadPdf(String url, Map<String, dynamic> voucher) async {
     try {
@@ -919,205 +1303,128 @@ class _VouchersState extends State<Vouchers>
     return null;
   }
 
-  Widget _buildBillsList() {
-    final ScrollController scrollController = ScrollController();
-    double topOpacity = 0.0;
-    double bottomOpacity = 0.0;
+ Widget _buildBillsList() {
+  final ScrollController localScrollController = ScrollController();
 
-    final isMobile = MediaQuery.of(context).size.width <= 600;
-
-    return ClipRRect(
-      child: Container(
-        
-        child: StreamBuilder<List<QuerySnapshot>>(
-          stream: _getCombinedVouchersStream(),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return ListView.builder(
-                padding: const EdgeInsets.only(top: 130),
-                controller: scrollController,
-                itemCount: 8,
-                itemBuilder: (context, index) {
-                  return ShimmerCard();
-                },
-              );
-            }
-
-            if (!snapshot.hasData) {
-              return _buildEmptyState();
-            }
-
-            final allVouchers = <Map<String, dynamic>>[];
-            for (var querySnapshot in snapshot.data!) {
-              for (var doc in querySnapshot.docs) {
-                final data = doc.data() as Map<String, dynamic>;
-                allVouchers.add({
-                  ...data,
-                  'docId': doc.id,
-                  'collection': _getCollectionName(data['voucherType'] ?? ''),
-                });
-              }
-            }
-
-            if (allVouchers.isEmpty) return _buildEmptyState();
-
-            allVouchers.sort((a, b) {
-              final dateA = a['createdAt'] as Timestamp?;
-              final dateB = b['createdAt'] as Timestamp?;
-              if (dateA == null || dateB == null) return 0;
-              return dateB.compareTo(dateA);
-            });
-
-            // Apply both voucher type and search filters
-            var filtered = allVouchers;
-
-            // First, filter by voucher type if not 'All'
-            if (selectedVoucherType != 'All') {
-              filtered = filtered
-                  .where((voucher) =>
-                      (voucher['voucherType'] ?? '').toString() ==
-                      selectedVoucherType)
-                  .toList();
-            }
-
-            // Then, filter by search query
-            if (searchQuery.isNotEmpty) {
-              final q = searchQuery.toLowerCase();
-              filtered = filtered.where((voucher) {
-                final voucherNo = (voucher['billNo'] ??
-                        voucher['receiptNo'] ??
-                        voucher['purchaseNo'] ??
-                        '')
-                    .toString()
-                    .toLowerCase();
-                final clientName = (voucher['clientName']?.toString() ??
-                        voucher['party']?.toString() ??
-                        'Unknown')
-                    .toLowerCase();
-                return voucherNo.contains(q) || clientName.contains(q);
-              }).toList();
-            }
-
-            // Filter by date range
-            // Sort filtered list
-            switch (sortBy) {
-              case 'amount':
-                filtered.sort((a, b) {
-                  final amountA = double.tryParse(a['grandTotal']?.toString() ??
-                          a['amount']?.toString() ??
-                          '0') ??
-                      0;
-                  final amountB = double.tryParse(b['grandTotal']?.toString() ??
-                          b['amount']?.toString() ??
-                          '0') ??
-                      0;
-                  return amountB.compareTo(amountA);
-                });
-                break;
-              case 'name':
-                filtered.sort((a, b) {
-                  final nameA = (a['clientName']?.toString() ??
-                      a['party']?.toString() ??
-                      'Unknown');
-                  final nameB = (b['clientName']?.toString() ??
-                      b['party']?.toString() ??
-                      'Unknown');
-                  return nameA.compareTo(nameB);
-                });
-                break;
-              case 'date':
-              default:
-                filtered.sort((a, b) {
-                  final dateA = a['createdAt'] as Timestamp?;
-                  final dateB = b['createdAt'] as Timestamp?;
-                  if (dateA == null || dateB == null) return 0;
-                  return dateB.compareTo(dateA);
-                });
-            }
-
-            if (filtered.isEmpty) {
-              return Center(
-                  child: Text('No vouchers match your search',
-                      style: TextStyle(color: Colors.grey[600])));
-            }
-
-            // If demo is enabled and we don't have a target rect yet, compute
-
-            return Stack(
-              children: [
-                ListView.builder(
-                  padding: const EdgeInsets.only(top: 130),
-                  controller: scrollController,
-                  itemCount: filtered.length,
-                  itemBuilder: (context, index) {
-                    final voucher = filtered[index];
-                    return _buildVoucherCard(voucher);
-                  },
-                ),
-
-                Positioned(
-                  top: -10,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: Container(
-                      height: 20,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.black12, Colors.transparent],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // Dynamic bottom shadow (inset overlay)
-                Positioned(
-                  bottom: 0,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: Container(
-                      height: 28,
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                          colors: [Colors.black12, Colors.transparent],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+  return ClipRRect(
+    child: Container(
+      child: StreamBuilder<List<QuerySnapshot>>(
+        stream: _getCombinedVouchersStream(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return ListView.builder(
+              padding: const EdgeInsets.only(top: 130),
+              controller: localScrollController,
+              itemCount: 8,
+              itemBuilder: (context, index) {
+                return ShimmerCard();
+              },
             );
-          },
-        ),
-      ),
-    );
-  }
+          }
 
+          if (!snapshot.hasData) {
+            return _buildEmptyState();
+          }
+
+          final allVouchers = <Map<String, dynamic>>[];
+          for (final querySnapshot in snapshot.data!) {
+            for (final doc in querySnapshot.docs) {
+              final data = doc.data() as Map<String, dynamic>;
+              allVouchers.add({
+                ...data,
+                'docId': doc.id,
+                'collection': _getCollectionName(data['voucherType'] ?? ''),
+              });
+            }
+          }
+
+          if (allVouchers.isEmpty) return _buildEmptyState();
+          final filtered = _applyVoucherFilters(allVouchers);
+
+          if (filtered.isEmpty) {
+            return Center(
+              child: Text(
+                selectedVoucherType == 'All'
+                    ? 'No vouchers match your search'
+                    : 'No $selectedVoucherType vouchers found',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+            );
+          }
+
+          return Stack(
+            children: [
+              ListView.builder(
+                padding: showTotal && selectedVoucherType == 'All' ? const EdgeInsets.only(top: 340) : _showVoucherSearch && selectedVoucherType != 'All' ? const EdgeInsets.only(top: 130) : const EdgeInsets.only(top: 130),
+                controller: localScrollController,
+                itemCount: filtered.length,
+                itemBuilder: (context, index) {
+                  final voucher = filtered[index];
+                  return _buildVoucherCard(voucher);
+                },
+              ),
+              Positioned(
+                top: -10,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Container(
+                    height: 20,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.black12, Colors.transparent],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: Container(
+                    height: 28,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [Colors.black12, Colors.transparent],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
   Stream<List<QuerySnapshot>> _getCombinedVouchersStream() {
     return Stream.periodic(const Duration(milliseconds: 500))
         .asyncMap((_) async {
       final results = await Future.wait([
-        _firestore
-            .collection('bills')
+        _accountCollection('bills')
             .orderBy('billNo', descending: true)
             .get(),
-        _firestore
-            .collection('receipts')
+        _accountCollection('receipts')
             .orderBy('receiptNo', descending: true)
             .get(),
-        _firestore
-            .collection('payments')
+        _accountCollection('payments')
             .orderBy('paymentNo', descending: true)
             .get(),
-        _firestore
-            .collection('purchases')
+        _accountCollection('purchases')
             .orderBy('purchaseNo', descending: true)
+            .get(),
+        _accountCollection('credit_notes')
+            .orderBy('crNoteNo', descending: true)
+            .get(),
+        _accountCollection('debit_notes')
+            .orderBy('dbNoteNo', descending: true)
             .get(),
       ]);
       return results;
@@ -1130,11 +1437,14 @@ class _VouchersState extends State<Vouchers>
         return 'bills';
       case 'Purchase':
         return 'purchases';
-
       case 'Receipt':
         return 'receipts';
       case 'Payment':
         return 'payments';
+      case 'Credit Note':
+        return 'credit_notes';
+      case 'Debit Note':
+        return 'debit_notes';
       default:
         return 'bills';
     }
@@ -1181,12 +1491,14 @@ class _VouchersState extends State<Vouchers>
     final docId = voucher['docId']?.toString() ?? '';
     final formatter = NumberFormat('#,##,##0.00', 'en_IN');
     final collection = voucher['collection']?.toString() ?? 'bills';
-    final voucherType = voucher['voucherType']?.toString() ?? 'Sales';
+    final voucherType = voucher['voucherType']?.toString();
     final party = voucher['party']?.toString() ?? 'Unknown';
     final voucherNo = voucher['billNo']?.toString() ??
         voucher['paymentNo']?.toString() ??
         voucher['receiptNo']?.toString() ??
         voucher['purchaseNo']?.toString() ??
+        voucher['crNoteNo']?.toString() ??
+        voucher['dbNoteNo']?.toString() ??
         'N/A';
     final clientName = voucher['clientName']?.toString() ??
         voucher['party']?.toString() ??
@@ -1195,6 +1507,7 @@ class _VouchersState extends State<Vouchers>
     final date = voucher['date']?.toString() ?? 'N/A';
     final amount = voucher['grandTotal']?.toString() ??
         voucher['amount']?.toString() ??
+        voucher['total']?.toString() ??
         '0';
     final receiptStatus = voucher['receiptStatus']?.toString() ?? 'Unpaid';
     final isFavorited = favoritedVouchers.contains(docId);
@@ -1215,6 +1528,9 @@ class _VouchersState extends State<Vouchers>
           borderRadius: BorderRadius.circular(0),
         ),
         child: GestureDetector(
+          onTapDown: (details) {
+            _tapPosition = details.globalPosition;
+          },
           onSecondaryTap: () => _confirmDeleteVoucher(
             context,
             docId,
@@ -1285,7 +1601,7 @@ class _VouchersState extends State<Vouchers>
                       child: Row(
                         children: [
                           Text(
-                            "$voucherType  |  $party",
+                            "$voucherType",
                             style: Theme.of(context)
                                 .textTheme
                                 .bodyLarge
@@ -1296,6 +1612,21 @@ class _VouchersState extends State<Vouchers>
                                         .labelLarge
                                         ?.color),
                           ),
+                          if(party.isNotEmpty && party.toLowerCase() != 'unknown') ...[
+                            const SizedBox(width: 8),
+                          Text(
+                            "| $party",
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyLarge
+                                ?.copyWith(
+                                    fontSize: 13,
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.color),
+                          ),
+                          ],
                         ],
                       ),
                     ),
@@ -1306,7 +1637,7 @@ class _VouchersState extends State<Vouchers>
             onTap: () {
               final pdfUrl = (voucher['url'] ?? '').toString();
               final docId = voucher['docId']?.toString();
-              final voucherType = voucher['voucherType']?.toString() ?? 'Sales';
+              final voucherType = voucher['voucherType']?.toString() ?? '';
 
               if (voucherType == 'Payment') {
                 _showPaymentScreenshot(voucher);
@@ -1344,12 +1675,16 @@ class _VouchersState extends State<Vouchers>
             },
             onLongPress: () {
               if (docId.isNotEmpty) {
-                _confirmDeleteVoucher(
-                    context, docId, voucherNo, collection, voucher);
+                _showVoucherActionMenu(
+                  context,
+                  _tapPosition,
+                  docId,
+                  voucher,
+                );
               } else {
                 CustomSnackBar.show(
                   context,
-                  message: 'Cannot delete: missing document id',
+                  message: 'Cannot show menu: missing document id',
                   type: SnackBarType.warning,
                 );
               }
@@ -1376,63 +1711,7 @@ class _VouchersState extends State<Vouchers>
               ),
             ),
           ),
-          Dismissible(
-            key: Key(docId),
-            background: Container(
-              color: Theme.of(context).primaryColor?.withAlpha(20),
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Icon(Iconsax.send_1,
-                      color: Theme.of(context).iconTheme.color?.withAlpha(200),
-                      size: 26),
-                ],
-              ),
-            ),
-            secondaryBackground: Container(
-              color: Theme.of(context).colorScheme.secondary?.withAlpha(10),
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Icon(Iconsax.edit_2,
-                      color: Theme.of(context).iconTheme.color?.withAlpha(200),
-                      size: 26),
-                  const SizedBox(width: 8),
-                ],
-              ),
-            ),
-            dismissThresholds: const {
-              DismissDirection.startToEnd: 0.5,
-              DismissDirection.endToStart: 0.5,
-            },
-            confirmDismiss: (direction) async {
-              // small debounce so very quick accidental swipes don't trigger
-              await Future.delayed(const Duration(milliseconds: 60));
-
-              if (direction == DismissDirection.startToEnd) {
-                _clearSwipeIntent(docId);
-                _shareVoucher(voucher);
-                return false;
-              } else if (direction == DismissDirection.endToStart) {
-                _clearSwipeIntent(docId);
-                _editVoucher(docId, voucher);
-                return false;
-              }
-              return false;
-            },
-            child: Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: (details) => _beginSwipeIntent(docId, details),
-              onPointerMove: (details) => _updateSwipeIntent(docId, details),
-              onPointerUp: (_) => _clearSwipeIntent(docId),
-              onPointerCancel: (_) => _clearSwipeIntent(docId),
-              child: cardContent,
-            ),
-          ),
+          cardContent,
         ],
       ),
     );

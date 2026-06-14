@@ -67,9 +67,9 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
                 colors: [
-                 Theme.of(  context).scaffoldBackgroundColor.withOpacity(1.0),
+                  base,
                   highlight,
-                  Theme.of(context).scaffoldBackgroundColor.withOpacity(1.0),
+                  base,
                 ],
                 stops: const [0.0, 0.5, 1.0],
                 transform: _SlidingGradientTransform(dx: dx),
@@ -77,9 +77,12 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
             },
             blendMode: BlendMode.srcATop,
             child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(25),
+              color: Colors.white.withAlpha(100),
+              ),
               width: widget.width,
               height: widget.height,
-              color: Colors.white.withOpacity(0.0),
             ),
           ),
         );
@@ -87,6 +90,7 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
     );
   }
 }
+
 
 class _SlidingGradientTransform extends GradientTransform {
   final double dx;
@@ -164,7 +168,7 @@ class _ShimmerCircleState extends State<ShimmerCircle>
               ).createShader(rect);
             },
             blendMode: BlendMode.srcATop,
-            child: Container(color: Colors.white.withOpacity(0.0)),
+            child: Container(color: Colors.white),
           ),
         );
       },
@@ -257,6 +261,72 @@ class ShimmerCard extends StatelessWidget {
                   SizedBox(width: 90, child: ShimmerSkeleton.rect(height: 15)),
                    SizedBox(height: 8),
                   SizedBox(width: 120, child: ShimmerSkeleton.rect(height: 10)),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ShimmerAccountCard extends StatelessWidget {
+  final double height;
+  final EdgeInsetsGeometry? margin;
+  final Color? baseColor;
+
+  const ShimmerAccountCard({
+    Key? key,
+    this.height = 0,
+    this.margin,
+    this.baseColor,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final cardPadding = const EdgeInsets.symmetric(horizontal: 10, vertical: 20);
+    return Padding(
+      padding: margin ?? const EdgeInsets.symmetric(),
+      child: Material(
+        elevation: 2,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: cardPadding,
+          decoration: BoxDecoration(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withAlpha(20))),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ShimmerSkeleton.rect(height: 16,width: 130),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        ShimmerSkeleton.rect(height: 13,width: 100),
+                        const SizedBox(width:4),
+                        ShimmerSkeleton.rect(height: 13,width: 20),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ShimmerSkeleton.rect(height: 12, width: 170),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: const [
+                  SizedBox(width: 40, child: ShimmerSkeleton.rect(height: 11)),
+                  SizedBox(height: 8),
+                  SizedBox(width: 100, child: ShimmerSkeleton.rect(height: 15)),
+                   SizedBox(height: 8),
+                  SizedBox(width: 80, child: ShimmerSkeleton.rect(height: 10)),
                 ],
               ),
             ],

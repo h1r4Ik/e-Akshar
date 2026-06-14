@@ -14,6 +14,8 @@ class AddVoucher extends StatefulWidget {
   final bool startWithReceipt;
   final bool startWithPayment;
   final bool startWithPurchase;
+  final bool startWithDebitNote;
+  final bool startWithCreditNote;
   final Map<String, dynamic>? voucherData;
   final VoidCallback? onBack;
 //  Existing voucher data
@@ -26,6 +28,8 @@ class AddVoucher extends StatefulWidget {
     this.startWithReceipt = false,
     this.startWithPayment = false,
     this.startWithPurchase = false,
+    this.startWithDebitNote = false,
+    this.startWithCreditNote = false,
     this.onBack,
   });
 
@@ -72,6 +76,12 @@ class _AddVoucherState extends State<AddVoucher>
     if (widget.startWithPurchase) {
       _currentVoucherType = 'Purchase';
     }
+    if (widget.startWithDebitNote) {
+      _currentVoucherType = 'Debit Note';
+    }
+    if (widget.startWithCreditNote) {
+      _currentVoucherType = 'Credit Note';
+    }
     _rotateController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
@@ -111,7 +121,7 @@ class _AddVoucherState extends State<AddVoucher>
                   style: Theme.of(context)
                       .textTheme
                       .titleLarge
-                      ?.copyWith(fontSize: 19,color: Theme.of(context).textTheme.bodySmall?.color),
+                      ?.copyWith(fontSize: 22,color: Theme.of(context).textTheme.bodySmall?.color),
                 )
               : Text(
                   _getVoucherTitle(),
@@ -121,48 +131,48 @@ class _AddVoucherState extends State<AddVoucher>
           foregroundColor: Theme.of(context).scaffoldBackgroundColor,
           actions: [
             //  Voucher type dropdown in app bar
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: DropdownButton<String>(
-                value: _currentVoucherType,
-                icon: Icon(
-                  Iconsax.arrow_down_1,
-                  color:  Theme.of(context).iconTheme.color,
-                  size: 15,
-                  weight: 30,
-                ),
-                dropdownColor:Theme.of(context).scaffoldBackgroundColor,
-                underline: const SizedBox(),
-                focusColor: Theme.of(context).scaffoldBackgroundColor,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                borderRadius: BorderRadius.circular(20),
-                style: TextStyle(
-                  color:Theme.of(context).secondaryHeaderColor,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-                items: [
-                  'Sales',
-                  'Receipt',
-                  'Payment',
-                  'Purchase',
-                  'Debit Note',
-                  'Credit Note',
-                ].map((String type) {
-                  return DropdownMenuItem<String>(
-                    value: type,
-                    child: Text(type),
-                  );
-                }).toList(),
-                onChanged: (String? newType) {
-                  if (newType != null && newType != _currentVoucherType) {
-                    setState(() {
-                      _currentVoucherType = newType;
-                    });
-                  }
-                },
-              ),
-            ),
+          //   Padding(
+          //     padding: const EdgeInsets.symmetric(horizontal: 10),
+          //     child: DropdownButton<String>(
+          //       value: _currentVoucherType,
+          //       icon: Icon(
+          //         Iconsax.arrow_down_1,
+          //         color:  Theme.of(context).iconTheme.color,
+          //         size: 15,
+          //         weight: 30,
+          //       ),
+          //       dropdownColor:Theme.of(context).scaffoldBackgroundColor,
+          //       underline: const SizedBox(),
+          //       focusColor: Theme.of(context).scaffoldBackgroundColor,
+          //       padding: const EdgeInsets.symmetric(horizontal: 8),
+          //       borderRadius: BorderRadius.circular(20),
+          //       style: TextStyle(
+          //         color:Theme.of(context).secondaryHeaderColor,
+          //         fontSize: 14,
+          //         fontWeight: FontWeight.w500,
+          //       ),
+          //       items: [
+          //         'Sales',
+          //         'Receipt',
+          //         'Payment',
+          //         'Purchase',
+          //         'Debit Note',
+          //         'Credit Note',
+          //       ].map((String type) {
+          //         return DropdownMenuItem<String>(
+          //           value: type,
+          //           child: Text(type),
+          //         );
+          //       }).toList(),
+          //       onChanged: (String? newType) {
+          //         if (newType != null && newType != _currentVoucherType) {
+          //           setState(() {
+          //             _currentVoucherType = newType;
+          //           });
+          //         }
+          //       },
+          //     ),
+          //   ),
           ],
         ),
         body: _buildVoucherBody(),

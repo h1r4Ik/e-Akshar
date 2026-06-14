@@ -29,6 +29,7 @@ class AppNotificationItem {
   final String? source;
   final Map<String, dynamic>? payload;
   final bool isRead;
+  final String? accountName;
 
   const AppNotificationItem({
     required this.id,
@@ -39,6 +40,7 @@ class AppNotificationItem {
     this.source,
     this.payload,
     this.isRead = false,
+    this.accountName,
   });
 
   Map<String, dynamic> toJson() => {
@@ -50,6 +52,7 @@ class AppNotificationItem {
         'source': source,
         'payload': payload,
         'isRead': isRead,
+        'accountName': accountName,
       };
 
   factory AppNotificationItem.fromJson(Map<String, dynamic> json) {
@@ -68,6 +71,7 @@ class AppNotificationItem {
       payload: json['payload'] is Map<String, dynamic>
           ? Map<String, dynamic>.from(json['payload'] as Map)
           : null,
+      accountName: json['accountName']?.toString(),
     );
   }
 }
@@ -163,7 +167,7 @@ class AppNotificationService {
     if (date.isNotEmpty) parts.add('on $date');
 
     return parts.join(', ');
-  }
+  } 
 
   Future<void> _speakIfEnabled(String text) async {
     final speakText = text.trim();
@@ -240,6 +244,17 @@ class AppNotificationService {
 
   Future<void> _handleRemoteMessage(RemoteMessage message) async {
     final data = message.data;
+    final id = data['id']?.toString();
+    if (id != null && id.isNotEmpty) {
+      if (_seenRemoteIds.contains(id)) {
+        if (kDebugMode) {
+          debugPrint('FCM message already seen/processed: $id');
+        }
+        return;
+      }
+      _seenRemoteIds.add(id);
+    }
+
     final title = message.notification?.title ??
         data['title']?.toString() ??
         'Notification';
@@ -249,8 +264,7 @@ class AppNotificationService {
       orElse: () => AppNotificationKind.info,
     );
     final item = AppNotificationItem(
-      id: data['id']?.toString() ??
-          DateTime.now().microsecondsSinceEpoch.toString(),
+      id: id ?? DateTime.now().microsecondsSinceEpoch.toString(),
       title: title,
       body: body,
       kind: kind,
@@ -258,7 +272,12 @@ class AppNotificationService {
           DateTime.now(),
       source: data['source']?.toString(),
       payload: data,
+      accountName: data['accountName']?.toString() ?? data['activeAccountName']?.toString(),
     );
+
+    final currentIds = notifications.value.map((n) => n.id).toSet();
+    if (currentIds.contains(item.id)) return;
+    if (_readIds.contains(item.id)) return;
 
     notifications.value = <AppNotificationItem>[item, ...notifications.value]
         .take(_maxItems)
@@ -389,8 +408,25 @@ class AppNotificationService {
       if (party.isNotEmpty) details.add(party);
       if (primaryDetail.isNotEmpty) details.add(primaryDetail);
       if (secondaryDetail.isNotEmpty) details.add(secondaryDetail);
+
+      final type = entityType.isNotEmpty ? entityType : (payload['voucherType']?.toString().toLowerCase() ?? '');
+      String label = 'Voucher';
+      if (type.contains('sales') || type.contains('bill')) {
+        label = 'Bill';
+      } else if (type.contains('purchase')) {
+        label = 'Purchase';
+      } else if (type.contains('receipt')) {
+        label = 'Receipt';
+      } else if (type.contains('payment')) {
+        label = 'Payment';
+      } else if (type.contains('credit')) {
+        label = 'Credit Note';
+      } else if (type.contains('debit')) {
+        label = 'Debit Note';
+      }
+
       final body = buildDetails([
-        'Bill ${billNo.isNotEmpty ? billNo : 'record'} ${actionWord()}',
+        '$label ${billNo.isNotEmpty ? billNo : 'record'} ${actionWord()}',
         ...details,
       ]);
       return body.isNotEmpty ? body : fallbackBody;
@@ -468,16 +504,19 @@ class AppNotificationService {
   }
 
   String? _collectionForVoucherType(String voucherType) {
-    switch (voucherType) {
-      case 'Sales':
-      case 'Credit Note':
-      case 'Debit Note':
+    final type = voucherType.toLowerCase().trim();
+    switch (type) {
+      case 'sales':
         return 'bills';
-      case 'Purchase':
+      case 'credit note':
+        return 'credit_notes';
+      case 'debit note':
+        return 'debit_notes';
+      case 'purchase':
         return 'purchases';
-      case 'Receipt':
+      case 'receipt':
         return 'receipts';
-      case 'Payment':
+      case 'payment':
         return 'payments';
       default:
         return null;
@@ -600,6 +639,7 @@ class AppNotificationService {
             .whereType<Map<String, dynamic>>()
             .map((entry) {
               final item = AppNotificationItem.fromJson(entry);
+              _seenRemoteIds.add(item.id);
               return AppNotificationItem(
                 id: item.id,
                 title: item.title,
@@ -609,6 +649,7 @@ class AppNotificationService {
                 source: item.source,
                 payload: item.payload,
                 isRead: _readIds.contains(item.id) || item.isRead,
+                accountName: item.accountName,
               );
             })
             .toList();
@@ -718,8 +759,21 @@ class AppNotificationService {
     required String body,
     String? source,
     Map<String, dynamic>? payload,
+    String? accountName,
   }) async {
     await initialize();
+    final prefs = await SharedPreferences.getInstance();
+    final resolvedAccountName = accountName ?? prefs.getString('activeAccountName') ?? '';
+
+    String prefixedTitle = title;
+    if (resolvedAccountName.isNotEmpty) {
+      final prefix1 = '$resolvedAccountName:';
+      final prefix2 = '[$resolvedAccountName]';
+      if (!title.trim().startsWith(prefix1) && !title.trim().startsWith(prefix2)) {
+        prefixedTitle = '$resolvedAccountName: $title';
+      }
+    }
+
     final resolvedBody = _buildProfessionalBody(
       kind: kind,
       fallbackBody: body,
@@ -728,12 +782,13 @@ class AppNotificationService {
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     final item = AppNotificationItem(
       id: id,
-      title: title,
+      title: prefixedTitle,
       body: resolvedBody,
       kind: kind,
       createdAt: DateTime.now(),
       source: source,
       payload: payload,
+      accountName: resolvedAccountName,
     );
 
     notifications.value = <AppNotificationItem>[item, ...notifications.value]

@@ -3,6 +3,7 @@ import 'package:e_akshar/pages/vouchers.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -10,7 +11,6 @@ import 'package:printing/printing.dart';
 import 'package:path/path.dart' as p;
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:intl/intl.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:io';
@@ -19,6 +19,10 @@ import 'package:flutter/services.dart';
 import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:http/http.dart' as http;
 import 'package:e_akshar/pages/add_voucher.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
+
 
 class AccountLedger extends StatefulWidget {
   final void Function(
@@ -48,6 +52,8 @@ class _AccountLedgerState extends State<AccountLedger> {
   String _selectedLedgerId = '';
   String _selectedLedgerName = '';
   List<Map<String, dynamic>> _ledgers = [];
+  Offset _tapPosition = Offset.zero;
+
   List<Map<String, dynamic>> _transactions = [];
   Map<String, dynamic>? _voucher;
   late FocusNode _ledgerSearchFocusNode;
@@ -64,9 +70,28 @@ class _AccountLedgerState extends State<AccountLedger> {
   DateTime? _filterEndDate;
   List<Map<String, dynamic>> _filteredTransactions = [];
   bool _autoActionTriggered = false;
-  bool _sortAscending = false;
+  bool _sortAscending = true;
   final NumberFormat _amountFormatter = NumberFormat('#,##,##0.00', 'en_IN');
+    static const String _defaultAccountId = 'akshar_depo';
 
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+  FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    if (_accountId != accountId) {
+      setState(() {
+        _accountId = accountId;
+      });
+    }
+  }
   @override
   void initState() {
     super.initState();
@@ -87,6 +112,8 @@ class _AccountLedgerState extends State<AccountLedger> {
       _isLoading = !(_isLedgerLoaded && _isTransactionsLoaded);
     });
   }
+
+  
 
   String _formatAmount(double amount) {
     return _amountFormatter.format(amount);
@@ -795,7 +822,7 @@ class _AccountLedgerState extends State<AccountLedger> {
   Future<void> _loadLedgers() async {
     try {
       final snapshot =
-          await FirebaseFirestore.instance.collection('ledgers').get();
+          await _accountCollection('ledgers').get();
 
       final ledgers = snapshot.docs.map((doc) {
         final data = doc.data();
@@ -837,27 +864,36 @@ class _AccountLedgerState extends State<AccountLedger> {
       double totalSales = 0;
 
       // Fetch bills (Debit transactions)
-      final billsSnapshot = await FirebaseFirestore.instance
-          .collection('bills')
+      final billsSnapshot = await _accountCollection('bills')
           .where('clientName', isEqualTo: _selectedLedgerName)
+          .orderBy('date', descending: false)
           .get();
 
       // Fetch receipts (Credit transactions)
-      final receiptsSnapshot = await FirebaseFirestore.instance
-          .collection('receipts')
+      final receiptsSnapshot = await _accountCollection('receipts')
           .where('clientName', isEqualTo: _selectedLedgerName)
+          .orderBy('date', descending: false)
           .get();
 
       // Fetch purchases (Credit transactions)
-      final purchasesSnapshot = await FirebaseFirestore.instance
-          .collection('purchases')
+      final purchasesSnapshot = await _accountCollection('purchases')
           .where('clientName', isEqualTo: _selectedLedgerName)
+          .orderBy('date', descending: false)
           .get();
 
       // Fetch payments (Debit transactions)
-      final paymentsSnapshot = await FirebaseFirestore.instance
-          .collection('payments')
+      final paymentsSnapshot = await _accountCollection('payments')
           .where('clientName', isEqualTo: _selectedLedgerName)
+          .orderBy('date', descending: false)
+          .get();
+
+      final debitNotesSnapshot = await _accountCollection('debit_notes')
+          .where('clientName', isEqualTo: _selectedLedgerName)
+          .orderBy('date', descending: false)
+          .get();
+      final creditNotesSnapshot = await _accountCollection('credit_notes')
+          .where('clientName', isEqualTo: _selectedLedgerName)
+          .orderBy('date', descending: false)
           .get();
 
       final allEntries = <Map<String, dynamic>>[];
@@ -972,8 +1008,8 @@ class _AccountLedgerState extends State<AccountLedger> {
         });
       }
 
-      // Sort by date
-      allEntries.sort((b, a) =>
+      // Sort by date (ascending for running balance calculation)
+      allEntries.sort((a, b) =>
           (a['sortDate'] as DateTime).compareTo(b['sortDate'] as DateTime));
 
       // Calculate running balance
@@ -984,6 +1020,12 @@ class _AccountLedgerState extends State<AccountLedger> {
           ...entry,
           'balance': runningBalance,
         });
+      }
+
+      // If user selected descending, reverse the display order (running balances remain correct)
+      if (!_sortAscending) {
+        transactions.sort((b, a) =>
+            (a['sortDate'] as DateTime).compareTo(b['sortDate'] as DateTime));
       }
 
       setState(() {
@@ -1263,6 +1305,8 @@ class _AccountLedgerState extends State<AccountLedger> {
           '',
     };
   }
+
+ 
 
   Future<String?> _savePdfLocally(pw.Document pdf) async {
     try {
@@ -1983,6 +2027,9 @@ class _AccountLedgerState extends State<AccountLedger> {
                 vType.contains(_ledgerSearchQuery);
           }).toList();
 
+            final ScrollController localScrollController = ScrollController();
+
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
@@ -2111,13 +2158,15 @@ class _AccountLedgerState extends State<AccountLedger> {
         ],
       ),
       body: _isLoading
-          ? Center(
-              child: JumpingDots(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                numberOfDots: 4,
-                innerPadding: 4,
-              ),
+          ?  ListView.builder(
+              padding: const EdgeInsets.only(top: 20),
+              controller: localScrollController,
+              itemCount: 8,
+              itemBuilder: (context, index) {
+                return ShimmerCard();
+              },
             )
+          
           : Column(
               children: [
                 _buildLedgerDetailsCard(),
@@ -2176,7 +2225,6 @@ class _AccountLedgerState extends State<AccountLedger> {
                           ),
                           child: Column(
                             children: [
-                              // Row(
                               //   mainAxisAlignment:
                               //       MainAxisAlignment.spaceBetween,
                               //   children: [
@@ -2254,6 +2302,71 @@ class _AccountLedgerState extends State<AccountLedger> {
             ),
     );
   }
+
+  Future<void> _showVoucherActionMenu(
+  BuildContext context,
+  Offset globalPosition,
+  String docId,
+  Map<String, dynamic> voucher,
+) async {
+  final selected = await showMenu<String>(
+    context: context,
+    position: RelativeRect.fromLTRB(
+      globalPosition.dx,
+      globalPosition.dy,
+      globalPosition.dx,
+      globalPosition.dy,
+    ),
+    elevation: 8,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    items: [
+      PopupMenuItem<String>(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        enabled: false,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: Icon(Iconsax.send_1, color: Theme.of(context).iconTheme.color),
+              tooltip: 'Share',
+              onPressed: () => Navigator.of(context).pop('share'),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              icon: Icon(Iconsax.edit_2, color: Theme.of(context).iconTheme.color),
+              tooltip: 'Edit',
+              onPressed: () => Navigator.of(context).pop('edit'),
+            ),
+            
+          ],
+        ),
+      ),
+    ],
+  );
+
+  if (selected == null) return;
+
+  final voucherNo = voucher['billNo']?.toString() ??
+      voucher['paymentNo']?.toString() ??
+      voucher['receiptNo']?.toString() ??
+      voucher['purchaseNo']?.toString() ??
+      voucher['crNoteNo']?.toString() ??
+      voucher['dbNoteNo']?.toString() ??
+      'N/A';
+
+  final collection = voucher['collection']?.toString() ?? 'bills';
+
+  switch (selected) {
+    case 'share':
+      await _shareVoucher(docId, voucher);
+      break;
+    case 'edit':
+      _editVoucher(docId, voucher);
+      break;
+    
+  }
+}
+ 
 
   void _sortTransactions() {
     setState(() {
@@ -2406,7 +2519,12 @@ class _AccountLedgerState extends State<AccountLedger> {
       elevation: 3,
       borderRadius: BorderRadius.circular(0),
       shadowColor: Colors.transparent,
-      child: Container(
+      
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (details) => _tapPosition = details.globalPosition,
+        child: 
+      Container(
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
           borderRadius: BorderRadius.circular(0),
@@ -2536,7 +2654,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                       pdfUrl: pdfUrl,
                       title: 'Voucher $voucherNo',
                       docId: docId,
-                      voucherData: Map<String, dynamic>.from(transaction),
+                      voucherData: _resolveVoucherData(transaction),
                     ),
                   ),
                 );
@@ -2548,9 +2666,26 @@ class _AccountLedgerState extends State<AccountLedger> {
                 type: SnackBarType.warning,
               );
             }
-          },
+           },
+             onLongPress: () {
+              if (docId!.isNotEmpty) {
+                _showVoucherActionMenu(
+                  context,
+                  _tapPosition,
+                  docId,
+                  transaction,
+                );
+              } else {
+                CustomSnackBar.show(
+                  context,
+                  message: 'Cannot show menu: missing document id',
+                  type: SnackBarType.warning,
+                );
+              }
+            },
+         
         ),
-      ),
+      ),),
     );
 
     return Container(
@@ -2569,50 +2704,7 @@ class _AccountLedgerState extends State<AccountLedger> {
               ),
             ),
           ),
-          Dismissible(
-            key: Key(docId),
-            background: Container(
-              color: Theme.of(context).cardColor.withAlpha(200),
-              alignment: Alignment.centerLeft,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Icon(Iconsax.send_1,
-                      color: Theme.of(context).iconTheme.color?.withAlpha(200),
-                      size: 24),
-                ],
-              ),
-            ),
-            secondaryBackground: Container(
-              color: Theme.of(context).cardColor.withAlpha(200),
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Icon(Iconsax.edit_2,
-                      color: Theme.of(context).iconTheme.color?.withAlpha(200),
-                      size: 24),
-                  const SizedBox(width: 8),
-                ],
-              ),
-            ),
-            confirmDismiss: (direction) async {
-              if (direction == DismissDirection.startToEnd) {
-                // Left swipe - Share
-                _shareVoucher(docId, transaction);
-                return false;
-              } else if (direction == DismissDirection.endToStart) {
-                // Right swipe - Edit
-                _editVoucher(docId, transaction);
-                return false;
-              }
-              return false;
-            },
-            child: cardContent,
-          ),
-        ],
+       cardContent ],
       ),
     );
   }

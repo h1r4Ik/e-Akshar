@@ -6,6 +6,9 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
 
 class MultipleLedgerScreen extends StatefulWidget {
   final String? initialLedgerId;
@@ -33,6 +36,16 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
   VoidCallback? _mobileRebuildCallback;
   bool _ledgerDataLoaded = false;
   Map<String, dynamic>? _loadedLedgerData;
+  static const String _defaultAccountId = 'akshar_depo';
+
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+      FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
 
   // Form controllers
   final TextEditingController nameController = TextEditingController();
@@ -55,6 +68,17 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
   final TextEditingController openingBalanceController =
       TextEditingController();
   String? selectedParentFolder;
+
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    if (_accountId != accountId) {
+      setState(() {
+        _accountId = accountId;
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -118,8 +142,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
 
   Future<void> _loadLedgerForEdit() async {
     if (selectedLedgerId == null) return;
-    final doc = await FirebaseFirestore.instance
-        .collection('ledgers')
+    final doc = await _accountCollection('ledgers')
         .doc(selectedLedgerId)
         .get();
     if (!doc.exists) return;
@@ -203,8 +226,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
       case RightPaneMode.details:
         if (selectedLedgerId == null) return _emptyState();
         return StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('ledgers')
+          stream: _accountCollection('ledgers')
               .doc(selectedLedgerId)
               .snapshots(),
           builder: (context, snapshot) {
@@ -303,8 +325,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
           const SizedBox(height: 20),
           StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('groups')
+            stream: _accountCollection('groups')
                 .where('category', isEqualTo: 'multiple')
                 .snapshots(),
             builder: (context, snapshot) {
@@ -596,8 +617,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                       // Groups List
                       Expanded(
                         child: StreamBuilder<QuerySnapshot>(
-                          stream: FirebaseFirestore.instance
-                              .collection('groups')
+                          stream: _accountCollection('groups')
                               .where('category', isEqualTo: 'multiple')
                               .snapshots(),
                           builder: (context, snapshot) {
@@ -622,6 +642,10 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                                     SizedBox(height: 16),
                                     Text('No groups found',
                                         style: TextStyle(color: Colors.grey)),
+                                     Text('Create a group to manage your ledgers',
+                                        style: TextStyle(color: Colors.grey)),
+                                  
+                                  
                                   ],
                                 ),
                               );
@@ -965,8 +989,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
       if (isEdit && selectedLedgerId != null) {
           final previousData = _loadedLedgerData ?? <String, dynamic>{};
           final changedField = _changedLedgerField(previousData, ledgerData);
-        await FirebaseFirestore.instance
-            .collection('ledgers')
+            await _accountCollection('ledgers')
             .doc(selectedLedgerId)
             .update(ledgerData);
         await AppNotificationService.instance.record(
@@ -992,7 +1015,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
         );
         return;
       } else {
-        final docRef = await FirebaseFirestore.instance.collection('ledgers').add(ledgerData);
+        final docRef = await _accountCollection('ledgers').add(ledgerData);
         await AppNotificationService.instance.record(
           kind: AppNotificationKind.created,
           title: 'Ledger created',
@@ -1058,8 +1081,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                         ),
                       )
                     : StreamBuilder<QuerySnapshot>(
-                        stream: FirebaseFirestore.instance
-                            .collection('ledgers')
+                        stream: _accountCollection('ledgers')
                             .where('groupPath',
                                 arrayContains: selectedGroupName)
                             .snapshots(),
@@ -1080,7 +1102,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Iconsax.folder_2,
+                                  Icon(Iconsax.profile_2user,
                                       size: 48, color: Colors.grey),
                                   SizedBox(height: 16),
                                   Text('No ledgers found',
@@ -1235,8 +1257,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
 
     if (confirm == true) {
       try {
-        await FirebaseFirestore.instance
-            .collection('ledgers')
+        await _accountCollection('ledgers')
             .doc(ledgerId)
             .delete();
         await AppNotificationService.instance.record(
@@ -1267,8 +1288,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
   Future<List<String>> _buildGroupPath(String parentGroupName) async {
     if (parentGroupName.isEmpty) return [];
 
-    final q = await FirebaseFirestore.instance
-        .collection('groups')
+    final q = await _accountCollection('groups')
         .where('name', isEqualTo: parentGroupName)
         .where('category', isEqualTo: 'multiple')
         .limit(1)

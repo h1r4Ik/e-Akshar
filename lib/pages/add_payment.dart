@@ -13,6 +13,10 @@ import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:iconsax/iconsax.dart';
 import 'dart:ui';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
+
 
 class AddPayment extends StatefulWidget {
   final String? paymentId;
@@ -42,7 +46,40 @@ class _AddPaymentState extends State<AddPayment>
   final _clientCityController = TextEditingController();
   final _clientStateController = TextEditingController();
   final _clientCPSController = TextEditingController();
+  static const String _defaultAccountId = 'akshar_depo';
 
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+  FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+
+  void _handleAccountSwitch(String accountId) {
+    if (_accountId == accountId) return;
+    setState(() {
+      _accountId = accountId;
+      _ledgers = [];
+      _pendingBills = [];
+      _isLoadingClients = true;
+      _isLoadingBills = false;
+      _selectedLedgerId = '';
+      _selectedBillId = '';
+      billAmount = '0';
+      _ledgerOutstandingBalance = 0;
+      _autocompleteController?.dispose();
+      _autocompleteController = null;
+      _paymentScreenshotFile = null;
+      _paymentScreenshotUrl = null;
+    });
+    _loadLedgers().then((_) {
+      if (mounted) {
+        _getNextVoucherNumber();
+      }
+    });
+  }
   bool _isGeneratingPdf = false;
   bool _isUploadingScreenshot = false;
   late final AnimationController _generateBorderController;
@@ -71,7 +108,7 @@ class _AddPaymentState extends State<AddPayment>
   double _ledgerOutstandingBalance = 0;
   File? _paymentScreenshotFile;
   String? _paymentScreenshotUrl;
-
+  String accountName = '';
   bool get isEditMode => widget.paymentId != null;
 
   double _asDouble(dynamic value) {
@@ -81,9 +118,35 @@ class _AddPaymentState extends State<AddPayment>
     return 0.0;
   }
 
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    _handleAccountSwitch(accountId);
+      final accountProvider = context.watch<AccountProvider>();
+    final activeAccount = accountProvider.activeAccountData;
+    final resolvedName = activeAccount?['name']?.toString() ??
+        activeAccount?['displayName']?.toString() ??
+        activeAccount?['id']?.toString() ??
+        '';
+    if (_accountId != accountId || accountName != resolvedName) {
+      setState(() {
+        _accountId = accountId;
+        accountName = resolvedName;
+      });
+    }
+  }
   @override
   void initState() {
     super.initState();
+    final accountProvider = Provider.of<AccountProvider>(context, listen: false);
+    _accountId = accountProvider.activeAccountId;
+    final activeAccount = accountProvider.activeAccountData;
+    accountName = activeAccount?['name']?.toString() ??
+        activeAccount?['displayName']?.toString() ??
+        activeAccount?['id']?.toString() ??
+        '';
+
     _generateBorderController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1000),
@@ -207,7 +270,7 @@ String _formatUpdatedAt() {
   Future<void> _loadLedgers() async {
     try {
       final snapshot =
-          await FirebaseFirestore.instance.collection('ledgers').get();
+          await _accountCollection('ledgers').get();
 
       setState(() {
         _ledgers = snapshot.docs.map((doc) {
@@ -239,8 +302,7 @@ String _formatUpdatedAt() {
   Future<void> _getNextVoucherNumber() async {
     try {
       // Get the highest bill number for this voucher type
-      final snapshot = await FirebaseFirestore.instance
-          .collection('payments')
+      final snapshot = await _accountCollection('payments')
           .where('voucherType', isEqualTo: 'Payment')
           .orderBy('paymentNo', descending: true)
           .limit(1)
@@ -281,8 +343,7 @@ String _formatUpdatedAt() {
   //  CHECK FOR DUPLICATE VOUCHER NUMBERS
   Future<bool> _isDuplicateVoucherNumber(String paymentNo) async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('payments')
+      final snapshot = await _accountCollection('payments')
           .where('paymentNo', isEqualTo: paymentNo)
           .get();
 
@@ -328,13 +389,11 @@ String _formatUpdatedAt() {
         return;
       }
 
-      final purchasesSnapshot = await FirebaseFirestore.instance
-          .collection('purchases')
+      final purchasesSnapshot = await _accountCollection('purchases')
           .where('clientName', isEqualTo: ledgerName)
           .get();
 
-      final paymentsSnapshot = await FirebaseFirestore.instance
-          .collection('payments')
+      final paymentsSnapshot = await _accountCollection('payments')
           .where('clientName', isEqualTo: ledgerName)
           .get();
 
@@ -413,10 +472,7 @@ String _formatUpdatedAt() {
           }
 
           if (selectedPurchase == null) {
-            final doc = await FirebaseFirestore.instance
-                .collection('purchases')
-                .doc(_selectedBillId)
-                .get();
+            final doc = await _accountCollection('purchases').doc(_selectedBillId).get();
             if (doc.exists) {
               selectedPurchase = doc.data();
             }
@@ -621,14 +677,11 @@ String _formatUpdatedAt() {
       }
 
       if (isEditMode) {
-        await FirebaseFirestore.instance
-            .collection('payments')
-            .doc(widget.paymentId)
-            .update(paymentData);
+        await _accountCollection('payments').doc(widget.paymentId).update(paymentData);
         await AppNotificationService.instance.record(
           kind: AppNotificationKind.updated,
-          title: 'Payment updated',
-          body: 'Payment ${paymentData['paymentNo']} was updated successfully.',
+          title: '$accountName: Payment ${paymentData['paymentNo']} updated',
+          body: ' Payment ${paymentData['paymentNo']} was updated successfully.',
           source: 'Payment Voucher',
           payload: {
             'module': 'voucher',
@@ -645,10 +698,10 @@ String _formatUpdatedAt() {
         );
       } else {
         paymentData['createdAt'] = DateTime.now();
-        final docRef = await FirebaseFirestore.instance.collection('payments').add(paymentData);
+        final docRef = await _accountCollection('payments').add(paymentData);
         await AppNotificationService.instance.record(
           kind: AppNotificationKind.created,
-          title: 'Payment created',
+          title: '$accountName: Payment ${paymentData['paymentNo']} created',
           body: 'Payment ${paymentData['paymentNo']} was created successfully.',
           source: 'Payment Voucher',
           payload: {
@@ -1725,13 +1778,13 @@ String _formatUpdatedAt() {
                         GestureDetector(
                           onTap: _pickPaymentScreenshot,
                           child: Container(
-                              color: Theme.of(context).colorScheme.secondary.withAlpha(60),
 
                             padding: const EdgeInsets.symmetric(
                               horizontal:50,vertical: 10,
                             ),
                             decoration: BoxDecoration(
-                              
+                                                            color: Theme.of(context).colorScheme.secondary.withAlpha(60),
+
                               border: Border.all(
                                 width: 1,
                                 color: Theme.of(context)
@@ -1750,7 +1803,7 @@ String _formatUpdatedAt() {
                                     Theme.of(context).colorScheme.onSurface,
                                 
                               ),
-                            
+                              textAlign: TextAlign.center,
                             ),
                           
                         ),
@@ -1765,30 +1818,7 @@ String _formatUpdatedAt() {
                             }
                             _savePayment();
                           },
-                          child: AnimatedBuilder(
-                            animation: _generateBorderController,
-                            builder: (context, _) {
-                              final isLoading =
-                                  _isUploadingScreenshot || _isGeneratingPdf;
-                              final borderColor = isLoading
-                                  ?  Theme.of(context)
-                                      .colorScheme
-                                      .onSurface
-                                      .withOpacity(0.2)
-                                  : Theme.of(context)
-                                      .secondaryHeaderColor;
-
-                              return CustomPaint(
-                                foregroundPainter: isLoading
-                                    ? _MovingBorderPainter(
-                                        progress:
-                                            _generateBorderController.value,
-                                        color: Theme.of(context)
-                                            .colorScheme.secondary,
-                                        borderRadius: 10,
-                                      )
-                                    : null,
-                                child: Container(
+                         child: Container(
                                   
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 10,
@@ -1798,53 +1828,42 @@ String _formatUpdatedAt() {
 
                                     border: Border.all(
                                       width:1,
-                                      color: borderColor,
-                                    ),
+                                   color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withOpacity(0.6), ),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Row(
                                     mainAxisAlignment:
                                         MainAxisAlignment.center,
                                     children: [
-                                      Builder(builder: (context) {
-                                        final displayText = isLoading
-                                            ? _loadingPhrases[(_loadingTextController
-                                                        .value *
-                                                    _loadingPhrases.length)
-                                                .floor() %
-                                            _loadingPhrases.length]
-                                            : 'Generate';
-
-                                        return Text(
-                                          displayText,
+                                      
+                                       Text(
+                                          'Generate',
                                           style: TextStyle(
                                             fontSize: 15,
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .onSurface,
-                                            fontWeight: isLoading
-                                                ? FontWeight.w600
-                                                : FontWeight.normal,
+                                            fontWeight:  FontWeight.normal,
                                           ),
-                                        );
-                                      }),
+                                        ),
+                                      
                                     ],
                                   ),
                                 ),
-                              );
-                            },
+                              ),
+                            
                           ),
-                        ),),
-                      ],
+                        ],),),
+                      
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
+          ),);
   }
 
   //  HELPER: Build TextField

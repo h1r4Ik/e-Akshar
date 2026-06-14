@@ -331,15 +331,48 @@ class _Notificationtate extends State<Notifications> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                                      
-                        if (item.source != null)
-                          Text(
-                            item.source!,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontSize: 13),
-                          ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (item.source != null) ...[
+                                  Text(
+                                    item.source!,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                if (item.accountName != null && item.accountName!.isNotEmpty)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).primaryColor.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: Theme.of(context).primaryColor.withValues(alpha: 0.15),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      item.accountName!,
+                                      style: TextStyle(
+                                        color: Theme.of(context).primaryColor,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.3,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
                             Text(
                               DateFormat('dd MMM, hh:mm a')
                                   .format(item.createdAt),

@@ -6,10 +6,58 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'dart:io';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
 
 class ReceiptPdfService {
+    static const Map<String, String> _defaultBranding = {
+    'name': 'Akshar Depo',
+    'gstin': '24APMPM3119F1Z2',
+    'contactNo': 'Pranav - 9879929270',
+    'phone': 'Aakash - 9408890989',
+    'address':
+        'F-135, Sumel-11, Opp. Namaskar Circle, Shahibaug, Ahmedabad-380004.',
+    'bank': 'KOTAK MAHINDRA BANK',
+    'bankAc': '9150233955',
+    'ifsc': 'KKBK0000827',
+  };
+
+    static Map<String, dynamic> _resolvedBranding(Map<String, dynamic> accountBranding) {
+    final Map<String, dynamic> resolved = {};
+    _defaultBranding.forEach((key, defaultValue) {
+      final value = accountBranding[key];
+      resolved[key] = (value != null && value.toString().trim().isNotEmpty)
+          ? value.toString().trim()
+          : defaultValue;
+    });
+    accountBranding.forEach((key, value) {
+      if (!resolved.containsKey(key)) {
+        resolved[key] = value;
+      }
+    });
+    return resolved;
+  }
+
+  static Future<Uint8List?> _loadBrandingLogoBytes(Map<String, dynamic> branding) async {
+    final logoData = branding['logoData'];
+    if (logoData is Uint8List && logoData.isNotEmpty) {
+      return logoData;
+    }
+    
+    try {
+      final data = await rootBundle.load('assets/AksharBill.png');
+      return data.buffer.asUint8List();
+    } catch (e) {
+      return null;
+    }
+  }
+
   // ---------- HEADER (TOP STRIP) ----------
-  static pw.Widget _buildHeader(pw.MemoryImage logoImage) {
+  static pw.Widget _buildHeader(pw.MemoryImage? logoImage, Map<String, dynamic> branding) {
     return pw.Container(
       decoration: pw.BoxDecoration(
         border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -22,7 +70,7 @@ class ReceiptPdfService {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'GSTIN: 24APMPM3119F1Z2',
+                'GSTIN: ${branding['gstin'] ?? '24APMPM3119F1Z2'}',
                 style: pw.TextStyle(
                   fontSize: 11,
                   fontWeight: pw.FontWeight.bold,
@@ -62,9 +110,27 @@ class ReceiptPdfService {
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.center,
             children: [
-              pw.Image(logoImage,
-                  width: 300, height: 100), // Adjust width/height as needed
-            ],
+               if (logoImage != null) ...[
+            pw.SizedBox(height: 6),
+            pw.Row(
+              mainAxisAlignment: pw.MainAxisAlignment.center,
+              children: [
+                pw.Image(logoImage, width: 270, height: 90),
+              ],
+            ),
+          ] else ...[
+            pw.SizedBox(height: 10),
+            pw.Center(
+              child: pw.Text(
+                branding['name'].toString(),
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+            ),
+            pw.SizedBox(height: 10),
+          ], ],
           ),
           // pw.SizedBox(height: 4),
           // pw.Center(
@@ -84,7 +150,7 @@ class ReceiptPdfService {
             ),
             child: pw.Center(
               child: pw.Text(
-                'F-135, Sumel-11, Opp. Namaskar Circle, Shahibaug, Ahmedabad-380004.',
+                branding['address'] ?? 'F-135, Sumel-11, Opp. Namaskar Circle, Shahibaug, Ahmedabad-380004.',
                 style:
                     pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
               ),
@@ -95,9 +161,9 @@ class ReceiptPdfService {
     );
   }
 
-  static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage) {
+  static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage, Map<String, dynamic> branding) {
     return pw.Container(
-      padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+     padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 12),
       decoration: pw.BoxDecoration(
         border: pw.Border.all(width: 1, color: PdfColors.black),
       ),
@@ -368,14 +434,27 @@ class ReceiptPdfService {
     required String remarks,
     required String billRefNo,
     required String billAmount,
+    required Map<String, dynamic> accountBranding,
+    required BuildContext context,
     required  updatedAt,
   }) async {
+       final accountId = Provider.of<AccountProvider>(context, listen: false).activeAccountId;
+      final receiptCollection = FirebaseFirestore.instance
+          .collection('accounts')
+          .doc(accountId)
+          .collection('receipts');
+
+ 
+
     final pdf = pw.Document();
     final formattedAmount =
         double.tryParse(amount)?.toStringAsFixed(2) ?? amount;
-    final logoData = await rootBundle.load('assets/AksharBill.png');
-    final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
-    final PdfPageFormat pageFormat = PdfPageFormat.a4;
+      final branding = _resolvedBranding(accountBranding);
+      final logoBytes = await _loadBrandingLogoBytes(branding);
+      final logoImage = logoBytes == null ? null : pw.MemoryImage(logoBytes);
+
+      final PdfPageFormat pageFormat = PdfPageFormat.a4;
+;
 
     pdf.addPage(
       pw.MultiPage(
@@ -384,7 +463,7 @@ class ReceiptPdfService {
         header: (context) => context.pageNumber == 1
             ? pw.Column(
                 children: [
-                  _buildHeader(logoImage),
+                  _buildHeader(logoImage, branding),
                   pw.Container(
                     margin: const pw.EdgeInsets.only(top: 4),
                     padding: const pw.EdgeInsets.all(8),
@@ -474,7 +553,7 @@ class ReceiptPdfService {
             ],
           ),
           pw.SizedBox(height: 8),
-          _buildTermsAndSign(logoImage),
+          _buildTermsAndSign(logoImage, branding),
         ],
       ),
     );
@@ -486,11 +565,12 @@ class ReceiptPdfService {
     required Uint8List pdfBytes,
     required String receiptNo,
     required String clientName,
+    required String accountId,
   }) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final safeName = clientName.replaceAll(RegExp(r'[^\w\s-]'), '_');
     final fileName = '${safeName}_${receiptNo}_$timestamp.pdf';
-    final ref = FirebaseStorage.instance.ref().child('receipts/$fileName');
+    final ref = FirebaseStorage.instance.ref().child('accounts/$accountId/receipts/$fileName');
 
     await ref.putData(
         pdfBytes, SettableMetadata(contentType: 'application/pdf'));

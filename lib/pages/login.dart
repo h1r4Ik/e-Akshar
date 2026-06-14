@@ -1,4 +1,4 @@
-import 'package:e_akshar/widget/responsive_home.dart';
+import 'package:e_akshar/pages/manage_accounts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:jumping_dot/jumping_dot.dart';
@@ -38,7 +38,9 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const ResponsiveHome()),
+        MaterialPageRoute(
+          builder: (context) => const ManageAccountsPage(entryFlow: true),
+        ),
       );
     } on FirebaseAuthException catch (e) {
       setState(() => _status = e.message ?? 'Authentication failed');
@@ -68,17 +70,11 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color(0xFF0F172A), // Dark slate
-              Color(0xFF1E293B), // Slate
-              Color(0xFF334155), // Light slate
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+        decoration: BoxDecoration(
+         color: Theme.of(context).scaffoldBackgroundColor,
+           
           ),
-        ),
+        
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {

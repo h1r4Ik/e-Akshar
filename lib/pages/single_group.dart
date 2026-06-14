@@ -6,6 +6,9 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
 
 class SingleGroup extends StatefulWidget {
   final bool startWithAdd;
@@ -32,7 +35,16 @@ class _SingleGroupState extends State<SingleGroup> {
   String searchQuery = '';
   bool _showGroupSearch = false;
   late FocusNode _searchFocusNode;
+  static const String _defaultAccountId = 'akshar_depo';
 
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+      FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
   // Form controllers
   final TextEditingController nameController = TextEditingController();
   final TextEditingController descriptionController = TextEditingController();
@@ -40,6 +52,16 @@ class _SingleGroupState extends State<SingleGroup> {
   final TextEditingController parentController = TextEditingController();
   List<String> subGroups = [];
 
+    @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    if (_accountId != accountId) {
+      setState(() {
+        _accountId = accountId;
+      });
+    }
+  }
   @override
   void initState() {
     super.initState();
@@ -57,10 +79,7 @@ class _SingleGroupState extends State<SingleGroup> {
 
     _isLoadingGroupData = true;
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('groups')
-          .doc(groupId)
-          .get();
+      final doc = await _accountCollection('groups').doc(groupId).get();
 
       if (doc.exists && mounted) {
         final data = doc.data()!;
@@ -112,8 +131,7 @@ class _SingleGroupState extends State<SingleGroup> {
       case RightPaneMode.details:
         if (selectedGroupId == null) return _emptyState();
         return StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('groups')
+          stream: _accountCollection('groups')
               .doc(selectedGroupId)
               .snapshots(),
           builder: (context, snapshot) {
@@ -258,7 +276,7 @@ class _SingleGroupState extends State<SingleGroup> {
           ),
           const SizedBox(height: 15),
           StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection('groups').snapshots(),
+            stream: _accountCollection('groups').snapshots(),
             builder: (context, snapshot) {
               final groups = snapshot.data?.docs ?? [];
               final groupNames =
@@ -647,8 +665,7 @@ class _SingleGroupState extends State<SingleGroup> {
                       // Groups List
                       Expanded(
                         child: StreamBuilder<QuerySnapshot>(
-                          stream: FirebaseFirestore.instance
-                              .collection('groups')
+                          stream: _accountCollection('groups')
                               .where('category', isEqualTo: 'multiple')
                               .orderBy('name', descending: false)
                               .snapshots(),
@@ -1020,8 +1037,7 @@ class _SingleGroupState extends State<SingleGroup> {
       if (isEdit && selectedGroupId != null) {
         final previousData = _loadedGroupData ?? <String, dynamic>{};
         final changedGroupField = _changedGroupField(previousData, groupData);
-        await FirebaseFirestore.instance
-            .collection('groups')
+        await _accountCollection('groups')
             .doc(selectedGroupId)
             .update(groupData);
         await AppNotificationService.instance.record(
@@ -1045,14 +1061,12 @@ class _SingleGroupState extends State<SingleGroup> {
           type: SnackBarType.success,
         );
       } else {
-        final docRef = await FirebaseFirestore.instance
-            .collection('groups')
+        final docRef = await _accountCollection('groups')
             .add(groupData);
 
         // If has parent, update parent's subGroups array
         if (parentGroup.isNotEmpty) {
-          final parentQuery = await FirebaseFirestore.instance
-              .collection('groups')
+          final parentQuery = await _accountCollection('groups')
               .where('name', isEqualTo: parentGroup)
               .where('catagory', isEqualTo: 'multiple')
               .get();
@@ -1063,8 +1077,7 @@ class _SingleGroupState extends State<SingleGroup> {
                 List<String>.from(parentDoc.data()['subGroups'] ?? []);
             currentSubGroups.add(docRef.id);
 
-            await FirebaseFirestore.instance
-                .collection('groups')
+            await _accountCollection('groups')
                 .doc(parentDoc.id)
                 .update({'subGroups': currentSubGroups});
           }
@@ -1129,8 +1142,7 @@ class _SingleGroupState extends State<SingleGroup> {
     if (confirm == true) {
       try {
         // Remove from parent's subGroups array first
-        final groupDoc = await FirebaseFirestore.instance
-            .collection('groups')
+        final groupDoc = await _accountCollection('groups')
             .doc(groupId)
             .get();
         if (groupDoc.exists) {
@@ -1138,8 +1150,7 @@ class _SingleGroupState extends State<SingleGroup> {
           final parentGroup = data['parentGroup'];
 
           if (parentGroup != null && parentGroup.isNotEmpty) {
-            final parentQuery = await FirebaseFirestore.instance
-                .collection('groups')
+            final parentQuery = await _accountCollection('groups')
                 .where('name', isEqualTo: parentGroup)
                 .get();
 
@@ -1149,16 +1160,14 @@ class _SingleGroupState extends State<SingleGroup> {
                   List<String>.from(parentDoc.data()['subGroups'] ?? []);
               currentSubGroups.remove(groupId);
 
-              await FirebaseFirestore.instance
-                  .collection('groups')
+              await _accountCollection('groups')
                   .doc(parentDoc.id)
                   .update({'subGroups': currentSubGroups});
             }
           }
         }
 
-        await FirebaseFirestore.instance
-            .collection('groups')
+        await _accountCollection('groups')
             .doc(groupId)
             .delete();
         await AppNotificationService.instance.record(

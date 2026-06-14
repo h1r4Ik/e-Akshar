@@ -50,3 +50,6 @@ android/app/src/main/kotlin/com/example/e_akshar/MainActivity.kt
 android/app/build.gradle.kts
 pubspec.yaml
 pubspec.lock
+
+.env
+

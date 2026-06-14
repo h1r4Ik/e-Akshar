@@ -59,11 +59,11 @@ Future<Map<String, dynamic>?> _fetchVoucherData(
 String _getCollectionName(String voucherType) {
   switch (voucherType) {
     case 'Sales':
-    
-    case 'Credit Note':
-    case 'Debit Note':
       return 'bills';
-
+    case 'Credit Note':
+      return 'credit_notes';
+    case 'Debit Note':
+      return 'debit_notes';
     case 'Purchase':
       return 'purchases';
     case 'Receipt':

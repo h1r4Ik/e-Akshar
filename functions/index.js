@@ -5,6 +5,7 @@ admin.initializeApp();
 
 const db = admin.firestore();
 
+
 async function sendNotificationToAllDevices(payload) {
   const tokensSnapshot = await db
     .collection('notification_devices')

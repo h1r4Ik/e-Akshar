@@ -7,11 +7,18 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/services/debit_credit_note_pdf_service.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
+import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart';
+import 'package:e_akshar/services/app_notification_service.dart';
 
 import 'dart:ui';
 class Product {
   final String id = DateTime.now().microsecondsSinceEpoch.toString() +
       (math.Random().nextInt(10000)).toString();
+  bool isSelected = false;
 
   final TextEditingController descriptionController = TextEditingController();
   final TextEditingController hsnController = TextEditingController();
@@ -60,7 +67,7 @@ class AddCreditNote extends StatefulWidget {
 
 class _AddCreditNoteState extends State<AddCreditNote> {
   final _formKey = GlobalKey<FormState>();
-  final _noteNoController = TextEditingController();
+  final _crNoteNoController = TextEditingController();
   final _dateController = TextEditingController();
   final _billRefController = TextEditingController();
   final _partyController = TextEditingController();
@@ -74,6 +81,14 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   final _clientStateController = TextEditingController();
   final _clientCPSController = TextEditingController();
 
+ final _partyNameController = TextEditingController();
+  final _partyGstinController = TextEditingController();
+  final _partyAddressController = TextEditingController();
+  final _partyCityController = TextEditingController();
+  final _partyPinController = TextEditingController();
+  final _partyStateController = TextEditingController();
+  final _partyCPSController = TextEditingController();
+
   final _totalController = TextEditingController(text: '0');
   final _discountAllController = TextEditingController(text: '0');
   final _discountedAmountController = TextEditingController();
@@ -86,7 +101,127 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   final _igstAmountController = TextEditingController();
   final _roundoffController = TextEditingController(text: '0.00');
   final _grandTotalController = TextEditingController(text: '0');
+    static const String _defaultAccountId = 'akshar_depo';
+  String accountName = '';
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+  FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
 
+  Uint8List? logoData;
+  MemoryImage? voucherLogoImage;
+  String _accountGstin = '';
+  String _accountBank = '';
+  String _accountBankAc = '';
+  String _accountIfsc = '';
+  String _accountName = '';
+  String _accountAddress = '';
+  String _accountContactNo = '';
+  String _accountPhone = '';
+
+  Future<void> _loadBranding(String accountId) async {
+    try {
+      final accountDoc = await FirebaseFirestore.instance
+          .collection('accounts')
+          .doc(accountId)
+          .get();
+      final accountData = accountDoc.data() ?? {};
+      final gstin = (accountData['gstin'] ?? accountData['salesTaxNo'] ?? '')
+          .toString();
+      final bank = (accountData['bank'] ?? '').toString();
+      final bankAc = (accountData['bankAc'] ?? '').toString();
+      final ifsc = (accountData['ifsc'] ?? '').toString();
+      final name = (accountData['name'] ?? accountData['companyName'] ?? '').toString();
+      final address = (accountData['address'] ?? accountData['location'] ?? '').toString();
+      final contactNo = (accountData['contactNo'] ?? accountData['phone'] ?? accountData['mobile'] ?? '').toString();
+      final phone = (accountData['phone'] ?? '').toString();
+      final voucherLogoAsset = (accountData['voucherLogoAsset'] ?? '').toString();
+      final voucherLogoUrl = (accountData['voucherLogoUrl'] ?? '').toString();
+
+      Uint8List? bytes;
+      if (voucherLogoUrl.isNotEmpty) {
+        final response = await http.get(Uri.parse(voucherLogoUrl));
+        if (response.statusCode == 200) {
+          bytes = response.bodyBytes;
+        }
+      } else if (voucherLogoAsset.isNotEmpty) {
+        final data = await rootBundle.load(voucherLogoAsset);
+        bytes = data.buffer.asUint8List();
+      }
+
+      setState(() {
+        _accountGstin = gstin;
+        _accountBank = bank;
+        _accountBankAc = bankAc;
+        _accountIfsc = ifsc;
+        _accountName = name;
+        _accountAddress = address;
+        _accountContactNo = contactNo;
+        _accountPhone = phone;
+
+        if (bytes != null) {
+          logoData = bytes;
+          voucherLogoImage = MemoryImage(bytes);
+        } else {
+          logoData = null;
+          voucherLogoImage = null;
+        }
+      });
+    } catch (e) {
+      debugPrint(' Error loading branding: $e');
+    }
+  }
+
+
+  void _handleAccountSwitch(String accountId) {
+    if (_accountId == accountId) return;
+    setState(() {
+      _accountId = accountId;
+      products = [Product()];
+      _selectedParentFolder = 'Uncategorized';
+      _selectedFormat = 1;
+      _billRefController.clear();
+      _partyController.clear();
+      _clientNameController.clear();
+      _clientGstinController.clear();
+      _clientAddressController.clear();
+      _clientCityController.clear();
+      _clientPinController.clear();
+      _clientStateController.clear();
+      _clientCPSController.clear();
+      _partyNameController.clear();
+      _partyGstinController.clear();
+      _partyAddressController.clear();
+      _partyCityController.clear();
+      _partyPinController.clear();
+      _partyStateController.clear();
+      _partyCPSController.clear();
+    });
+    _getNextNoteNumber();
+    _loadBranding(accountId);
+  }
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    _handleAccountSwitch(accountId);
+      final accountProvider = context.watch<AccountProvider>();
+    final activeAccount = accountProvider.activeAccountData;
+    final resolvedName = activeAccount?['name']?.toString() ??
+        activeAccount?['displayName']?.toString() ??
+        activeAccount?['id']?.toString() ??
+        '';
+    if (_accountId != accountId || accountName != resolvedName) {
+      setState(() {
+        _accountId = accountId;
+        accountName = resolvedName;
+      });
+    }
+  }
   bool _isGeneratingPdf = false;
   List<Product> products = [];
   String _selectedParentFolder = 'Uncategorized';
@@ -117,41 +252,80 @@ class _AddCreditNoteState extends State<AddCreditNote> {
 
   Future<void> _loadBillReference(String billNo) async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('bills')
+      final snapshot = await _accountCollection('bills')
           .where('billNo', isEqualTo: billNo)
           .limit(1)
           .get();
 
       if (snapshot.docs.isNotEmpty) {
         final billData = snapshot.docs.first.data();
-        _populateFromBill(billData);
+        await _populateFromBill(billData);
       }
     } catch (e) {
       debugPrint('Error loading bill reference: $e');
     }
   }
 
-  void _populateFromBill(Map<String, dynamic> billData) {
-    for (final p in products) {
-      p.dispose();
-    }
+  Future<void> _populateFromBill(Map<String, dynamic> billData) async {
+    final oldProducts = products;
     products = [];
 
-    _partyController.text = (billData['party'] ?? '').toString();
-    _clientNameController.text = (billData['clientName'] ?? '').toString();
-    _clientGstinController.text = (billData['clientGstin'] ?? '').toString();
-    _clientAddressController.text = (billData['clientAddress'] ?? '').toString();
-    _clientCityController.text = (billData['clientCity'] ?? '').toString();
-    _clientPinController.text = (billData['clientPin'] ?? '').toString();
-    _clientStateController.text = (billData['clientState'] ?? '').toString();
-    _selectedFormat = billData['billFormat'] ?? 1;
+    String partyRaw = (billData['party'] ?? '').toString();
+    String clientNameRaw = (billData['clientName'] ?? '').toString();
+    String clientGstinRaw = (billData['clientGstin'] ?? '').toString();
+    String clientAddressRaw = (billData['clientAddress'] ?? '').toString();
+      String clientCityRaw = (billData['clientCity'] ?? '').toString();
+    String clientPinRaw = (billData['clientPin'] ?? '').toString();
+    String clientStateRaw = (billData['clientState'] ?? '').toString();
+    String clientCPSRaw = (billData['clientCPS'] ?? '').toString();
+      _selectedParentFolder  = (billData['parentFolder'] ?? 'Uncategorized').toString();
+ _partyController.text = partyRaw;
+    _clientNameController.text = clientNameRaw;
+    _clientGstinController.text = clientGstinRaw;
+    _clientAddressController.text = clientAddressRaw;
+    _clientCityController.text = clientCityRaw;
+    _clientPinController.text = clientPinRaw;
+    _clientStateController.text = clientStateRaw;
+    _clientCPSController.text = clientCPSRaw;
+    // Extract base party name by splitting at '-'
+    String partyName = partyRaw;
+    if (partyRaw.contains('-')) {
+      partyName = partyRaw.split('-')[0].trim();
+    }
+    
+    try {
+      final ledgerQuery = await _accountCollection('ledgers')
+          .where('name', isEqualTo: partyName)
+          .limit(1)
+          .get();
+          
+      if (ledgerQuery.docs.isNotEmpty) {
+        final ledgerData = ledgerQuery.docs.first.data();
+        _partyNameController.text = (ledgerData['name'] ?? '').toString();
+        _partyGstinController.text = (ledgerData['salesTaxNo'] ?? '').toString();
+        _partyAddressController.text = (ledgerData['address'] ?? '').toString();
+        
+        final city = (ledgerData['city'] ?? '').toString();
+        final pin = (ledgerData['pin'] ?? '').toString();
+        final state = (ledgerData['state'] ?? '').toString();
+        
+        _partyCityController.text = city;
+        _partyPinController.text = pin;
+        _partyStateController.text = state;
+        
+        _partyCPSController.text = _formatCityPinState(
+          city: city,
+          pin: pin,
+          state: state,
+        );
+      } else {
+        debugPrint('No ledger found for party: $partyName');
+      }
+    } catch (e) {
+      debugPrint('Error fetching ledger details: $e');
+    }
 
-    _clientCPSController.text = _formatCityPinState(
-      city: (billData['clientCity'] ?? '').toString(),
-      pin: (billData['clientPin'] ?? '').toString(),
-      state: (billData['clientState'] ?? '').toString(),
-    );
+    _selectedFormat = billData['billFormat'] ?? 1;
 
     final list = billData['products'];
     if (list is List) {
@@ -164,6 +338,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
         p.rateController.text = (productData['rate'] ?? '0').toString();
         p.discountIntController.text = (productData['discountInt'] ?? '0').toString();
         p.amountController.text = (productData['amount'] ?? '0').toString();
+        p.discountIntController.text = (productData['discountInt'] ?? '0').toString();
         products.add(p);
         _setupProductListeners(p);
       }
@@ -175,9 +350,13 @@ class _AddCreditNoteState extends State<AddCreditNote> {
       _setupProductListeners(p);
     }
 
+    _calculateTotal();
+    if (mounted) setState(() {});
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _calculateTotal();
-      if (mounted) setState(() {});
+      for (final p in oldProducts) {
+        p.dispose();
+      }
     });
   }
 
@@ -230,7 +409,9 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   void _calculateTotal() {
     double totalAmount = 0;
     for (final p in products) {
-      totalAmount += double.tryParse(p.amountController.text) ?? 0;
+      if (p.isSelected) {
+        totalAmount += double.tryParse(p.amountController.text) ?? 0;
+      }
     }
 
     _totalController.text = totalAmount.toStringAsFixed(2);
@@ -285,39 +466,65 @@ class _AddCreditNoteState extends State<AddCreditNote> {
 
   Future<void> _getNextNoteNumber() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('credit_notes')
-          .orderBy('noteNo', descending: true)
+      final snapshot = await _accountCollection('credit_notes')
+          .orderBy('crNoteNo', descending: true)
           .limit(1)
           .get();
 
       int nextNumber = 1;
       if (snapshot.docs.isNotEmpty) {
         final lastNote = snapshot.docs.first.data();
-        final lastNo = int.tryParse((lastNote['noteNo'] ?? '0').toString()) ?? 0;
+        final lastNo = int.tryParse((lastNote['crNoteNo'] ?? '0').toString()) ?? 0;
         nextNumber = lastNo + 1;
+      
       }
 
       if (mounted) {
         setState(() {
-          _noteNoController.text = nextNumber.toString().padLeft(3, '0');
+          _crNoteNoController.text = nextNumber.toString().padLeft(3, '0');
         });
       }
+
     } catch (e) {
       debugPrint('Error getting next note number: $e');
     }
   }
 
   void _loadNoteData(Map<String, dynamic> data) {
-    _noteNoController.text = (data['noteNo'] ?? '').toString();
+    _crNoteNoController.text = (data['crNoteNo'] ?? '').toString();
+    print('Loading note data for note number: ${_crNoteNoController.text}'); // Debug print
     _dateController.text = (data['date'] ?? '').toString();
     _billRefController.text = (data['billRef'] ?? '').toString();
     _reasonController.text = (data['reason'] ?? '').toString();
     _partyController.text = (data['party'] ?? '').toString();
     
-    for (final p in products) {
-      p.dispose();
-    }
+    _clientNameController.text = (data['clientName'] ?? '').toString();
+    _clientGstinController.text = (data['clientGstin'] ?? '').toString();
+    _clientAddressController.text = (data['clientAddress'] ?? '').toString();
+    _clientCPSController.text = (data['clientCPS'] ?? '').toString();
+    _selectedParentFolder = (data['parentFolder']).toString();
+ 
+    _partyNameController.text = (data['partyName'] ?? '').toString();
+    _partyGstinController.text = (data['partyGstin'] ?? '').toString();
+    _partyAddressController.text = (data['partyAddress'] ?? '').toString();
+    _partyCPSController.text = (data['partyCPS'] ?? '').toString();
+
+    _discountAllController.text = (data['discount'] ?? '0').toString();
+    _discountedAmountController.text = (data['discountAmount'] ?? '0').toString();
+    _taxableAmountController.text = (data['taxableAmount'] ?? '0').toString();
+    _sgstAmountController.text = (data['sgstAmount'] ?? '0').toString();
+    _cgstAmountController.text = (data['cgstAmount'] ?? '0').toString();
+    _igstAmountController.text = (data['igstAmount'] ?? '0').toString();
+    _sgstController.text = (data['sgst'] ?? '2.5').toString();
+    _cgstController.text = (data['cgst'] ?? '2.5').toString();
+    _igstController.text = (data['igst'] ?? '0').toString();
+
+    _totalController.text = (data['total'] ?? '0').toString();
+    final roundoffValue = double.tryParse((data['roundOff'] ?? '0').toString()) ?? 0;
+    _roundoffController.text = roundoffValue.toStringAsFixed(2);
+    _grandTotalController.text = (data['grandTotal'] ?? '0').toString();
+    
+    final oldProducts = products;
     products = [];
 
     final list = data['products'];
@@ -343,13 +550,19 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     }
 
     _calculateTotal();
+    if (mounted) setState(() {});
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final p in oldProducts) {
+        p.dispose();
+      }
+    });
   }
 
-  Future<bool> _isDuplicateNoteNumber(String noteNo) async {
+  Future<bool> _isDuplicateNoteNumber(String crNoteNo) async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('credit_notes')
-          .where('noteNo', isEqualTo: noteNo)
+      final snapshot = await _accountCollection('credit_notes')
+          .where('crNoteNo', isEqualTo: crNoteNo)
           .get();
 
       if (isEditMode && widget.noteId != null) {
@@ -377,12 +590,12 @@ class _AddCreditNoteState extends State<AddCreditNote> {
       return;
     }
 
-    final isDuplicate = await _isDuplicateNoteNumber(_noteNoController.text);
+    final isDuplicate = await _isDuplicateNoteNumber(_crNoteNoController.text);
     if (isDuplicate) {
       if (mounted) {
         CustomSnackBar.show(
           context,
-          message: 'Credit Note number ${_noteNoController.text} already exists!',
+          message: 'Credit Note number ${_crNoteNoController.text} already exists!',
           type: SnackBarType.error,
         );
       }
@@ -392,8 +605,9 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     final nonEmptyProducts = products
         .where(
           (p) =>
-              p.descriptionController.text.trim().isNotEmpty ||
-              p.qtyController.text.trim().isNotEmpty,
+              p.isSelected &&
+              (p.descriptionController.text.trim().isNotEmpty ||
+              p.qtyController.text.trim().isNotEmpty),
         )
         .toList();
 
@@ -403,14 +617,20 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     try {
       await DebitCreditNotePdfService.generateAndSaveNote(
         noteType: NoteType.creditNote,
-        noteNo: _noteNoController.text,
+        crNoteNo: _crNoteNoController.text,
         date: _dateController.text,
         billRef: _billRefController.text,
-        reason: '',
+        reason: _reasonController.text,
         clientName: _clientNameController.text,
         clientGstin: _clientGstinController.text,
         clientAddress: _clientAddressController.text,
         clientCPS: _clientCPSController.text,
+         party: _partyController.text,
+        partyName:_partyNameController.text,
+        partyGstin: _partyGstinController.text,
+        partyAddress: _partyAddressController.text,
+        parentFolder: _selectedParentFolder,
+        partyCPS: _partyCPSController.text,
         products: productList,
         discount: _discountAllController.text,
         discountAmount: _discountedAmountController.text,
@@ -426,59 +646,25 @@ class _AddCreditNoteState extends State<AddCreditNote> {
         grandTotal: _grandTotalController.text,
         context: context,
         existingNoteId: widget.noteId,
+        accountId: _accountId,
+         accountBranding: {
+          'logoData': logoData,
+          'logoAsset': voucherLogoImage,
+          'gstin': _accountGstin,
+          'bank': _accountBank,
+          'bankAc': _accountBankAc,
+          'ifsc': _accountIfsc,
+          'name': _accountName,
+          'address': _accountAddress,
+          'contactNo': _accountContactNo,
+          'phone': _accountPhone,
+         
+        }
       );
 
       if (!mounted) return;
 
-      final creditNoteData = {
-        'noteNo': _noteNoController.text,
-        'date': _dateController.text,
-        'billRef': _billRefController.text,
-        'reason': _reasonController.text,
-        'party': _partyController.text,
-        'clientName': _clientNameController.text,
-        'clientGstin': _clientGstinController.text,
-        'clientAddress': _clientAddressController.text,
-        'clientCity': _clientCityController.text,
-        'clientPin': _clientPinController.text,
-        'clientState': _clientStateController.text,
-        'products': productList,
-        'discount': _discountAllController.text,
-        'discountAmount': _discountedAmountController.text,
-        'taxableAmount': _taxableAmountController.text,
-        'total': _totalController.text,
-        'sgstAmount': _sgstAmountController.text,
-        'cgstAmount': _cgstAmountController.text,
-        'igstAmount': _igstAmountController.text,
-        'sgst': _sgstController.text,
-        'cgst': _cgstController.text,
-        'igst': _igstController.text,
-        'roundOff': _roundoffController.text,
-        'grandTotal': _grandTotalController.text,
-        'createdAt': Timestamp.now(),
-      };
-
-      if (isEditMode && widget.noteId != null) {
-        await FirebaseFirestore.instance
-            .collection('credit_notes')
-            .doc(widget.noteId)
-            .update(creditNoteData);
-      } else {
-        await FirebaseFirestore.instance
-            .collection('credit_notes')
-            .add(creditNoteData);
-      }
-
-      if (mounted) {
-        setState(() => _isGeneratingPdf = false);
-        CustomSnackBar.show(
-          context,
-          message: isEditMode
-              ? 'Credit Note updated successfully!'
-              : 'Credit Note created successfully!',
-          type: SnackBarType.success,
-        );
-      }
+      setState(() => _isGeneratingPdf = false);
 
       if (!isEditMode) {
         _clearForm();
@@ -496,29 +682,33 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   }
 
   void _clearForm() {
-    _noteNoController.clear();
+    _crNoteNoController.clear();
     _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
     _billRefController.clear();
     _reasonController.clear();
     _partyController.clear();
     _clientNameController.clear();
+    _partyNameController.clear(); 
     _totalController.text = '0';
     _discountAllController.text = '0';
 
-    for (final p in products) {
-      p.dispose();
-    }
-    products = [];
+    final oldProducts = products;
     products = [Product()];
     _setupProductListeners(products[0]);
 
     _getNextNoteNumber();
     if (mounted) setState(() {});
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final p in oldProducts) {
+        p.dispose();
+      }
+    });
   }
 
   @override
   void dispose() {
-    _noteNoController.dispose();
+    _crNoteNoController.dispose();
     _dateController.dispose();
     _billRefController.dispose();
     _reasonController.dispose();
@@ -530,6 +720,13 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     _clientPinController.dispose();
     _clientStateController.dispose();
     _clientCPSController.dispose();
+    _partyNameController.dispose();
+    _partyGstinController.dispose();
+    _partyAddressController.dispose();
+    _partyCityController.dispose();
+    _partyPinController.dispose();
+    _partyStateController.dispose();
+    _partyCPSController.dispose();
     _totalController.dispose();
     _discountAllController.dispose();
     _discountedAmountController.dispose();
@@ -583,7 +780,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   ),
                                   const SizedBox(height: 6),
               TextFormField(
-                controller: _noteNoController,
+                controller: _crNoteNoController,
                 readOnly: true,
                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                   decoration: InputDecoration(
@@ -670,6 +867,8 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   const SizedBox(height: 6),
               TextFormField(
                 controller: _billRefController,
+            style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
+
                    decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                             hintText: '22' ,
@@ -705,7 +904,50 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   Align(
                                     alignment: Alignment.centerLeft,
                                     child: Text(
-                                      'Party/Ledger Name',
+                                      'Ledger Name',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodyMedium
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.color,
+                                          ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+              TextFormField(
+                controller: _clientNameController,
+            style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
+
+                readOnly: true,
+                   decoration: InputDecoration(
+                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                            hintText: 'Ledger Name',
+                            hintStyle: TextStyle(color: Theme.of(context).secondaryHeaderColor),
+
+                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
+                            ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
+                            filled: true,
+                             focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: Theme.of(context).colorScheme.secondary,
+                          width: 0.5,
+                        )
+                      ),
+                            fillColor: Theme.of(context).cardColor,
+                          ), 
+              ),],),),
+              const SizedBox(height: 12),
+ SizedBox(
+                              child: Column(
+                                children: [
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'Party',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodyMedium
@@ -720,10 +962,12 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   const SizedBox(height: 6),
               TextFormField(
                 controller: _partyController,
+            style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
+
                 readOnly: true,
                    decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                            hintText: 'Party Name',
+                            hintText: 'Party - Bill',
                             hintStyle: TextStyle(color: Theme.of(context).secondaryHeaderColor),
 
                             border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
@@ -762,6 +1006,8 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   const SizedBox(height: 6),
               TextFormField(
                 controller: _reasonController,
+            style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
+
                 maxLines: 4,
                   decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -787,19 +1033,24 @@ class _AddCreditNoteState extends State<AddCreditNote> {
               Text('Products',
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
-
-              ListView.builder(
-                shrinkWrap: true,
-                physics: NeverScrollableScrollPhysics(),
-                itemCount: products.length,
-                itemBuilder: (context, index) =>
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,borderRadius: BorderRadius.circular(10),),
-                  
-                child:
-                    _buildProductRow(products[index], index),),
+  
+              SizedBox(
+                height: 330, // Approximate height for the product card
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: products.length,
+                  itemBuilder: (context, index) =>
+                    Container(
+                      width: 350, // Fixed width for each card
+                      margin: const EdgeInsets.only(right: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: _buildProductRow(products[index], index),
+                    ),
+                ),
               ),
               const SizedBox(height: 24),
 
@@ -873,7 +1124,23 @@ class _AddCreditNoteState extends State<AddCreditNote> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-           SizedBox(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Product ${index + 1}', style: Theme.of(context).textTheme.titleSmall),
+                  Checkbox(
+                    value: product.isSelected,
+                    onChanged: (bool? value) {
+                      setState(() {
+                        product.isSelected = value ?? false;
+                        _calculateTotal();
+                      });
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
                               child: Column(
                                 children: [
                                   Align(
@@ -894,6 +1161,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   const SizedBox(height: 6),
           TextFormField(
             controller: product.descriptionController,
+            style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
                decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                             hintText: 'Product description',
@@ -939,6 +1207,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   const SizedBox(height: 6),
                 TextFormField(
                   controller: product.hsnController,
+                  style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
                      decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                             hintText: 'HSN0134',
@@ -982,6 +1251,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   ),
                                   const SizedBox(height: 6),TextFormField(
                   controller: product.qtyController,
+                  style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
                   keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
@@ -1026,6 +1296,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   ),
                                   const SizedBox(height: 6),TextFormField(
                   controller: product.rateController,
+                  style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
                   keyboardType: 
                   
                   TextInputType.number,
@@ -1074,6 +1345,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   const SizedBox(height: 6),
           TextFormField(
             controller: product.amountController,
+            style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
             readOnly: true,
               decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
@@ -1092,7 +1364,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                       ),
                                                                                   fillColor: Theme.of(context).scaffoldBackgroundColor.withAlpha(150),
 
-                          ), 
+                           ), 
           ),],),),
         ],
       ),
@@ -1180,6 +1452,8 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   const SizedBox(height: 6),
            TextFormField(
               controller: controller,
+            style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
+
               readOnly: readOnly,
               keyboardType: TextInputType.number,
                  decoration: InputDecoration(

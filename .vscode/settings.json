@@ -1,4 +1,7 @@
 {
+  "files.autoSave": "afterDelay",
+  "files.autoSaveDelay": 100,
+  "dart.flutterHotReloadOnSave": "all",
   "IDX.agenticWorkspace": true,
   "cmake.sourceDirectory": "D:/Desktop/e-Akshar/windows/flutter"
 }

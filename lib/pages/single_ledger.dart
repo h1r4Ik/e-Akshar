@@ -6,10 +6,20 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
 
 class SingleLedgerScreen extends StatefulWidget {
   final bool startWithAdd;
-  const SingleLedgerScreen({super.key, this.startWithAdd = false});
+  final String? initialLedgerId;
+  final RightPaneMode? initialRightPaneMode;
+  const SingleLedgerScreen({
+    super.key,
+    this.startWithAdd = false,
+    this.initialLedgerId,
+    this.initialRightPaneMode,
+  });
 
   @override
   State<SingleLedgerScreen> createState() => _SingleLedgerScreenState();
@@ -32,6 +42,16 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   String searchQuery = '';
   bool _showLedgerSearch = false;
   late FocusNode _searchFocusNode;
+  static const String _defaultAccountId = 'akshar_depo';
+
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+      FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
 
   // Form controllers
   final TextEditingController nameController = TextEditingController();
@@ -51,12 +71,28 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   final TextEditingController emailController = TextEditingController();
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    if (_accountId != accountId) {
+      setState(() {
+        _accountId = accountId;
+      });
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
     _searchFocusNode = FocusNode();
     if (widget.startWithAdd) {
       setState(() {
         rightPaneMode = RightPaneMode.add;
+      });
+    } else if (widget.initialLedgerId != null) {
+      setState(() {
+        selectedLedgerId = widget.initialLedgerId;
+        rightPaneMode = widget.initialRightPaneMode ?? RightPaneMode.details;
       });
     }
   }
@@ -67,10 +103,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
 
     _isLoadingLedgerData = true;
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('ledgers')
-          .doc(ledgerId)
-          .get();
+      final doc = await _accountCollection('ledgers').doc(ledgerId).get();
 
       if (doc.exists && mounted) {
         final data = doc.data()!;
@@ -175,8 +208,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         //  FIXED: Load data once, not every rebuild
 
         return Container(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-
+          color: Theme.of(context).scaffoldBackgroundColor,
           padding: isMobile()
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
               : const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
@@ -185,10 +217,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
       case RightPaneMode.details:
         if (selectedLedgerId == null) return _emptyState();
         return StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('ledgers')
-              .doc(selectedLedgerId)
-              .snapshots(),
+          stream:
+              _accountCollection('ledgers').doc(selectedLedgerId).snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return Center(
@@ -204,7 +234,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             final ledger = snapshot.data!.data() as Map<String, dynamic>;
             return SingleChildScrollView(
               child: Container(
-                color:Theme.of(context).scaffoldBackgroundColor,
+                color: Theme.of(context).scaffoldBackgroundColor,
                 padding: isMobile()
                     ? const EdgeInsets.symmetric(horizontal: 20, vertical: 10)
                     : const EdgeInsets.symmetric(horizontal: 40, vertical: 40),
@@ -253,8 +283,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
         border: Border(
-          bottom:
-              BorderSide(color:Theme.of(context).secondaryHeaderColor, width: 0.5),
+          bottom: BorderSide(
+              color: Theme.of(context).secondaryHeaderColor, width: 0.5),
         ),
       ),
       child: Row(
@@ -264,16 +294,15 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             width: 170,
             child: Text(
               '$label:',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
-               
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).textTheme.bodySmall?.color),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).textTheme.bodySmall?.color),
             ),
           ),
         ],
@@ -296,12 +325,12 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(isEdit ? 'Edit Ledger' : 'Add New Ledger',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Theme.of(context).textTheme.bodySmall?.color)),
             const SizedBox(height: 20),
             TextField(
               controller: nameController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'Name',
                 border: OutlineInputBorder(),
@@ -309,8 +338,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             ),
             const SizedBox(height: 15),
             StreamBuilder<QuerySnapshot>(
-              stream:
-                  FirebaseFirestore.instance.collection('groups').snapshots(),
+              stream: _accountCollection('groups').snapshots(),
               builder: (context, snapshot) {
                 final groups = snapshot.data?.docs ?? [];
                 final groupNames =
@@ -331,8 +359,15 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                       .map(
                         (name) => DropdownMenuItem<String>(
                           value: name,
-                          child:
-                              Text(name.isEmpty ? 'None (Root Level)' : name,style: TextStyle(fontSize: 16,color: Theme.of(context).textTheme.bodySmall?.color),),
+                          child: Text(
+                            name.isEmpty ? 'None (Root Level)' : name,
+                            style: TextStyle(
+                                fontSize: 16,
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.color),
+                          ),
                         ),
                       )
                       .toList(),
@@ -345,8 +380,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: addressController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'Address',
                 border: OutlineInputBorder(),
@@ -356,8 +390,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: cityController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'City',
                 border: OutlineInputBorder(),
@@ -367,8 +400,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: pinController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'PIN',
                 border: OutlineInputBorder(),
@@ -378,8 +410,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: stateController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'State',
                 border: OutlineInputBorder(),
@@ -390,8 +421,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             if (parentFolderController.text == 'Sundry Creditors')
               TextField(
                 controller: billFormatController,
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+                style:
+                    TextStyle(color: Theme.of(context).colorScheme.onSurface),
                 decoration: const InputDecoration(
                   labelText: 'Format (For Sundry Creditors Only)',
                   border: OutlineInputBorder(),
@@ -400,8 +431,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: panItNoController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'PAN / IT No.',
                 border: OutlineInputBorder(),
@@ -410,8 +440,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: salesTaxNoController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'GSTIN.',
                 border: OutlineInputBorder(),
@@ -420,8 +449,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: bankAcNoController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'Bank A/c No.',
                 border: OutlineInputBorder(),
@@ -430,8 +458,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: openingBalanceController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'Opening Balance',
                 border: OutlineInputBorder(),
@@ -442,8 +469,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: msmeController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'MSME Reg. No.',
                 border: OutlineInputBorder(),
@@ -452,8 +478,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: contactController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'Contact',
                 border: OutlineInputBorder(),
@@ -463,8 +488,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: emailController,
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
               decoration: const InputDecoration(
                 labelText: 'Email',
                 border: OutlineInputBorder(),
@@ -535,8 +559,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                      color: Theme.of(context).secondaryHeaderColor,
-                      width: 1),
+                      color: Theme.of(context).secondaryHeaderColor, width: 1),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(20),
@@ -544,12 +567,14 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                       child: Container(
                         decoration: BoxDecoration(
-                                 color: Theme.of(context).scaffoldBackgroundColor.withOpacity(0.35),
-
+                          color: Theme.of(context)
+                              .scaffoldBackgroundColor
+                              .withOpacity(0.35),
                           borderRadius: BorderRadius.circular(20),
-                          border:
-                              Border.all(          color: Theme.of(context).scaffoldBackgroundColor
-.withOpacity(0.2)),
+                          border: Border.all(
+                              color: Theme.of(context)
+                                  .scaffoldBackgroundColor
+                                  .withOpacity(0.2)),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withOpacity(0.08),
@@ -587,7 +612,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                     children: [
                                       Icon(Icons.save,
                                           size: 20,
-                                          color: Theme.of(context).iconTheme.color),
+                                          color: Theme.of(context)
+                                              .iconTheme
+                                              .color),
                                     ],
                                   ),
                                 ),
@@ -605,7 +632,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                     border: Border(
                                       right: BorderSide(
                                         width: 1,
-                                        color: Theme.of(context).secondaryHeaderColor,
+                                        color: Theme.of(context)
+                                            .secondaryHeaderColor,
                                       ),
                                     ),
                                   ),
@@ -613,8 +641,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                     children: [
                                       Icon(Icons.edit,
                                           size: 20,
-                                                                                  color: Theme.of(context).iconTheme.color),
-
+                                          color: Theme.of(context)
+                                              .iconTheme
+                                              .color),
                                     ],
                                   ),
                                 ),
@@ -628,8 +657,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                     children: [
                                       Icon(Icons.delete,
                                           size: 20,
-                                                                                    color: Theme.of(context).iconTheme.color),
-
+                                          color: Theme.of(context)
+                                              .iconTheme
+                                              .color),
                                     ],
                                   ),
                                 ),
@@ -654,8 +684,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
               Expanded(
                 flex: 2,
                 child: Container(
-                            color: Theme.of(context).scaffoldBackgroundColor,
-
+                  color: Theme.of(context).scaffoldBackgroundColor,
                   child: Column(
                     children: [
                       Container(
@@ -666,7 +695,9 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                         decoration: BoxDecoration(
                           color: Theme.of(context).appBarTheme.backgroundColor,
                           border: Border(
-                            bottom: BorderSide(color: Theme.of(context).secondaryHeaderColor,width: 0.5),
+                            bottom: BorderSide(
+                                color: Theme.of(context).secondaryHeaderColor,
+                                width: 0.5),
                           ),
                         ),
                         child: Row(
@@ -682,55 +713,65 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                           builder: (context) => const Home()));
                                 },
                               ),
-                              
-                     
-                              _showLedgerSearch
-                                  ? Expanded(
-                                      child: TextField(
-                                        controller: searchController,
-                                        focusNode: _searchFocusNode,
-                                        style: TextStyle(color: Theme.of(context).colorScheme.onSurface,fontSize: 17),
-
-                                        onChanged: (value) {
-                                          setState(() {
-                                            searchQuery = value.toLowerCase();
-                                          });
-                                        },
-                                        decoration: const InputDecoration(
-                                          hintText: 'Search ledgers...',
-                                          border: InputBorder.none,
-                                          isDense: true,
-                                          contentPadding:
-                                              EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                        ),
+                            _showLedgerSearch
+                                ? Expanded(
+                                    child: TextField(
+                                      controller: searchController,
+                                      focusNode: _searchFocusNode,
+                                      style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                          fontSize: 17),
+                                      onChanged: (value) {
+                                        setState(() {
+                                          searchQuery = value.toLowerCase();
+                                        });
+                                      },
+                                      decoration: const InputDecoration(
+                                        hintText: 'Search ledgers...',
+                                        border: InputBorder.none,
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 8),
                                       ),
-                                    )
-                                  :
-                            Text('Single Ledgers',
-                                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color)),
+                                    ),
+                                  )
+                                : Text('Single Ledgers',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.copyWith(
+                                            color: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.color)),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                  IconButton(
-                                    icon: !_showLedgerSearch ? const Icon(Icons.search) : const Icon(Icons.close),
-                                    onPressed: () {
-                                      final willShow = !_showLedgerSearch;
-                                      setState(() {
-                                        _showLedgerSearch = willShow;
-                                        if (!willShow) {
-                                          searchController.clear();
-                                          searchQuery = '';
-                                        }
-                                      });
-                                      if (willShow) {
-                                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                                          _searchFocusNode.requestFocus();
-                                        });
-                                      } else {
-                                        _searchFocusNode.unfocus();
+                                IconButton(
+                                  icon: !_showLedgerSearch
+                                      ? const Icon(Icons.search)
+                                      : const Icon(Icons.close),
+                                  onPressed: () {
+                                    final willShow = !_showLedgerSearch;
+                                    setState(() {
+                                      _showLedgerSearch = willShow;
+                                      if (!willShow) {
+                                        searchController.clear();
+                                        searchQuery = '';
                                       }
-                                    },
-                                  ),
+                                    });
+                                    if (willShow) {
+                                      WidgetsBinding.instance
+                                          .addPostFrameCallback((_) {
+                                        _searchFocusNode.requestFocus();
+                                      });
+                                    } else {
+                                      _searchFocusNode.unfocus();
+                                    }
+                                  },
+                                ),
                                 IconButton(
                                   onPressed: () {
                                     clearFormFields();
@@ -744,25 +785,22 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                     size: 28,
                                   ),
                                   color: Theme.of(context).iconTheme.color,
-
                                 ),
                               ],
                             ),
                           ],
                         ),
                       ),
-                     SizedBox(height: 20),
+                      SizedBox(height: 20),
                       Expanded(
                         child: StreamBuilder<QuerySnapshot>(
-                          stream: FirebaseFirestore.instance
-                              .collection('ledgers')
-                              .snapshots(),
+                          stream: _accountCollection('ledgers').snapshots(),
                           builder: (context, snapshot) {
                             if (snapshot.connectionState ==
                                 ConnectionState.waiting) {
                               return Center(
                                   child: JumpingDots(
-                                color:Theme.of(context).secondaryHeaderColor,
+                                color: Theme.of(context).secondaryHeaderColor,
                                 numberOfDots: 4,
                                 innerPadding: 4,
                               ));
@@ -773,12 +811,15 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Iconsax.folder_2,
-                                        size: 48,                                           color: Theme.of(context).iconTheme.color),
-
+                                    Icon(Iconsax.profile_2user,
+                                        size: 48,
+                                        color:
+                                            Theme.of(context).iconTheme.color),
                                     SizedBox(height: 16),
                                     Text('No ledgers found',
-                                        style: TextStyle(color: Theme.of(context).secondaryHeaderColor)),
+                                        style: TextStyle(
+                                            color: Theme.of(context)
+                                                .secondaryHeaderColor)),
                                   ],
                                 ),
                               );
@@ -806,12 +847,14 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                   decoration: BoxDecoration(
                                     color: isSelected
                                         ? Theme.of(context).secondaryHeaderColor
-                                        : Theme.of(context).scaffoldBackgroundColor,
+                                        : Theme.of(context)
+                                            .scaffoldBackgroundColor,
                                     borderRadius: isMobile
                                         ? BorderRadius.circular(25)
                                         : BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: Theme.of(context).secondaryHeaderColor,
+                                      color: Theme.of(context)
+                                          .secondaryHeaderColor,
                                       width: isSelected ? 1 : 1,
                                     ),
                                   ),
@@ -821,7 +864,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                         flex: 1,
                                         child: Material(
                                           elevation: 2,
-                                          color:Theme.of(context).cardColor,
+                                          color: Theme.of(context).cardColor,
                                           borderRadius: isMobile
                                               ? BorderRadius.circular(25)
                                               : BorderRadius.only(
@@ -837,7 +880,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                             padding: EdgeInsets.symmetric(
                                                 vertical: 25, horizontal: 0),
                                             decoration: BoxDecoration(
-                                                color: Theme.of(context).cardColor,
+                                                color:
+                                                    Theme.of(context).cardColor,
                                                 borderRadius: isMobile
                                                     ? BorderRadius.circular(25)
                                                     : BorderRadius.only(
@@ -853,8 +897,10 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                             child: Icon(
                                               Iconsax.profile_2user,
                                               color: isSelected
-                                                  ? Theme.of(context).primaryColor
-                                                  : Theme.of(context).secondaryHeaderColor,
+                                                  ? Theme.of(context)
+                                                      .primaryColor
+                                                  : Theme.of(context)
+                                                      .secondaryHeaderColor,
                                               size: 25,
                                             ),
                                           ),
@@ -867,13 +913,17 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                             data['name'] ?? 'Unnamed Ledger',
                                             style: TextStyle(
                                               fontWeight: FontWeight.normal,
-                                              color: Theme.of(context).textTheme.bodySmall?.color,
+                                              color: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.color,
                                             ),
                                           ),
                                           subtitle: Text(
                                             data['parentFolder'] ?? '',
                                             style: TextStyle(
-                                              color: Theme.of(context).secondaryHeaderColor,
+                                              color: Theme.of(context)
+                                                  .secondaryHeaderColor,
                                             ),
                                           ),
                                           onTap: () {
@@ -955,7 +1005,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                     border: Border(
                                       right: BorderSide(
                                         width: 1,
-                                        color: Theme.of(context).secondaryHeaderColor,
+                                        color: Theme.of(context)
+                                            .secondaryHeaderColor,
                                       ),
                                     ),
                                   ),
@@ -964,7 +1015,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                       Text('Edit',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: Theme.of(context).scaffoldBackgroundColor,
+                                            color: Theme.of(context)
+                                                .scaffoldBackgroundColor,
                                           )),
                                     ],
                                   ),
@@ -996,7 +1048,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                       Text('Save',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: Theme.of(context).scaffoldBackgroundColor,
+                                            color: Theme.of(context)
+                                                .scaffoldBackgroundColor,
                                           )),
                                     ],
                                   ),
@@ -1012,7 +1065,8 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                                       Text('Delete',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color:Theme.of(context).scaffoldBackgroundColor,
+                                            color: Theme.of(context)
+                                                .scaffoldBackgroundColor,
                                           )),
                                     ],
                                   ),
@@ -1033,8 +1087,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   Future<List<String>> _buildGroupPath(String parentGroupName) async {
     if (parentGroupName.isEmpty) return [];
 
-    final q = await FirebaseFirestore.instance
-        .collection('groups')
+    final q = await _accountCollection('groups')
         .where('name', isEqualTo: parentGroupName)
         .where('category', isEqualTo: 'multiple')
         .limit(1)
@@ -1105,10 +1158,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
       if (isEdit && selectedLedgerId != null) {
         final previousData = _loadedLedgerData ?? <String, dynamic>{};
         final changedField = _changedLedgerField(previousData, data);
-        await FirebaseFirestore.instance
-            .collection('ledgers')
-            .doc(selectedLedgerId)
-            .update(data);
+        await _accountCollection('ledgers').doc(selectedLedgerId).update(data);
         await AppNotificationService.instance.record(
           kind: AppNotificationKind.updated,
           title: 'Ledger updated',
@@ -1131,7 +1181,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
           type: SnackBarType.warning,
         );
       } else {
-        final docRef = await FirebaseFirestore.instance.collection('ledgers').add(data);
+        final docRef = await _accountCollection('ledgers').add(data);
         await AppNotificationService.instance.record(
           kind: AppNotificationKind.created,
           title: 'Ledger created',
@@ -1188,10 +1238,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
     );
     if (confirm == true) {
       try {
-        await FirebaseFirestore.instance
-            .collection('ledgers')
-            .doc(ledgerId)
-            .delete();
+        await _accountCollection('ledgers').doc(ledgerId).delete();
         await AppNotificationService.instance.record(
           kind: AppNotificationKind.deleted,
           title: 'Ledger deleted',

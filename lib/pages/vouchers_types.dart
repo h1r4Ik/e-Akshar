@@ -3,8 +3,13 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:provider/provider.dart';
+
 import 'package:jumping_dot/jumping_dot.dart';
+import 'dart:async';
+
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
+import 'package:e_akshar/providers/account_provider.dart';
 
 enum RightPaneMode { empty, details, add, edit }
 
@@ -20,8 +25,10 @@ class _VoucherTypeState extends State<VoucherType> {
   String? selectedVoucherId;
   String? _loadedVoucherId;
   bool _isLoadingVoucherData = false;
-
+  static const String _defaultAccountId = 'akshar_depo';
+ 
   RightPaneMode rightPaneMode = RightPaneMode.empty;
+  String _accountId = _defaultAccountId;
 
   final TextEditingController searchController = TextEditingController();
   String searchQuery = '';
@@ -30,7 +37,16 @@ class _VoucherTypeState extends State<VoucherType> {
 
   // form controller
   final TextEditingController nameController = TextEditingController();
+ 
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+      FirebaseFirestore.instance.collection('accounts').doc(_accountId);
 
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+ 
   @override
   void initState() {
     super.initState();
@@ -50,8 +66,7 @@ class _VoucherTypeState extends State<VoucherType> {
 
     _isLoadingVoucherData = true;
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('voucherTypes')
+      final doc = await _accountCollection('voucherTypes')
           .doc(id)
           .get();
 
@@ -77,6 +92,18 @@ class _VoucherTypeState extends State<VoucherType> {
     nameController.dispose();
     super.dispose();
   }
+
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    if (_accountId != accountId) {
+      setState(() {
+        _accountId = accountId;
+      });
+    }
+  }
+
 
   void _clearFormFields() {
     nameController.clear();
@@ -186,8 +213,7 @@ class _VoucherTypeState extends State<VoucherType> {
       case RightPaneMode.details:
         if (selectedVoucherId == null) return _emptyState();
         return StreamBuilder<DocumentSnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('voucherTypes')
+          stream: _accountCollection('voucherTypes')
               .doc(selectedVoucherId)
               .snapshots(),
           builder: (context, snapshot) {
@@ -257,8 +283,7 @@ class _VoucherTypeState extends State<VoucherType> {
     final isMobile = _isMobile;
 
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('voucherTypes')
+      stream: _accountCollection('voucherTypes')
           .orderBy('name', descending: false)
           .snapshots(),
       builder: (context, snapshot) {
@@ -375,8 +400,7 @@ class _VoucherTypeState extends State<VoucherType> {
       };
 
       if (isEdit && selectedVoucherId != null) {
-        await FirebaseFirestore.instance
-            .collection('voucherTypes')
+        await _accountCollection('voucherTypes')
             .doc(selectedVoucherId)
             .update(voucherTypeData);
 
@@ -386,7 +410,7 @@ class _VoucherTypeState extends State<VoucherType> {
           type: SnackBarType.success,
         );
       } else {
-        await FirebaseFirestore.instance.collection('voucherTypes').add({
+        await _accountCollection('voucherTypes').add({
           ...voucherTypeData,
           'createdAt': FieldValue.serverTimestamp(),
         });
@@ -438,8 +462,7 @@ class _VoucherTypeState extends State<VoucherType> {
 
     if (confirm == true) {
       try {
-        await FirebaseFirestore.instance
-            .collection('voucherTypes')
+        await _accountCollection('voucherTypes')
             .doc(voucherId)
             .delete();
 

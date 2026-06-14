@@ -38,10 +38,21 @@ void _handleOpenPdf(String pdfUrl, String title, String? docId, String? voucherT
 }
 
 String _collectionForVoucherType(String? t) {
-  switch ((t ?? '').toLowerCase()) {
-    case 'Receipt': return 'receipts';
-    case 'purchase': return 'purchases';
-    default: return 'bills';
+  final type = (t ?? '').toLowerCase().trim();
+  switch (type) {
+    case 'receipt':
+      return 'receipts';
+    case 'payment':
+      return 'payments';
+    case 'purchase':
+      return 'purchases';
+    case 'debit note':
+      return 'debit_notes';
+    case 'credit note':
+      return 'credit_notes';
+    case 'sales':
+    default:
+      return 'bills';
   }
 }
   @override

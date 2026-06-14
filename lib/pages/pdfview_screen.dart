@@ -19,6 +19,9 @@ import 'package:path/path.dart' as p;
 import 'package:http/http.dart' as http;
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
 import 'package:iconsax/iconsax.dart';
 import 'package:open_file/open_file.dart';
 
@@ -49,20 +52,49 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
   final GlobalKey _pdfRepaintKey = GlobalKey();
   late String _currentPdfUrl;
   Map<String, dynamic> get _voucherData => widget.voucherData ?? {};
+  static const String _defaultAccountId = 'akshar_depo';
 
+  String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+      FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+
+   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    if (_accountId != accountId) {
+      setState(() {
+        _accountId = accountId;
+      });
+    }
+  }
   Future<Map<String, dynamic>?> _resolveVoucherData(
       String docId, Map<String, dynamic> voucherData) async {
-    if (voucherData.isNotEmpty) return voucherData;
+    final hasMainKeys = voucherData.containsKey('billNo') ||
+        voucherData.containsKey('receiptNo') ||
+        voucherData.containsKey('paymentNo') ||
+        voucherData.containsKey('purchaseNo') ||
+        voucherData.containsKey('crNoteNo') ||
+        voucherData.containsKey('dbNoteNo') ||
+        voucherData.containsKey('noteNo');
+
+    if (voucherData.isNotEmpty && hasMainKeys) return voucherData;
 
     try {
       for (final collection in const [
         'receipts',
         'payments',
         'purchases',
-        'bills'
+        'bills',
+        'debit_notes',
+        'credit_notes',
       ]) {
-        final doc = await FirebaseFirestore.instance
-            .collection(collection)
+        final doc = await _accountCollection(collection)
             .doc(docId)
             .get();
         if (doc.exists) {
@@ -78,7 +110,11 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                           ? 'Payment'
                           : collection == 'purchases'
                               ? 'Purchase'
-                              : 'Sales',
+                              : collection == 'debit_notes'
+                                  ? 'Debit Note'
+                                  : collection == 'credit_notes'
+                                      ? 'Credit Note'
+                                      : 'Sales',
             };
           }
         }
@@ -407,7 +443,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         if (!mounted) return;
       } else {
         if (!mounted) return;
-        _showAdaptiveSnackBar('Failed to load PDF for printing',
+        _showAdaptiveSnackBar('Working on it...maybe try Download first?',
             type: SnackBarType.error);
       }
     } catch (e) {
@@ -493,35 +529,29 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                     }
                   },
                   itemBuilder: (context) => [
+                    
                     PopupMenuItem(
+                      
                       value: 'edit',
                       child: ListTile(
-                        leading:
-                            Icon(Iconsax.edit_2, color: Colors.grey, size: 20),
-                        title: const Text('Edit'),
+                       title: const Text('Edit'),
                       ),
                     ),
                     PopupMenuItem(
                       value: 'download',
                       child: ListTile(
-                        leading: const Icon(Iconsax.arrow_down,
-                            color: Colors.grey, size: 20),
-                        title: const Text('Download'),
+                       title: const Text('Download'),
                       ),
                     ),
                     PopupMenuItem(
                       value: 'share',
                       child: ListTile(
-                        leading:
-                            Icon(Iconsax.send_1, color: Colors.grey, size: 20),
                         title: const Text('Share'),
                       ),
                     ),
                     PopupMenuItem(
                       value: 'print',
                       child: ListTile(
-                        leading:
-                            Icon(Iconsax.printer, color: Colors.grey, size: 20),
                         title: const Text('Print'),
                       ),
                     ),
@@ -529,8 +559,6 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                     PopupMenuItem(
                       value: 'reload',
                       child: ListTile(
-                        leading:
-                            Icon(Iconsax.refresh, color: Colors.grey, size: 20),
                         title: const Text('Reload'),
                       ),
                     ),

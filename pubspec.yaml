@@ -2,7 +2,7 @@ name: e_akshar
 description: "A project for efficient data management of an small business enterprise"
 publish_to: 'none'
 
-version: 2.2.45+207
+version: 2.5.00+208
 
 
 
@@ -55,6 +55,7 @@ dependencies:
   flutter_tts: ^4.2.2
   dropdown_search: ^5.0.6
   connectivity_plus: ^4.0.1
+  timezone: ^0.9.4
 
 
 dev_dependencies:
@@ -72,10 +73,11 @@ flutter:
   uses-material-design: true
 
   assets:
+    - .env
     - assets/
-    - assets/.env
     - fonts/Akshar-Regular.ttf
     - assets/AksharBill.png
+    - assets/EnterpriseBill.png
 
 
   fonts:

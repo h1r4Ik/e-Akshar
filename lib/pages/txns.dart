@@ -3,6 +3,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'dart:async';
 
 class Transactions extends StatefulWidget {
   const Transactions({super.key});
@@ -17,6 +20,26 @@ class _Transactionstate extends State<Transactions> {
   bool _isSearching = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+   static const String _defaultAccountId = 'akshar_depo';
+   String _accountId = _defaultAccountId;
+  DocumentReference<Map<String, dynamic>> get _accountRef =>
+      FirebaseFirestore.instance.collection('accounts').doc(_accountId);
+  CollectionReference<Map<String, dynamic>> _accountCollection(
+    String collectionName,
+  ) {
+    return _accountRef.collection(collectionName);
+  }
+
+ @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final accountId = context.watch<AccountProvider>().activeAccountId;
+    if (_accountId != accountId) {
+      setState(() {
+        _accountId = accountId;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -95,10 +118,10 @@ _isSearching && _searchQuery.isNotEmpty?
       ),
       body: FutureBuilder<List<QuerySnapshot>>(
         future: Future.wait([
-          FirebaseFirestore.instance.collection('bills').orderBy('date').get(),
-          FirebaseFirestore.instance.collection('receipts').orderBy('date').get(),
-          FirebaseFirestore.instance.collection('purchases').orderBy('date').get(),
-          FirebaseFirestore.instance.collection('payments').orderBy('date').get(),
+          _accountCollection('bills').orderBy('date').get(),
+          _accountCollection('receipts').orderBy('date').get(),
+          _accountCollection('purchases').orderBy('date').get(),
+          _accountCollection('payments').orderBy('date').get(),
         ]),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -254,11 +277,13 @@ _isSearching && _searchQuery.isNotEmpty?
                       child: Wrap(
                         spacing: 8,
                         runSpacing: 4,
-                        children: ['Bill', 'Receipt', 'Purchase', 'Payment']
+                        alignment: WrapAlignment.center,
+                        children: ['All','Bill', 'Receipt', 'Purchase', 'Payment']
                             .map((t) => FilterChip(
                                   label: Text(t, style: Theme.of(context).textTheme.bodySmall),
                                   backgroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.1),
-                                  selected: _activeTypes.contains(t),
+                                  selected: 
+                                  _activeTypes.contains(t),
                                   selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
                                   
                                   showCheckmark: false,
