@@ -128,16 +128,10 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - prepare
-      - build-android
       - build-windows
 
     steps:
-      - name: Download Android artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: android-apk
-          path: release-assets
-
+   
       - name: Download Windows artifact
         uses: actions/download-artifact@v4
         with:
@@ -178,7 +172,6 @@ jobs:
           generate_release_notes: true
           make_latest: true
           files: |
-            release-assets/*.apk
             release-assets/*.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
