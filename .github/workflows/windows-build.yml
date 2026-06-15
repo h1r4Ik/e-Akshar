@@ -107,6 +107,8 @@ jobs:
 
       - name: Build Windows
         env:
+          ARCH: "x64"
+          Platform: "x64"
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
          # Overrides the empty paths crashing the PDFium script
         
