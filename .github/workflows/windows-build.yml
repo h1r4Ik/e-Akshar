@@ -109,8 +109,7 @@ jobs:
         env:
           CMAKE_POLICY_VERSION_MINIMUM: "3.5"
          # Overrides the empty paths crashing the PDFium script
-        ARCH: "x64"
-        Platform: "x64"
+        
         run: flutter build windows --release -v
 
       - name: Zip Windows build
