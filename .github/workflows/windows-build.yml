@@ -103,11 +103,12 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
-        # Add this step to regenerate the missing windows/flutter build assets
-     
+        
 
       - name: Build Windows
-        run: flutter build windows --release -v --dart-define -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+        run: flutter build windows --release -v
 
       - name: Zip Windows build
         shell: pwsh
