@@ -192,11 +192,11 @@ class _SettingsState extends State<SettingsScreen> {
                             ),
                           ],
                         ),
-                        child:Icon(
+                        child: FaIcon(
                           FontAwesomeIcons.moon,
                           color: darkMode ? Theme.of(context).colorScheme.secondary : Theme.of(context).textTheme.bodySmall?.color?.withAlpha(150),
                           size: 15,
-                       ),),),
+                        ),),),
                         GestureDetector(
                           onTap: () {
                             showDialog(

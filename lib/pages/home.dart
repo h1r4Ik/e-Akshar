@@ -385,7 +385,7 @@ class _HomeState extends State<Home> {
                   ),
                   child: GestureDetector(
                     onTap: _openSearchDialog,
-                    child: Icon(
+                    child: FaIcon(
                       FontAwesomeIcons.magnifyingGlass,
                       color: Theme.of(context).iconTheme.color,
                       size: 18.0,
@@ -412,7 +412,7 @@ class _HomeState extends State<Home> {
                         },
                         child: Column(
                           children: [
-                            Icon(
+                            FaIcon(
                               FontAwesomeIcons.bell,
                               color: Theme.of(context).iconTheme.color,
                               size: 20.0,
