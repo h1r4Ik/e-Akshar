@@ -92,6 +92,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Create dummy .env file
+        shell: bash
+        run: echo "" > .env
+
       - name: Install Flutter
         uses: subosito/flutter-action@v2
         with:
