@@ -2,6 +2,13 @@
 cmake_minimum_required(VERSION 3.10)
 project(e_akshar LANGUAGES CXX)
 
+# PDFium build overrides for plugins (e.g. printing)
+set(PDFIUM_VERSION "4929" CACHE STRING "" FORCE)
+set(PDFIUM_ARCH "x64" CACHE STRING "" FORCE)
+
+# Modern CMake policy overrides for older dependencies
+set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
+
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
 set(BINARY_NAME "e_akshar")
