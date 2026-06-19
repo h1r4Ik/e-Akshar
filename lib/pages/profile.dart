@@ -158,7 +158,16 @@ class _ProfileState extends State<Profile> {
                     ),
                     const SizedBox(height: 30),
                    
-                    ..._buildProfileOptions(context),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 10),
+                      decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor.withAlpha(150),
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                    child: Column(
+                      children: [
+                    
+                    ..._buildProfileOptions(context),],),),
                     const Spacer(),
                     _buildFooter(context),
                   ],
@@ -231,29 +240,37 @@ class _ProfileState extends State<Profile> {
   
 
   List<Widget> _buildProfileOptions(BuildContext context) {
+    int index = -1;
     final options = {
       'Manage Accounts': Icons.account_circle_outlined,
       'Settings': Icons.settings_outlined,
       'Log Out': Icons.logout,
 
     };
-
-    return options.entries.map((entry) {
+    final totalOptions = options.length;
+    
+    bool isLast(index) => index == totalOptions - 1;
+    return 
+    options.entries.map((entry) {
       final isDestructive = entry.key == 'Delete Account';
       final isLogout = entry.key == 'Log Out';
       final bool isMobile = MediaQuery.of(context).size.width <= 600;
-      return Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
+   index++;
+   return Column(
+        children: [
+     
+      
+      Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor.withAlpha(150),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: Theme.of(context).dividerColor.withOpacity(0.1),
-          ),
+         border: !isLast(index)
+             ? Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withAlpha(150), width: 0.5))
+             : null,
         ),
         child:
+        Column(
+          children: [
       ListTile(
-        
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
         leading: Icon(
           entry.value,
           color: Theme.of(context).textTheme.titleSmall?.color,
@@ -263,6 +280,7 @@ class _ProfileState extends State<Profile> {
         title: Text(
           entry.key,
           style: TextStyle(
+            fontSize: 16,
              color: Theme.of(context).textTheme.titleSmall?.color,
         ),),
         trailing: !isDestructive
@@ -292,7 +310,9 @@ class _ProfileState extends State<Profile> {
             }
           }
         },
-      ));
+      ),
+      
+      ],),)],);
     }).toList();
   }
 
@@ -348,14 +368,7 @@ Widget _buildFooter(context) {
       const Divider(color: Color.fromARGB(255, 76, 76, 76), thickness: 0.5),
       Container(height: 120, width: double.infinity, 
         decoration: BoxDecoration(
-      image: imageProvider != null
-          ?
-       DecorationImage(
-        image: imageProvider!,
-        fit: BoxFit.cover,
-        scale: 2,
-        opacity: 0.15,
-      ): null,
+     
       borderRadius: BorderRadius.circular(8),
       ), child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

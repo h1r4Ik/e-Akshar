@@ -17,6 +17,8 @@ import 'package:e_akshar/pages/vouchers.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:e_akshar/services/connectivity_service.dart';
+import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
 
 enum AppNotificationKind { created, updated, deleted, info, warning }
 
@@ -161,10 +163,10 @@ class AppNotificationService {
         '';
 
     final parts = <String>[];
-    if (title.isNotEmpty) parts.add(title.replaceAll('\n', ' '));
-    if (party.isNotEmpty) parts.add('for $party');
+    
+    if (party.isNotEmpty) parts.add('$party');
     if (amount.isNotEmpty) parts.add('amount $amount rupees');
-    if (date.isNotEmpty) parts.add('on $date');
+  
 
     return parts.join(', ');
   } 
@@ -318,7 +320,11 @@ class AppNotificationService {
     if (collection == null) return null;
 
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final activeAccountId = data['accountId']?.toString() ?? prefs.getString('activeAccountId') ?? 'akshar_depo';
       final snapshot = await FirebaseFirestore.instance
+          .collection('accounts')
+          .doc(activeAccountId)
           .collection(collection)
           .doc(voucherId)
           .get();
@@ -398,7 +404,7 @@ class AppNotificationService {
     }
 
     String buildDetails(List<String> parts) {
-      return parts.where((part) => part.trim().isNotEmpty).join(' • ');
+      return parts.where((part) => part.trim().isNotEmpty).join(' - ');
     }
 
     if (module == 'voucher' || entityType.contains('sales')) {
@@ -410,7 +416,7 @@ class AppNotificationService {
       if (secondaryDetail.isNotEmpty) details.add(secondaryDetail);
 
       final type = entityType.isNotEmpty ? entityType : (payload['voucherType']?.toString().toLowerCase() ?? '');
-      String label = 'Voucher';
+      String label = 'Bill';
       if (type.contains('sales') || type.contains('bill')) {
         label = 'Bill';
       } else if (type.contains('purchase')) {
@@ -486,14 +492,14 @@ class AppNotificationService {
         StringBuffer(headParts.where((part) => part.isNotEmpty).join(' '));
 
     if (primaryDetail.isNotEmpty) {
-      message.write(' • $primaryDetail');
+      message.write(' - $primaryDetail');
     }
     if (secondaryDetail.isNotEmpty) {
-      message.write(' • $secondaryDetail');
+      message.write(' - $secondaryDetail');
     }
 
     if (kind == AppNotificationKind.updated && changedField.isNotEmpty) {
-      message.write(' • $changedField');
+      message.write(' - $changedField');
       if (newValue.isNotEmpty) {
         message.write(' Updated to $newValue');
       }
@@ -540,6 +546,22 @@ class AppNotificationService {
 
     if (data == null) return;
 
+    final payloadAccountId = data['accountId']?.toString();
+    if (payloadAccountId != null && payloadAccountId.isNotEmpty) {
+      try {
+        final accountProvider = Provider.of<AccountProvider>(context, listen: false);
+        if (accountProvider.activeAccountId != payloadAccountId) {
+          await accountProvider.setActiveAccount(payloadAccountId);
+        }
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Failed to switch active account: $e');
+        }
+      }
+    }
+
+    if (!context.mounted) return;
+
     final voucherType = data['voucherType']?.toString();
     final voucherId = data['voucherId']?.toString();
     final collection = data['collection']?.toString();
@@ -547,6 +569,7 @@ class AppNotificationService {
     final navigator = Navigator.of(context);
 
     final voucherData = await _fetchVoucherByPayload(data);
+    if (!context.mounted) return;
     final pdfUrl = voucherData?['url']?.toString() ?? '';
 
     if (pdfUrl.isNotEmpty && voucherType != null && voucherId != null) {
@@ -774,10 +797,18 @@ class AppNotificationService {
       }
     }
 
+    final activeAccountId = prefs.getString('activeAccountId') ?? 'akshar_depo';
+    final Map<String, dynamic> updatedPayload = payload != null 
+        ? Map<String, dynamic>.from(payload) 
+        : <String, dynamic>{};
+    if (!updatedPayload.containsKey('accountId')) {
+      updatedPayload['accountId'] = activeAccountId;
+    }
+
     final resolvedBody = _buildProfessionalBody(
       kind: kind,
       fallbackBody: body,
-      payload: payload,
+      payload: updatedPayload,
     );
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     final item = AppNotificationItem(
@@ -787,7 +818,7 @@ class AppNotificationService {
       kind: kind,
       createdAt: DateTime.now(),
       source: source,
-      payload: payload,
+      payload: updatedPayload,
       accountName: resolvedAccountName,
     );
 

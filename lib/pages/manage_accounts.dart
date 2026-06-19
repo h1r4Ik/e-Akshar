@@ -56,17 +56,20 @@ class ManageAccountsPage extends StatelessWidget {
                           onTap: () async {
                             await accountProvider.setActiveAccount(accountId);
                             
-                            if(isActive ) {
+                           
+
                             Navigator.pushReplacement(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => AccountDetailsPage(
-                                  accountId: accountId,
-                                  
-                                ),
+                                builder: (_) => const ResponsiveHome(),
                               ),
                             );
-                            }
+                            CustomSnackBar.show(
+      context,
+      message: 'Active Account : ${accountName}',
+      type: SnackBarType.info,
+    );
+
                           },
                           child: Container(
                             padding: const EdgeInsets.all(16),
@@ -125,57 +128,22 @@ class ManageAccountsPage extends StatelessWidget {
                                     ],
                                   ),
                                 ),
-                                PopupMenuButton<String>(
-                                  onSelected: (value) async {
-                                    if (value == 'edit') {
-                                      _openAccountForm(context, account: account);
-                                    } else if (value == 'delete') {
-                                      await _deleteAccount(context, account);
-                                    }
-                                  },
-                                  itemBuilder: (context) => const [
-                                    PopupMenuItem(
-                                      value: 'edit',
-                                      child: Text('Edit'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Text('Delete'),
-                                    ),
-                                  ],
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(8),
-                                    child: isActive
-                                        ? Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 6,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary
-                                                  .withOpacity(0.12),
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                            ),
-                                            child: Text(
-                                              'Active',
-                                              style: TextStyle(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                                fontWeight: FontWeight.w600,
-                                                fontSize: 11,
-                                              ),
-                                            ),
-                                          )
-                                        : const Icon(
-                                            Icons.more_vert,
-                                            size: 20,
-                                          ),
-                                  ),
+                              IconButton(onPressed: () {
+                                // Handle icon button press
+                               Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AccountDetailsPage(
+                                  accountId: accountId,
+                                  
                                 ),
+                              ),
+                            );
+                              }, icon: Icon(
+                                Icons.arrow_forward_ios,
+                                size: 20,
+                                color: Theme.of(context).textTheme.bodySmall?.color,
+                              ),)
                               ],
                             ),
                           ),
@@ -210,62 +178,7 @@ class ManageAccountsPage extends StatelessWidget {
     );
   }
 
-  Future<void> _deleteAccount(
-    BuildContext context,
-    Map<String, dynamic> account,
-  ) async {
-    final accountProvider = context.read<AccountProvider>();
-    final accountId = account['id']?.toString() ?? '';
-    final accountName =
-        (account['name'] ?? account['displayName'] ?? accountId).toString();
-
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Account'),
-        content: Text('Delete $accountName? This cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm != true) return;
-
-    try {
-      await FirebaseFirestore.instance.collection('accounts').doc(accountId).delete();
-      await accountProvider.refreshAccounts();
-
-      if (accountProvider.activeAccountId == accountId &&
-          accountProvider.accounts.isNotEmpty) {
-        await accountProvider
-            .setActiveAccount(accountProvider.accounts.first['id'].toString());
-      }
-
-      if (context.mounted) {
-        CustomSnackBar.show(
-          context,
-          message: '$accountName deleted',
-          type: SnackBarType.success,
-        );
-      }
-    } catch (e) {
-      if (context.mounted) {
-        CustomSnackBar.show(
-          context,
-          message: 'Failed to delete account: $e',
-          type: SnackBarType.error,
-        );
-      }
-    }
-  }
+ 
 }
 
 class AccountDetailsPage extends StatelessWidget {
@@ -417,11 +330,91 @@ class AccountDetailsPage extends StatelessWidget {
                   child: Text(entryFlow ? 'Continue to App' : 'Open Account'),
                 ),
               ),
+             const SizedBox(height: 10),
+              SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).cardColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 0.5,
+                      ),
+                    ),
+                    elevation: 2,
+                  ),
+                  onPressed: () async {
+                    await accountProvider.setActiveAccount(accountId);
+                    if (!context.mounted) return;
+                    _deleteAccount(context, account);
+                  },
+                  child: Text('Delete Account',style: TextStyle(color: Colors.red),),
+                ),
+              ),
+           
             ],
           ),
         );
       },
     );
+  }
+   Future<void> _deleteAccount(
+    BuildContext context,
+    Map<String, dynamic> account,
+  ) async {
+    final accountProvider = context.read<AccountProvider>();
+    final accountId = account['id']?.toString() ?? '';
+    final accountName =
+        (account['name'] ?? account['displayName'] ?? accountId).toString();
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Account'),
+        content: Text('Delete $accountName? This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await FirebaseFirestore.instance.collection('accounts').doc(accountId).delete();
+      await accountProvider.refreshAccounts();
+
+      if (accountProvider.activeAccountId == accountId &&
+          accountProvider.accounts.isNotEmpty) {
+        await accountProvider
+            .setActiveAccount(accountProvider.accounts.first['id'].toString());
+      }
+
+      if (context.mounted) {
+        CustomSnackBar.show(
+          context,
+          message: '$accountName deleted',
+          type: SnackBarType.success,
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        CustomSnackBar.show(
+          context,
+          message: 'Failed to delete account: $e',
+          type: SnackBarType.error,
+        );
+      }
+    }
   }
 }
 

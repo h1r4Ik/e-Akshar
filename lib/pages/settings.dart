@@ -123,27 +123,21 @@ class _SettingsState extends State<SettingsScreen> {
       ),
       body: SingleChildScrollView(
         child: Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-          ),
+          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 20),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
+                      decoration: BoxDecoration(
+                      color: Theme.of(context).cardColor.withAlpha(150),
+                      borderRadius: BorderRadius.circular(25),
+                    ),
           child: Column(
             children: [
               Container(
-                margin: const EdgeInsets.only(left: 20,right: 20, top: 20.0),
-                padding: const EdgeInsets.all(12.0),
+                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor.withAlpha(150),
-                  borderRadius: BorderRadius.circular(12.0),
-                   border: Border.all(
-            color: Theme.of(context).dividerColor.withOpacity(0.1),
+                 
+                   border: Border(bottom: BorderSide(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),),
           ),
-                  // boxShadow: [
-                  //   BoxShadow(
-                  //     color: Colors.grey.withAlpha(25),
-                  //     spreadRadius: 3,
-                  //     blurRadius: 8,
-                  //   ),
-                  // ],
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -252,18 +246,17 @@ class _SettingsState extends State<SettingsScreen> {
               ),
               // Spoken notifications toggle
               Container(
-                               margin: const EdgeInsets.only(left: 20,right: 20, top: 20.0),
-                padding: const EdgeInsets.all(15.0),
+                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor.withAlpha(150),
-                  borderRadius: BorderRadius.circular(12.0),
-                   border: Border.all(
-            color: Theme.of(context).dividerColor.withOpacity(0.1),
+                 
+                   border: Border(bottom: BorderSide(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),),
           ),
                 ),
                 child: Row(
                   children: [
                      Expanded(
+
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -280,7 +273,7 @@ class _SettingsState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 4),
                               Text(
-                                'Enable voice notifications for receipt creation',
+                                'Enable voice notifications for \nreceipt creation',
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(100)),
                               )],),
                     ),
@@ -299,15 +292,11 @@ class _SettingsState extends State<SettingsScreen> {
               ),
               // Passkey lock toggle
               Container(
-                                              margin: const EdgeInsets.only(left: 20,right: 20, top: 20.0),
 
-                padding: const EdgeInsets.all(15.0),
+                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
                 decoration: BoxDecoration(
-                 color: Theme.of(context).cardColor.withAlpha(150),
-                  borderRadius: BorderRadius.circular(12.0),
-                   border: Border.all(
-            color: Theme.of(context).dividerColor.withOpacity(0.1),
-          ),
+                 
+           
                 ),
                 child: Row(
                   children: [
@@ -345,66 +334,7 @@ class _SettingsState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 20.0,
-                  vertical: 20.0,
-                ),
-                padding: const EdgeInsets.all(15.0),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor.withAlpha(150),
-                  borderRadius: BorderRadius.circular(12.0),
-                   border: Border.all(
-            color: Theme.of(context).dividerColor.withOpacity(0.1),
-          ),
-                  // boxShadow: [
-                  //   BoxShadow(
-                  //     color: Colors.grey.withAlpha(25),
-                  //     spreadRadius: 3,
-                  //     blurRadius: 8,
-                  //   ),
-                  // ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12.0),
-                    onTap: _checkForUpdates,
-                    child: Row(
-                     
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Check for Updates',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyLarge
-                                    ?.copyWith(
-                                        color: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.color),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Download and install the latest version',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(100)),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(
-                          Iconsax.clock,
-                          color: Theme.of(context).colorScheme.secondary,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+             
             ],
           ),
         ),

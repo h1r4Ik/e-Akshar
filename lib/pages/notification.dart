@@ -125,12 +125,19 @@ class _Notificationtate extends State<Notifications> {
           }
 
           return Container(
-            color: Theme.of(context).scaffoldBackgroundColor,
+            margin: const EdgeInsets.symmetric(horizontal: 8,vertical: 10),
+            decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(25),
+          
+            ),
             child: ListView.separated(
-              padding: const EdgeInsets.all(16),
+             
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              
+              separatorBuilder: (context, index) => const SizedBox(height: 0),
               itemBuilder: (context, index) {
+                bool lastIndex = index == items.length - 1;
                 final item = items[index];
                 final color = switch (item.kind) {
                   AppNotificationKind.created => const Color.fromARGB(155, 15, 157, 88),
@@ -142,24 +149,25 @@ class _Notificationtate extends State<Notifications> {
 
                 return Dismissible(
                   key: ValueKey(item.id),
-                  direction: DismissDirection.endToStart,
+                  
+                  direction: DismissDirection.startToEnd,
                   background: Container(
-                    alignment: Alignment.centerRight,
+                    alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.75),
-                      borderRadius: BorderRadius.circular(18),
+                      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(25),
                     ),
-                    child: Icon(Icons.visibility_outlined, color: color),
+                    child: Icon(Iconsax.tick_square ,color: Theme.of(context).iconTheme.color),
                   ),
                   onDismissed: (_) =>
                       AppNotificationService.instance.markAsRead(item.id),
                   child: Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: color.withValues(alpha: 0.15)),
+                     
+                      border:!lastIndex? Border(bottom: BorderSide(
+                        color: color.withValues(alpha: 0.15))):null,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
