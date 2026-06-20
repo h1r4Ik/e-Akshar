@@ -12,6 +12,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:e_akshar/firebase_options.dart';
 import 'package:e_akshar/pages/home.dart';
+import 'package:e_akshar/pages/notification.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/login.dart';
 import 'package:e_akshar/pages/profile.dart';
@@ -35,14 +36,15 @@ import 'package:e_akshar/widget/update_dialog.dart';
 import 'package:e_akshar/services/connectivity_service.dart';
 import 'package:e_akshar/pages/manage_accounts.dart';
 import 'dart:async';
+import 'dart:io' show Platform;
 
 // Global environment variables map
 Map<String, String> envVars = {};
 
 
-// Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-//   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-// }
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+}
 
 
 void main() async {
@@ -50,8 +52,10 @@ void main() async {
   await dotenv.load(fileName: ".env");
   await cleanupOldTempPdfs();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  // FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-  // await AppNotificationService.instance.initialize();
+  if (!kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)) {
+    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  }
+  await AppNotificationService.instance.initialize();
   
   // Load the environment file
   SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -610,6 +614,8 @@ class ResponsiveScaffold extends StatelessWidget {
                           return Transactions();
                         case 12:
                           return AccountBook();
+                        case 22:
+                          return const Notifications();
                         case 13:
                           return Profile();
                         case 14:

@@ -1,6 +1,7 @@
 import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_payment.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
+import 'package:e_akshar/pages/manage_accounts2.dart';
 import 'package:e_akshar/pages/multiple_group.dart';
 import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/single_group.dart';
@@ -108,12 +109,12 @@ class _HomeState extends State<Home> {
         );
         break;
 
-      // case 'Account Book':
-      //   Navigator.push(
-      //     context,
-      //     MaterialPageRoute(builder: (context) => const MobileAccountPage()),
-      //   );
-      //   break;
+      case 'Account Book':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const MobileAccountPage()),
+        );
+        break;
 
       case 'Scan Voucher':
         Navigator.push(
@@ -356,7 +357,16 @@ class _HomeState extends State<Home> {
                     ],
                   ),
                 ),
-                Container(
+                GestureDetector(
+                  onTap:(){
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ManageAccountsPage(),
+                      ),
+                    );
+                  },
+                  child:  Container(
                   width: 210,
                   margin: const EdgeInsets.only(top: 40.0,),
                   child: Row(
@@ -377,6 +387,9 @@ class _HomeState extends State<Home> {
                     ],
                   ),
                 ),
+                
+                ),
+               
                 Container(
                   padding: const EdgeInsets.all(3),
                   margin: const EdgeInsets.only(top: 40.0, left: 5.0),
@@ -751,7 +764,7 @@ class _HomeState extends State<Home> {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                    builder: (context) => const AccountBook()),
+                                    builder: (context) => const MobileAccountPage()),
                               );
                             },
                             child: Container(
@@ -1464,7 +1477,7 @@ class _AnimatedAccountPostfixState extends State<_AnimatedAccountPostfix> {
 
     final accountNames = _accountNames(context);
     if (accountNames.length > 1) {
-      _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      _timer = Timer.periodic(const Duration(milliseconds: 600), (_) {
         if (!mounted) return;
         setState(() {
           _index = (_index + 1) % accountNames.length;
@@ -1532,7 +1545,7 @@ class _AnimatedAccountPostfixState extends State<_AnimatedAccountPostfix> {
     _timer?.cancel();
   }
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200),
+      duration: const Duration(milliseconds: 100),
       transitionBuilder: (child, animation) {
         final isIncoming = child.key == currentKey;
         final offsetTween = isIncoming
@@ -1658,6 +1671,28 @@ class _SearchScreenState extends State<SearchScreen> {
           context,
           MaterialPageRoute(
             builder: (context) => const AddVoucher(startWithPayment: true),
+          ),
+        ),
+      ),
+           _SearchAction(
+        section: 'Accounting Actions',
+        name: 'Credit Note',
+        icon: Iconsax.ticket,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const AddVoucher(startWithCreditNote: true),
+          ),
+        ),
+      ),
+      _SearchAction(
+        section: 'Accounting Actions',
+        name: 'Debit Note',
+        icon: Iconsax.ticket_2,
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const AddVoucher(startWithDebitNote: true),
           ),
         ),
       ),

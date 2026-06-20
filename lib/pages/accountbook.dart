@@ -17,7 +17,7 @@ import 'package:e_akshar/providers/account_provider.dart';
 
 
 class AccountBook extends StatefulWidget {
-  final void Function(String, String, double)? onLedgerTap;
+  final void Function(String, String, double, {LedgerAutoAction? autoAction})? onLedgerTap;
   const AccountBook({super.key, this.onLedgerTap});
 
   @override
@@ -50,7 +50,6 @@ class _AccountBookState extends State<AccountBook> {
   Timer? _debounceTimer;
   final formatter = NumberFormat('#,##,##0.00', 'en_IN');
     static const String _defaultAccountId = 'akshar_depo';
-  late bool isMobile;
   String _accountId = _defaultAccountId;
   DocumentReference<Map<String, dynamic>> get _accountRef =>
   FirebaseFirestore.instance.collection('accounts').doc(_accountId);
@@ -143,57 +142,62 @@ class _AccountBookState extends State<AccountBook> {
   final safeName = voucher['name']?.toString() ?? 'Unknown';
   final safeOpeningBalance =
       double.tryParse(voucher['openingBalance']?.toString() ?? '0') ?? 0.0;
-    isMobile = MediaQuery.of(context).size.width < 600;
   switch (selected) {
     case 'share':
-      widget.onLedgerTap?.call(safeId, safeName, safeOpeningBalance);
-      isMobile 
-        ? Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => AccountLedger(
-                ledgerId: safeId,
-                ledgerName: safeName,
-                openingBalance: safeOpeningBalance,
-                autoAction: LedgerAutoAction.sharePdf,
+      if (widget.onLedgerTap != null) {
+        widget.onLedgerTap!.call(safeId, safeName, safeOpeningBalance, autoAction: LedgerAutoAction.sharePdf);
+      } else {
+        final bool isMobileLocal = MediaQuery.of(context).size.width < 600;
+        isMobileLocal 
+          ? Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => AccountLedger(
+                  ledgerId: safeId,
+                  ledgerName: safeName,
+                  openingBalance: safeOpeningBalance,
+                  autoAction: LedgerAutoAction.sharePdf,
+                ),
               ),
-            ),
-          )
-        :
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => LedgerDesktopScreen(
-            ledgerId: safeId,
-            ledgerName: safeName,
-            openingBalance: safeOpeningBalance,
-            autoAction: LedgerAutoAction.sharePdf,
-          ),
-        ),
-      );
+            )
+          : Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => LedgerDesktopScreen(
+                  ledgerId: safeId,
+                  ledgerName: safeName,
+                  openingBalance: safeOpeningBalance,
+                  autoAction: LedgerAutoAction.sharePdf,
+                ),
+              ),
+            );
+      }
       break;
     case 'print':
-      widget.onLedgerTap?.call(safeId, safeName, safeOpeningBalance);
-      isMobile 
-        ? Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => AccountLedger(
-                ledgerId: safeId,
-                ledgerName: safeName,
-                openingBalance: safeOpeningBalance,
-                autoAction: LedgerAutoAction.printPreview,
+      if (widget.onLedgerTap != null) {
+        widget.onLedgerTap!.call(safeId, safeName, safeOpeningBalance, autoAction: LedgerAutoAction.printPreview);
+      } else {
+        final bool isMobileLocal = MediaQuery.of(context).size.width < 600;
+        isMobileLocal 
+          ? Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => AccountLedger(
+                  ledgerId: safeId,
+                  ledgerName: safeName,
+                  openingBalance: safeOpeningBalance,
+                  autoAction: LedgerAutoAction.printPreview,
+                ),
               ),
-            ),
-          )
-        :
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => LedgerDesktopScreen(
-            ledgerId: safeId,
-            ledgerName: safeName,
-            openingBalance: safeOpeningBalance,
-            autoAction: LedgerAutoAction.printPreview,
-          ),
-        ),
-      );
+            )
+          : Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => LedgerDesktopScreen(
+                  ledgerId: safeId,
+                  ledgerName: safeName,
+                  openingBalance: safeOpeningBalance,
+                  autoAction: LedgerAutoAction.printPreview,
+                ),
+              ),
+            );
+      }
       break;
    
   }
@@ -680,8 +684,12 @@ class _AccountBookState extends State<AccountBook> {
         double.tryParse(ledger['openingBalance']?.toString() ?? '0') ?? 0.0;
 
     void openLedger({LedgerAutoAction? autoAction}) {
-      widget.onLedgerTap?.call(safeId, safeName, safeOpeningBalance);
-      isMobile 
+      if (widget.onLedgerTap != null) {
+        widget.onLedgerTap!.call(safeId, safeName, safeOpeningBalance, autoAction: autoAction);
+        return;
+      }
+      final bool isMobileLocal = MediaQuery.of(context).size.width < 600;
+      isMobileLocal 
         ? Navigator.of(context).push(
             MaterialPageRoute(
               builder: (_) => AccountLedger(
@@ -699,7 +707,7 @@ class _AccountBookState extends State<AccountBook> {
             ledgerId: safeId,
             ledgerName: safeName,
             openingBalance: safeOpeningBalance,
-            autoAction: autoAction!,
+            autoAction: autoAction,
           ),
         ),
       );

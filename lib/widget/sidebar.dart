@@ -37,6 +37,7 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
     'o': 10, //voucher types
     't': 11, // Transactions
     'b': 12, // Account Books
+    'n': 22, // Notifications
     'p': 13, // Profile
     'e': 14, // Settings
 
@@ -237,6 +238,11 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
                     Iconsax.book,
                     'Account Books',
                     index: 12,
+                  ),
+                  _buildNavItem(
+                    Iconsax.notification,
+                    'Notifications',
+                    index: 22,
                   ),
                   // _buildNavItem(Iconsax.box, 'Inventory', index: 4),
                   // _buildNavItem(Iconsax.buildings, 'Agencies', index: 5),

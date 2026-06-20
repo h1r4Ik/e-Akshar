@@ -241,10 +241,11 @@ class _ProfileState extends State<Profile> {
 
   List<Widget> _buildProfileOptions(BuildContext context) {
     int index = -1;
-    final options = {
-       'Settings': Icons.settings_outlined,
+    bool isMobile = MediaQuery.of(context).size.width <= 600;
+    final Map<String, IconData> options = {
+      if (isMobile) 'Manage Accounts': Icons.account_circle_outlined,
+      'Settings': Icons.settings_outlined,
       'Log Out': Icons.logout,
-
     };
     final totalOptions = options.length;
     

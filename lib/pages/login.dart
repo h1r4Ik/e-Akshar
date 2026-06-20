@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:math';
+import 'dart:async';
 
 class LogIn extends StatefulWidget {
   static const routeName = '/auth';
@@ -43,7 +44,11 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
         ),
       );
     } on FirebaseAuthException catch (e) {
-      setState(() => _status = e.message ?? 'Authentication failed');
+      if(e.message!.contains('network')){
+      setState(() => _status = 'Check your Internet Connection');}
+       if(e.message!.contains('incorrect')){
+      setState(() => _status = 'Invalid email or password');}
+  
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -68,6 +73,12 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final timer =
+    Timer(const Duration(seconds: 5), () {
+      if (mounted) {
+        setState(() => _status = '');
+      }
+    });
     return Scaffold(
       body: Container(
         decoration: BoxDecoration(
@@ -133,9 +144,9 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                 width: isDesktop ? 500 : double.infinity,
                 height: isDesktop ? constraints.maxHeight * 0.7 : null,
                 margin: EdgeInsets.symmetric(
-                    horizontal: isDesktop ? 0 : 20.0,
+                    horizontal: isDesktop ? 0 : 10.0,
                     vertical: isDesktop ? 0 : 60.0),
-                padding: const EdgeInsets.all(40),
+                padding:isDesktop ? const EdgeInsets.all(40) : const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
                 decoration: BoxDecoration(
                   color: Colors.white.withOpacity(0.95),
                   borderRadius: BorderRadius.circular(24),
@@ -213,7 +224,22 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    
+                    const SizedBox(height: 10),
+                    if (_status.isNotEmpty && timer != null) ...[
+                   
+                      const SizedBox(height: 16),
+                       Text(
+                          _status,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      
+                    ],
+                    const SizedBox(height: 10),
                     _isLoading
                         ? JumpingDots(
                             color: Color(0xFF1A2D90),
@@ -246,36 +272,8 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                             ),
                           ),
                     const SizedBox(height: 24),
-                    TextButton(
-                      onPressed: () {},
-                      child: Text(
-                        "Forgot Password?",
-                        style: TextStyle(
-                          color: Color(0xFF1A2D90),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    if (_status.isNotEmpty) ...[
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.red.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border:
-                              Border.all(color: Colors.red.withOpacity(0.3)),
-                        ),
-                        child: Text(
-                          _status,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
+                   
+                    
                   ],
                 ),
               );

@@ -280,7 +280,11 @@ Future<void> _saveDeviceToken(String? token) async {
     notifications.value = <AppNotificationItem>[item, ...notifications.value]
         .take(_maxItems)
         .toList();
-    await _showSystemNotification(item);
+
+    // Prevent spam of old messages on app start
+    if (DateTime.now().difference(item.createdAt).inMinutes <= 2) {
+      await _showSystemNotification(item);
+    }
 
     // Speak aloud for receipt creation notifications
     try {
@@ -674,7 +678,8 @@ Future<void> _saveDeviceToken(String? token) async {
             .toList();
         notifications.value = loadedNotifications
             .where((item) => !item.isRead)
-            .toList();
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
         if (loadedNotifications.any((item) => item.isRead)) {
           await _persistNotifications();
@@ -758,7 +763,11 @@ Future<void> _saveDeviceToken(String? token) async {
           item,
           ...notifications.value
         ].take(_maxItems).toList();
-        await _showSystemNotification(item);
+        
+        // Prevent spam of old messages on app start
+        if (DateTime.now().difference(item.createdAt).inMinutes <= 2) {
+          await _showSystemNotification(item);
+        }
       }; onError: (error) {
         if (kDebugMode) {
           debugPrint('Firestore listener error: $error');
@@ -919,7 +928,11 @@ Future<void> _showSystemNotification(AppNotificationItem item) async {
 Future<void> initializeSystemNotifications() async {
   if (_isSystemReady) return;
 
-  if (Platform.isWindows) {
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    await localNotifier.setup(
+      appName: 'e-Akshar',
+      shortcutPolicy: ShortcutPolicy.requireCreate,
+    );
     _isSystemReady = true;
     return;
   }

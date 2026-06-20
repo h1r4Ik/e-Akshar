@@ -56,3 +56,4 @@ pubspec.lock
 /linux/
 /windows/flutter/
 
+/keystore.b64

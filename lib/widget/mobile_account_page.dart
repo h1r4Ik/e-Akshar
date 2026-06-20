@@ -16,13 +16,14 @@ class MobileAccountPage extends StatefulWidget {
 class _MobileAccountPageState extends State<MobileAccountPage> {
   /// Opens PDF in a new screen on mobile
  void _handleOpenAccount(
-      String docId, String name, double openingBalance, ) {
+      String docId, String name, double openingBalance, {LedgerAutoAction? autoAction}) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => AccountLedger(
            ledgerId: docId,
         ledgerName: name,
         openingBalance: openingBalance,
+        autoAction: autoAction,
         
       onOpenPdf: (pdfUrl, title, docId, voucherType, voucherData) async {
   Map<String, dynamic>? resolvedVoucherData = voucherData;

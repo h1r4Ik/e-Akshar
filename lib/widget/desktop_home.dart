@@ -19,6 +19,7 @@ import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:e_akshar/pages/manage_accounts.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'package:e_akshar/pages/ledger_desktop.dart';
+import 'package:e_akshar/pages/accountledger.dart';
 
 class DesktopHome extends StatelessWidget {
   const DesktopHome({super.key});
@@ -45,6 +46,7 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
   String? _selectedDocId;
   String? _selectedVoucherType;
   double _selectedOpeningBalance = 0.0;
+  LedgerAutoAction? _selectedAutoAction;
 
   @override
   Widget build(BuildContext context) {
@@ -80,11 +82,12 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
 
       case 12:
         content = AccountBook(
-          onLedgerTap: (ledgerId, ledgerName, openingBalance) {
+          onLedgerTap: (ledgerId, ledgerName, openingBalance, {autoAction}) {
             setState(() {
               _selectedDocId = ledgerId;
               _selectedPdfTitle = ledgerName;
               _selectedOpeningBalance = openingBalance;
+              _selectedAutoAction = autoAction;
             });
             navProvider.setIndex(101);
           },
@@ -96,12 +99,13 @@ class _DesktopHomeShellState extends State<_DesktopHomeShell> {
           ledgerId: _selectedDocId ?? '',
           ledgerName: _selectedPdfTitle ?? '',
           openingBalance: _selectedOpeningBalance,
-          autoAction: null,
+          autoAction: _selectedAutoAction,
           onBack: () {
             setState(() {
               _selectedDocId = null;
               _selectedPdfTitle = null;
               _selectedOpeningBalance = 0.0;
+              _selectedAutoAction = null;
             });
             navProvider.setIndex(12);
           },
