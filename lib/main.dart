@@ -1,6 +1,7 @@
 import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
 import 'package:e_akshar/pages/passkey_lock.dart';
+import 'package:e_akshar/pages/voucher_desktop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/pages/vouchers.dart';
@@ -28,18 +29,20 @@ import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:e_akshar/services/temp_file_helper.dart';
 import 'package:e_akshar/services/update_service.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
+import 'package:e_akshar/pages/settings.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:e_akshar/widget/update_dialog.dart';
 import 'package:e_akshar/services/connectivity_service.dart';
+import 'package:e_akshar/pages/manage_accounts.dart';
 import 'dart:async';
 
 // Global environment variables map
 Map<String, String> envVars = {};
 
 
-Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-}
+// Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+//   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+// }
 
 
 void main() async {
@@ -47,8 +50,8 @@ void main() async {
   await dotenv.load(fileName: ".env");
   await cleanupOldTempPdfs();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-  await AppNotificationService.instance.initialize();
+  // FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  // await AppNotificationService.instance.initialize();
   
   // Load the environment file
   SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -342,7 +345,7 @@ void _startPauseTimer() {
               secondaryHeaderColor: Color.fromRGBO(71, 71, 71, 1),
               primaryColor: Color.fromARGB(255, 26, 54, 144),
               cardColor: const Color.fromARGB(255, 255, 255, 255),
-            
+              primaryColorDark:   Color(0xFF1E3A5F),
               snackBarTheme: SnackBarThemeData(
                 backgroundColor: const Color.fromARGB(255, 206, 211, 217),
               ),
@@ -418,6 +421,7 @@ void _startPauseTimer() {
               scaffoldBackgroundColor: const Color.fromARGB(255, 13, 13, 13),
               secondaryHeaderColor: Color.fromRGBO(121, 121, 121, 1),
               primaryColor: Color(0xFF006fc0),
+              primaryColorDark:  Color.fromARGB(83, 0, 68, 116),
               cardColor: const Color(0xFF1C1C1E),
               snackBarTheme: SnackBarThemeData(
                 backgroundColor: const Color.fromARGB(255, 33, 33, 33),
@@ -434,6 +438,7 @@ void _startPauseTimer() {
                   fontFamily: 'Poppins',
                 ),
               ),
+               
               iconTheme: const IconThemeData(
                   color: Color.fromARGB(255, 239, 239, 239)),
               colorScheme: const ColorScheme.dark(
@@ -581,8 +586,7 @@ class ResponsiveScaffold extends StatelessWidget {
             return Row(
               children: [
                 Material(
-                  color: Color.fromARGB(255, 26, 54, 144),
-                  child: DesktopSidebar(),
+                 child: DesktopSidebar(),
                 ),
                 Expanded(
                   child: Consumer<NavProvider>(
@@ -595,7 +599,7 @@ class ResponsiveScaffold extends StatelessWidget {
                         case 6:
                           return AddVoucher();
                         case 7:
-                          return Vouchers();
+                          return VoucherDesktopScreen();
                         case 8:
                           return SingleLedgerScreen();
                         case 9:
@@ -608,9 +612,24 @@ class ResponsiveScaffold extends StatelessWidget {
                           return AccountBook();
                         case 13:
                           return Profile();
-
+                        case 14:
+                          return SettingsScreen(); 
+                        case 15:
+                          return ManageAccountsPage();
+                        case 16:
+                          return AddVoucher(voucherType: 'Sales');
+                        case 17:
+                          return AddVoucher(voucherType: 'Receipt');
+                        case 18:
+                          return AddVoucher(voucherType: 'Payment');
+                        case 19:
+                          return AddVoucher(voucherType: 'Purchase');
+                        case 20:
+                          return AddVoucher(voucherType: 'Credit Note');
+                        case 21:
+                          return AddVoucher(voucherType: 'Debit Note');
                         default:
-                          return Vouchers();
+                          return VoucherDesktopScreen();
                       }
                     },
                   ),

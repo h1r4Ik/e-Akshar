@@ -193,20 +193,20 @@ class _SettingsState extends State<SettingsScreen> {
                         ),),),
                         GestureDetector(
                           onTap: () {
-                            showDialog(
-                              context: context,
-                              builder: (context) => AlertDialog(
-                                title: Text('Dark Mode Recommended'),
-                                content: Text('Keep Dark Mode on for a better experience!'),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.of(context).pop(),
-                                    child: Text('OK'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            // Provider.of<ThemeProvider>(context, listen: false).setDarkMode(false);
+                            // showDialog(
+                            //   context: context,
+                            //   builder: (context) => AlertDialog(
+                            //     title: Text('Dark Mode Recommended'),
+                            //     content: Text('Keep Dark Mode on for a better experience!'),
+                            //     actions: [
+                            //       TextButton(
+                            //         onPressed: () => Navigator.of(context).pop(),
+                            //         child: Text('OK'),
+                            //       ),
+                            //     ],
+                            //   ),
+                            // );
+                         Provider.of<ThemeProvider>(context, listen: false).setDarkMode(false);
                           },
                           child:
                        Container(
@@ -273,7 +273,7 @@ class _SettingsState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 4),
                               Text(
-                                'Enable voice notifications for \nreceipt creation',
+                                'Enable voice notifications for receipt creation',
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(100)),
                               )],),
                     ),

@@ -26,7 +26,7 @@ import 'dart:async';
 
 class AccountLedger extends StatefulWidget {
   final void Function(
-          String pdfUrl, String title, String? docId, String? voucherType)?
+          String pdfUrl, String title, String? docId, String? voucherType,Map<String, dynamic>? voucherData,)?
       onOpenPdf;
   final LedgerAutoAction? autoAction;
   final String ledgerId;
@@ -699,120 +699,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                   ],
                 ),
               ),
-              if (gstin.toString().isNotEmpty) ...[
-                ismobile
-                    ? const SizedBox()
-                    : Expanded(
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  'GSTIN',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(
-                                        fontSize: 13,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface
-                                            .withOpacity(0.8),
-                                      ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  gstin,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(
-                                        fontSize: 14,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
               ],
-              if (contact.toString().isNotEmpty) ...[
-                ismobile
-                    ? const SizedBox()
-                    : Expanded(
-                        child: Column(
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Text(
-                                  'Contact',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(
-                                        fontSize: 13,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface
-                                            .withOpacity(0.8),
-                                      ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                IconButton(
-                                    icon: Icon(Icons.copy,
-                                        size: 13,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurface
-                                            .withOpacity(0.6)),
-                                    padding: EdgeInsets.zero,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withOpacity(0.7),
-                                    onPressed: () {
-                                      Clipboard.setData(
-                                          ClipboardData(text: contact));
-                                      CustomSnackBar.show(
-                                        context,
-                                        message: 'Contact Copied to Clipboard',
-                                        type: SnackBarType.success,
-                                      );
-                                    }),
-                                Text(
-                                  contact,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.copyWith(
-                                        fontSize: 14,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-              ],
-            ],
           ),
         ],
       ),
@@ -2646,6 +2533,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                   'Voucher $voucherNo',
                   docId,
                   voucherType,
+                  _resolveVoucherData(transaction)
                 );
               } else {
                 Navigator.of(context).push(

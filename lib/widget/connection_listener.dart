@@ -19,6 +19,7 @@ class _ConnectionListenerState extends State<ConnectionListener> {
   bool _isOfflineBanner = false;
   bool _offlineDismissed = false;
   bool _hasInitialState = false;
+  bool isMobile = MediaQueryData.fromView(WidgetsBinding.instance.window).size.width < 600;
 
   @override
   void initState() {
@@ -77,7 +78,8 @@ class _ConnectionListenerState extends State<ConnectionListener> {
       children: [
         widget.child,
         if (_showBanner)
-          Positioned(
+        isMobile?
+            Positioned(
             top: 0,
             left: 0,
             right: 0,
@@ -141,7 +143,74 @@ class _ConnectionListenerState extends State<ConnectionListener> {
                 ),
               ),
             ),
+          )
+     
+     :    Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: Material(
+              color: _isOfflineBanner
+                  ? const Color(0xFFE94B4B)
+                  : const Color(0xFF2DBE60),
+              child: SizedBox(
+                height:_offlineDismissed?MediaQuery.of(context).padding.bottom+10: MediaQuery.of(context).padding.bottom + 40,
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    top:5,
+                    left: 20,
+                    right: 20,
+                    bottom: MediaQuery.of(context).padding.bottom ,
+                  ),
+                  child: Opacity(
+                    opacity: _offlineDismissed && _isOfflineBanner ? 0 : 1,
+                    child: IgnorePointer(
+                      ignoring: _offlineDismissed && _isOfflineBanner,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (_isOfflineBanner)
+                            const Icon(
+                              Icons.signal_cellular_nodata,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                          if (_isOfflineBanner) const SizedBox(width: 20),
+                          Text(
+                            _isOfflineBanner
+                                ? 'No internet connection'
+                                : 'Back online',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (_isOfflineBanner) const SizedBox(width: 20),
+                          if (_isOfflineBanner)
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                setState(() {
+                                  _offlineDismissed = true;
+                                });
+                              },
+                              child: Icon(
+                                  Icons.close,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
+                              ),
+                            
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
+     
       ],
     );
   }

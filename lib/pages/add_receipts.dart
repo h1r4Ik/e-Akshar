@@ -1016,17 +1016,15 @@ String _accountGstin = '';
                           const SizedBox(height: 16),
 
                           //  ledger AUTOCOMPLETE (Auto-fetch details)
-                          _isLoadingClients
+                            _isLoadingClients
                               ? Center(
                                   child: Padding(
-                                    padding: const EdgeInsets.all(8.0),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        ShimmerCircle(size: 28),
-                                        const SizedBox(width: 8),
-                                        SizedBox(width: 160, child: ShimmerSkeleton.rect(height: 12)),
-                                      ],
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8.0),
+                                    child: ShimmerSkeleton.rect(
+                                      height: 14,
+                                      borderRadius:
+                                          BorderRadius.circular(8),
                                     ),
                                   ),
                                 )

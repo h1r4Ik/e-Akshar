@@ -567,7 +567,15 @@ class _SingleGroupState extends State<SingleGroup> {
               Expanded(
                 flex: 2,
                 child: Container(
+                  decoration: BoxDecoration(
                   color: Theme.of(context).scaffoldBackgroundColor,
+                    border: Border(
+                      right: BorderSide(
+                        color: Theme.of(context).dividerColor.withAlpha(100),
+                        width: 2,
+                      ),
+                    ),
+                  ),
                   child: Column(
                     children: [
                       // Header with Add Button
@@ -663,8 +671,17 @@ class _SingleGroupState extends State<SingleGroup> {
                       // Search Bar
                      const SizedBox(height: 20),
                       // Groups List
-                      Expanded(
-                        child: StreamBuilder<QuerySnapshot>(
+                     Container(
+                    margin: const EdgeInsets.only(left: 16, right: 16),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).cardColor.withAlpha(150),
+                                borderRadius: BorderRadius.circular(25),),
+                                child:
+                            
+                      SingleChildScrollView(
+
+                        child:
+                    StreamBuilder<QuerySnapshot>(
                           stream: _accountCollection('groups')
                               .where('category', isEqualTo: 'multiple')
                               .orderBy('name', descending: false)
@@ -699,98 +716,39 @@ class _SingleGroupState extends State<SingleGroup> {
                             final filteredDocs =
                                 snapshot.data!.docs.where((doc) {
                               final data = doc.data() as Map<String, dynamic>;
-                              final name =
+                              final name =  
                                   data['name']?.toString().toLowerCase() ?? '';
                               return name.contains(searchQuery);
                             }).toList();
 
-                            return ListView.builder(
-                              padding: EdgeInsets.only(top: 0, bottom: 20),
+                            return  ListView.builder(
+                               shrinkWrap: true,
                               itemCount: filteredDocs.length,
                               itemBuilder: (context, index) {
                                 final doc = filteredDocs[index];
+                                bool isLastItem = index == filteredDocs.length - 1;
+                                bool isFirstItem = index == 0;
                                 final data = doc.data() as Map<String, dynamic>;
                                 final isSelected = selectedGroupId == doc.id;
                                 final hasParent = data['parentGroup'] != null &&
-                                    data['parentGroup'].isNotEmpty;
+                                  data['parentGroup'].isNotEmpty;
                                 final subGroupsCount =
                                     data['subGroups']?.length ?? 0;
 
                                 return Container(
-                                  margin: isMobile
-                                      ? const EdgeInsets.only(
-                                          bottom: 10, left: 16, right: 16)
-                                      : const EdgeInsets.symmetric(
-                                          horizontal: 16, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(vertical: 10,horizontal: 10),
+
+                             
                                   decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? const Color.fromARGB(
-                                            130, 227, 242, 253)
-                                        : Theme.of(context).scaffoldBackgroundColor,
-                                    borderRadius: isMobile
-                                        ? BorderRadius.circular(25)
-                                        : BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: Theme.of(context).secondaryHeaderColor,
-                                      width: 1,
-                                    ),
+                                    color: isSelected? Theme.of(context).secondaryHeaderColor.withAlpha(30):null,
+                                    borderRadius:isLastItem ? BorderRadius.only(bottomLeft: Radius.circular(25), bottomRight: Radius.circular(25)): isFirstItem? BorderRadius.only(topLeft: Radius.circular(25), topRight: Radius.circular(25)): null,
+                                  border:isLastItem ? null : Border(bottom: BorderSide(
+                                                                          color:Theme.of(context).secondaryHeaderColor.withAlpha(150),
+
+   width: isSelected ? 1 : 1,
+                                    ))
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        flex: 1,
-                                        child: Material(
-                                          elevation: 2,
-                                          color: Theme.of(context).scaffoldBackgroundColor,
-                                          borderRadius: isMobile
-                                              ? BorderRadius.circular(25)
-                                              : BorderRadius.only(
-                                                  topRight: Radius.circular(20),
-                                                  bottomRight:
-                                                      Radius.circular(20),
-                                                  topLeft: Radius.circular(8),
-                                                  bottomLeft:
-                                                      Radius.circular(8)),
-                                          shadowColor: Colors.black,
-                                          child: Container(
-                                            margin: EdgeInsets.all(0),
-                                            padding: isMobile
-                                                ? EdgeInsets.symmetric(
-                                                    vertical: 25,
-                                                    horizontal: 10)
-                                                : EdgeInsets.symmetric(
-                                                    vertical: 25,
-                                                    horizontal: 20),
-                                            decoration: BoxDecoration(
-                                                color: Theme.of(context).cardColor,
-                                                borderRadius: isMobile
-                                                    ? BorderRadius.circular(25)
-                                                    : BorderRadius.only(
-                                                        topRight:
-                                                            Radius.circular(20),
-                                                        bottomRight:
-                                                            Radius.circular(20),
-                                                        topLeft:
-                                                            Radius.circular(8),
-                                                        bottomLeft:
-                                                            Radius.circular(
-                                                                8))),
-                                            child: Icon(
-                                              isSelected
-                                                  ? Iconsax.verify
-                                                  : Iconsax.folder_2,
-                                              color: isSelected
-                                                  ? const Color.fromARGB(
-                                                      255, 3, 10, 42)
-                                                  : Colors.grey,
-                                              size: 25,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: 5,
-                                        child: ListTile(
+                                  child: ListTile(
                                           title: Row(
                                             children: [
                                               Expanded(
@@ -800,7 +758,8 @@ class _SingleGroupState extends State<SingleGroup> {
                                                   style: TextStyle(
                                                     fontWeight:
                                                         FontWeight.normal,
-                                                    color: Theme.of(context).textTheme.bodySmall?.color,
+                                                        fontSize: 17,
+                                                    color: Theme.of(context).textTheme.bodySmall?.color
                                                   ),
                                                 ),
                                               ),
@@ -818,15 +777,15 @@ class _SingleGroupState extends State<SingleGroup> {
                                                         vertical: 5),
                                                     decoration: BoxDecoration(
                                                       color:
-                                                         Theme.of(context).cardColor,
+                                                          Theme.of(context).scaffoldBackgroundColor,
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                               10),
                                                     ),
                                                     child: Text(
                                                       '+$subGroupsCount',
-                                                      style: TextStyle(
-                                                        fontSize: 10,
+                                                      style:  TextStyle(
+                                                        fontSize: 12,
                                                         color:Theme.of(context).textTheme.bodySmall?.color,
                                                         fontWeight:
                                                             FontWeight.bold,
@@ -836,15 +795,17 @@ class _SingleGroupState extends State<SingleGroup> {
                                                 ),
                                             ],
                                           ),
+                                          
                                           subtitle: Row(
+                                            
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 data['type'] ?? 'No',
                                                 style: TextStyle(
-                                                  color:Theme.of(context).secondaryHeaderColor,
-                                                  fontSize: 12,
+                                                  color:Theme.of(context).textTheme.bodyLarge?.color,
+                                                  fontSize: 14,
                                                 ),
                                               ),
                                               if (hasParent)
@@ -852,7 +813,7 @@ class _SingleGroupState extends State<SingleGroup> {
                                               if (hasParent)
                                                 Text('|',
                                                     style: TextStyle(
-                                                      color: Theme.of(context).textTheme.bodyMedium?.color,
+                                                      color: Theme.of(context).textTheme.bodySmall?.color,
                                                       fontSize: 13,
                                                     )),
                                               if (hasParent)
@@ -862,7 +823,7 @@ class _SingleGroupState extends State<SingleGroup> {
                                                   'Parent: ${data['parentGroup']}',
                                                   style: TextStyle(
                                                     color: Colors.orange,
-                                                    fontSize: 12,
+                                                    fontSize: 14,
                                                   ),
                                                 ),
                                             ],
@@ -875,15 +836,15 @@ class _SingleGroupState extends State<SingleGroup> {
                                             });
                                           },
                                         ),
-                                      ),
-                                    ],
-                                  ),
+                                    
+                                  
                                 );
                               },
                             );
                           },
                         ),
-                      ),
+                   ), ),  
+                 
                     ],
                   ),
                 ),
@@ -957,8 +918,7 @@ class _SingleGroupState extends State<SingleGroup> {
                                       Text('Edit',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                            color:Theme.of(context).textTheme.bodySmall?.color,
                                           )),
                                     ],
                                   ),
@@ -980,8 +940,7 @@ class _SingleGroupState extends State<SingleGroup> {
                                       Text('Save',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                            color: Theme.of(context).textTheme.bodySmall?.color,
                                           )),
                                     ],
                                   ),
@@ -997,8 +956,7 @@ class _SingleGroupState extends State<SingleGroup> {
                                       Text('Delete',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                            color: Theme.of(context).textTheme.bodySmall?.color,
                                           )),
                                     ],
                                   ),

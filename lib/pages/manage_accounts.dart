@@ -8,6 +8,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:e_akshar/providers/nav_provider.dart';
+import 'dart:io' as Platform ;
 
 class ManageAccountsPage extends StatelessWidget {
   final bool entryFlow;
@@ -26,7 +28,7 @@ class ManageAccountsPage extends StatelessWidget {
             title: Text(entryFlow ? 'Choose Account' : 'Manage Accounts'),
           ),
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _openAccountForm(context),
+            onPressed: () { Platform.Platform.isAndroid || Platform.Platform.isIOS ? _openAccountForm(context) : context.read<NavProvider>().openCreateAccount();},
             icon: const Icon(Icons.add),
             label: const Text('Add Account'),
           ),
@@ -128,22 +130,16 @@ class ManageAccountsPage extends StatelessWidget {
                                     ],
                                   ),
                                 ),
-                              IconButton(onPressed: () {
-                                // Handle icon button press
-                               Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => AccountDetailsPage(
-                                  accountId: accountId,
-                                  
-                                ),
-                              ),
-                            );
-                              }, icon: Icon(
-                                Icons.arrow_forward_ios,
-                                size: 20,
-                                color: Theme.of(context).textTheme.bodySmall?.color,
-                              ),)
+                            IconButton(
+  onPressed: () {
+    context.read<NavProvider>().openViewAccount(accountId);
+  },
+  icon: Icon(
+    Icons.arrow_forward_ios,
+    size: 20,
+    color: Theme.of(context).textTheme.bodySmall?.color,
+  ),
+),
                               ],
                             ),
                           ),
@@ -220,16 +216,24 @@ class AccountDetailsPage extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(
+            leading: IconButton(
+  icon: const Icon(Icons.arrow_back),
+  onPressed: () {
+    context.read<NavProvider>().openManageAccounts();
+  },
+),
             title: Text(accountName),
             actions: [
               IconButton(
                 onPressed: () async {
-                  await Navigator.push(
+                  Platform.Platform.isAndroid || Platform.Platform.isIOS
+                      ? await Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => AccountFormPage(account: account),
                     ),
-                  );
+                  )
+                      : context.read<NavProvider>().openEditAccount(accountId);
                 },
                 icon: const Icon(Icons.edit_outlined),
               ),

@@ -280,109 +280,153 @@ class _VoucherTypeState extends State<VoucherType> {
   }
 
   Widget _buildVoucherList() {
-    final isMobile = _isMobile;
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: _accountCollection('voucherTypes')
-          .orderBy('name', descending: false)
-          .snapshots(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: 6,
-            itemBuilder: (context, index) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    ShimmerCircle(size: 40),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ShimmerSkeleton.rect(height: 12),
-                          const SizedBox(height: 8),
-                          ShimmerSkeleton.rect(height: 10),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          );
-        }
-
-        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-          return const Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Iconsax.box_1, size: 48, color: Colors.grey),
-                SizedBox(height: 16),
-                Text(
-                  'No voucher types found',
-                  style: TextStyle(color: Colors.grey),
-                ),
-              ],
-            ),
-          );
-        }
-
-        final filteredDocs = snapshot.data!.docs.where((doc) {
-          final data = doc.data() as Map<String, dynamic>;
-          final name = data['name']?.toString().toLowerCase() ?? '';
-          return name.contains(searchQuery);
-        }).toList();
-
+  return StreamBuilder<QuerySnapshot>(
+    stream: _accountCollection('voucherTypes')
+        .orderBy('name', descending: false)
+        .snapshots(),
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
         return ListView.builder(
-          padding: const EdgeInsets.only(top: 20, bottom: 20),
-          itemCount: filteredDocs.length,
+          padding: const EdgeInsets.all(12),
+          itemCount: 6,
           itemBuilder: (context, index) {
-            final doc = filteredDocs[index];
-            final data = doc.data() as Map<String, dynamic>;
-            final isSelected = selectedVoucherId == doc.id;
-
-            return Container(
-              margin: isMobile
-                  ? const EdgeInsets.only(bottom: 10, left: 16, right: 16,)
-                  : const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? Theme.of(context).secondaryHeaderColor
-                    : Theme.of(context).cardColor,
-                borderRadius: isMobile
-                    ? BorderRadius.circular(25)
-                    : BorderRadius.circular(8),
-                border: Border.all(
-                  color: Theme.of(context).secondaryHeaderColor,
-                  width: 1,
-                ),
-              ),
-              child: ListTile(
-                title: Text(
-                  data['name'] ?? 'Unnamed Voucher',
-                  style: TextStyle(
-                    color: Theme.of(context).textTheme.bodySmall?.color,
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  ShimmerCircle(size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ShimmerSkeleton.rect(height: 12),
+                        const SizedBox(height: 8),
+                        ShimmerSkeleton.rect(height: 10),
+                      ],
+                    ),
                   ),
-                ),
-                onTap: () {
-                  setState(() {
-                    selectedVoucherId = doc.id;
-                    rightPaneMode = RightPaneMode.details;
-                    _loadedVoucherId = null;
-                  });
-                },
+                ],
               ),
             );
           },
         );
-      },
-    );
-  }
+      }
 
+      if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+        return const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Iconsax.box_1, size: 48, color: Colors.grey),
+              SizedBox(height: 16),
+              Text(
+                'No voucher types found',
+                style: TextStyle(color: Colors.grey),
+              ),
+            ],
+          ),
+        );
+      }
+
+      final filteredDocs = snapshot.data!.docs.where((doc) {
+        final data = doc.data() as Map<String, dynamic>;
+        final name = data['name']?.toString().toLowerCase() ?? '';
+        return name.contains(searchQuery);
+      }).toList();
+
+      if (filteredDocs.isEmpty) {
+        return const Center(
+          child: Text(
+            'No matching voucher types',
+            style: TextStyle(color: Colors.grey),
+          ),
+        );
+      }
+
+      return ListView(
+        padding: const EdgeInsets.only(top: 20, bottom: 20),
+        children: [
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(25),
+            ),
+            child: ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: filteredDocs.length,
+              itemBuilder: (context, index) {
+                final doc = filteredDocs[index];
+                final data = doc.data() as Map<String, dynamic>;
+                final isSelected = selectedVoucherId == doc.id;
+                final isFirstItem = index == 0;
+                final isLastItem = index == filteredDocs.length - 1;
+
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                    horizontal: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? Theme.of(context)
+                            .secondaryHeaderColor
+                            .withAlpha(50)
+                        : null,
+                    borderRadius: isLastItem
+                        ? const BorderRadius.only(
+                            bottomLeft: Radius.circular(25),
+                            bottomRight: Radius.circular(25),
+                          )
+                        : isFirstItem
+                            ? const BorderRadius.only(
+                                topLeft: Radius.circular(25),
+                                topRight: Radius.circular(25),
+                              )
+                            : null,
+                    border: isLastItem
+                        ? null
+                        : Border(
+                            bottom: BorderSide(
+                              color: Theme.of(context)
+                                  .secondaryHeaderColor
+                                  .withAlpha(150),
+                              width: 1,
+                            ),
+                          ),
+                  ),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    title: Text(
+                      data['name'] ?? 'Unnamed Voucher',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w500,
+                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      ),
+                    ),
+                    onTap: () {
+                      setState(() {
+                        selectedVoucherId = doc.id;
+                        rightPaneMode = RightPaneMode.details;
+                      });
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
   Future<void> _saveVoucher(String name, {required bool isEdit}) async {
     if (name.trim().isEmpty) {
       CustomSnackBar.show(
@@ -470,7 +514,6 @@ class _VoucherTypeState extends State<VoucherType> {
           setState(() {
             rightPaneMode = RightPaneMode.empty;
             selectedVoucherId = null;
-            _loadedVoucherId = null;
           });
         }
 
@@ -533,7 +576,6 @@ class _VoucherTypeState extends State<VoucherType> {
                         onTap: () {
                           setState(() {
                             rightPaneMode = RightPaneMode.edit;
-                            _loadedVoucherId = null;
                           });
                         },
                         child: Container(
@@ -655,7 +697,6 @@ class _VoucherTypeState extends State<VoucherType> {
                         onTap: () {
                           setState(() {
                             rightPaneMode = RightPaneMode.edit;
-                            _loadedVoucherId = null;
                           });
                         },
                         child: Container(
@@ -784,7 +825,7 @@ class _VoucherTypeState extends State<VoucherType> {
                     rightPaneMode = RightPaneMode.add;
                   });
                 },
-                icon: const Icon(Iconsax.add),
+                icon:  Icon(Iconsax.add,color:Theme.of(context).iconTheme.color,),
               ),
             ],
           ),
@@ -805,8 +846,16 @@ class _VoucherTypeState extends State<VoucherType> {
             children: [
               Expanded(
                 flex: 2,
-                child: Container(
+                child:   Container(
+                  decoration: BoxDecoration(
                   color: Theme.of(context).scaffoldBackgroundColor,
+                    border: Border(
+                      right: BorderSide(
+                        color: Theme.of(context).dividerColor.withAlpha(100),
+                        width: 2,
+                      ),
+                    ),
+                  ),
                   child: Column(
                     children: [
                       Container(
@@ -840,9 +889,10 @@ class _VoucherTypeState extends State<VoucherType> {
                                       rightPaneMode = RightPaneMode.add;
                                     });
                                   },
-                                  icon: const Icon(
+                                  icon:  Icon(
                                     Iconsax.add,
                                     size: 28,
+                                    color:Theme.of(context).iconTheme.color,
                                   ),
                                   color: const Color.fromARGB(255, 45, 45, 45),
                                 ),

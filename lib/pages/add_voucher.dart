@@ -43,6 +43,26 @@ class _AddVoucherState extends State<AddVoucher>
   late bool isMobile = false;
   late FocusNode _keyboardFocusNode;
   late final AnimationController _rotateController;
+  @override
+  void didUpdateWidget(covariant AddVoucher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final incomingType = (widget.voucherType ?? '').toString();
+
+    String newType = incomingType.isNotEmpty ? incomingType : 'Sales';
+
+    if (widget.startWithReceipt) newType = 'Receipt';
+    if (widget.startWithPayment) newType = 'Payment';
+    if (widget.startWithPurchase) newType = 'Purchase';
+    if (widget.startWithDebitNote) newType = 'Debit Note';
+    if (widget.startWithCreditNote) newType = 'Credit Note';
+
+    if (newType != _currentVoucherType) {
+      setState(() {
+        _currentVoucherType = newType;
+      });
+    }
+  }
 
   @override
   void initState() {
@@ -85,7 +105,8 @@ class _AddVoucherState extends State<AddVoucher>
     _rotateController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
-    )..addStatusListener((status) {
+    )
+      ..addStatusListener((status) {
         if (status == AnimationStatus.completed) {
           Future.delayed(const Duration(milliseconds: 1200), () {
             if (mounted) {
@@ -94,7 +115,7 @@ class _AddVoucherState extends State<AddVoucher>
           });
         }
       })
-       ..forward();
+      ..forward();
   }
 
   @override
@@ -118,61 +139,61 @@ class _AddVoucherState extends State<AddVoucher>
           title: isMobile
               ? Text(
                   _getVoucherTitleMobile(),
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleLarge
-                      ?.copyWith(fontSize: 22,color: Theme.of(context).textTheme.bodySmall?.color),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontSize: 22,
+                      color: Theme.of(context).textTheme.bodySmall?.color),
                 )
               : Text(
                   _getVoucherTitle(),
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Theme.of(context).textTheme.bodySmall?.color),
                 ),
           backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
           foregroundColor: Theme.of(context).scaffoldBackgroundColor,
           actions: [
             //  Voucher type dropdown in app bar
-          //   Padding(
-          //     padding: const EdgeInsets.symmetric(horizontal: 10),
-          //     child: DropdownButton<String>(
-          //       value: _currentVoucherType,
-          //       icon: Icon(
-          //         Iconsax.arrow_down_1,
-          //         color:  Theme.of(context).iconTheme.color,
-          //         size: 15,
-          //         weight: 30,
-          //       ),
-          //       dropdownColor:Theme.of(context).scaffoldBackgroundColor,
-          //       underline: const SizedBox(),
-          //       focusColor: Theme.of(context).scaffoldBackgroundColor,
-          //       padding: const EdgeInsets.symmetric(horizontal: 8),
-          //       borderRadius: BorderRadius.circular(20),
-          //       style: TextStyle(
-          //         color:Theme.of(context).secondaryHeaderColor,
-          //         fontSize: 14,
-          //         fontWeight: FontWeight.w500,
-          //       ),
-          //       items: [
-          //         'Sales',
-          //         'Receipt',
-          //         'Payment',
-          //         'Purchase',
-          //         'Debit Note',
-          //         'Credit Note',
-          //       ].map((String type) {
-          //         return DropdownMenuItem<String>(
-          //           value: type,
-          //           child: Text(type),
-          //         );
-          //       }).toList(),
-          //       onChanged: (String? newType) {
-          //         if (newType != null && newType != _currentVoucherType) {
-          //           setState(() {
-          //             _currentVoucherType = newType;
-          //           });
-          //         }
-          //       },
-          //     ),
-          //   ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: DropdownButton<String>(
+                value: _currentVoucherType,
+                icon: Icon(
+                  Iconsax.arrow_down_1,
+                  color: Theme.of(context).iconTheme.color,
+                  size: 15,
+                  weight: 30,
+                ),
+                dropdownColor: Theme.of(context).scaffoldBackgroundColor,
+                underline: const SizedBox(),
+                focusColor: Theme.of(context).scaffoldBackgroundColor,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                borderRadius: BorderRadius.circular(20),
+                style: TextStyle(
+                  color: Theme.of(context).secondaryHeaderColor,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+                items: [
+                  'Sales',
+                  'Receipt',
+                  'Payment',
+                  'Purchase',
+                  'Debit Note',
+                  'Credit Note',
+                ].map((String type) {
+                  return DropdownMenuItem<String>(
+                    value: type,
+                    child: Text(type),
+                  );
+                }).toList(),
+                onChanged: (String? newType) {
+                  if (newType != null && newType != _currentVoucherType) {
+                    setState(() {
+                      _currentVoucherType = newType;
+                    });
+                  }
+                },
+              ),
+            ),
           ],
         ),
         body: _buildVoucherBody(),
@@ -255,7 +276,6 @@ class _AddVoucherState extends State<AddVoucher>
         return PurchaseVoucherScreen(
           purchaseId: widget.voucherId,
           purchaseData: widget.voucherData,
-
         );
       case 'Receipt':
         return AddReceipt(

@@ -108,12 +108,12 @@ class _HomeState extends State<Home> {
         );
         break;
 
-      case 'Account Book':
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => const MobileAccountPage()),
-        );
-        break;
+      // case 'Account Book':
+      //   Navigator.push(
+      //     context,
+      //     MaterialPageRoute(builder: (context) => const MobileAccountPage()),
+      //   );
+      //   break;
 
       case 'Scan Voucher':
         Navigator.push(

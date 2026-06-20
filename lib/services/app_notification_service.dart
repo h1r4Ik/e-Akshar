@@ -19,6 +19,8 @@ import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:e_akshar/services/connectivity_service.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
+import 'package:local_notifier/local_notifier.dart';
+import 'dart:io' show Platform;
 
 enum AppNotificationKind { created, updated, deleted, info, warning }
 
@@ -116,26 +118,7 @@ class AppNotificationService {
   StreamSubscription<bool>? _connectivitySubscription;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _firestoreSubscription;
 
-  Future<void> initializeSystemNotifications() async {
-    if (_isSystemReady) return;
-
-    const androidSettings =
-        AndroidInitializationSettings('@mipmap/launcher_icon');
-    const initSettings = InitializationSettings(android: androidSettings);
-
-    await _plugin.initialize(
-      initSettings,
-      onDidReceiveNotificationResponse: (response) {
-        onNotificationTap?.call(response.payload);
-      },
-    );
-
-    final androidImplementation = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    await androidImplementation?.createNotificationChannel(_channel);
-    _isSystemReady = true;
-  }
-
+ 
   Future<void> _initTts() async {
     if (_ttsReady) return;
     try {
@@ -203,28 +186,41 @@ class AppNotificationService {
     }
   }
 
-  Future<void> initializeMessaging() async {
-    if (_isMessagingReady) return;
-    await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-      provisional: false,
-    );
+Future<void> initializeMessaging() async {
+  if (_isMessagingReady) return;
 
-    FirebaseMessaging.onMessage.listen(_handleRemoteMessage);
-    FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      onNotificationTap?.call(jsonEncode(message.data));
-    });
+  // Desktop doesn't support firebase_messaging
+  if (Platform.isWindows || Platform.isLinux) {
+    debugPrint('Desktop: using Firestore notifications');
 
-    final token = await _messaging.getToken();
-    await _saveDeviceToken(token);
-
-    FirebaseMessaging.instance.onTokenRefresh.listen(_saveDeviceToken);
     _isMessagingReady = true;
+    return;
   }
 
-  Future<void> _saveDeviceToken(String? token) async {
+  await FirebaseMessaging.instance.requestPermission(
+    alert: true,
+    badge: true,
+    sound: true,
+  );
+
+  FirebaseMessaging.onMessage.listen(_handleRemoteMessage);
+
+  FirebaseMessaging.onMessageOpenedApp.listen((message) {
+    onNotificationTap?.call(jsonEncode(message.data));
+  });
+
+  final token = await _messaging.getToken();
+
+  if (token != null) {
+    await _saveDeviceToken(token);
+  }
+
+  FirebaseMessaging.instance.onTokenRefresh.listen(_saveDeviceToken);
+
+  _isMessagingReady = true;
+}
+
+Future<void> _saveDeviceToken(String? token) async {
     if (token == null || token.isEmpty) return;
 
     final user = FirebaseAuth.instance.currentUser;
@@ -877,31 +873,79 @@ class AppNotificationService {
     await _persistReadIds();
   }
 
-  Future<void> _showSystemNotification(AppNotificationItem item) async {
-    await initializeSystemNotifications();
+Future<void> _showSystemNotification(AppNotificationItem item) async {
+  await initializeSystemNotifications();
 
-    const androidDetails = AndroidNotificationDetails(
-      'e_akshar_activity',
-      'e-Akshar Activity',
-      channelDescription:
-          'Voucher, ledger, and business activity notifications.',
-      importance: Importance.high,
-      priority: Priority.high,
-      playSound: true,
+  if (Platform.isWindows) {
+    final notification = LocalNotification(
+      title: item.title,
+      body: item.body,
     );
 
-    final details = NotificationDetails(android: androidDetails);
-    await _plugin.show(
-      item.id.hashCode,
-      item.title,
-      item.body,
-      details,
-      payload:
-          jsonEncode(item.payload ?? <String, dynamic>{'source': item.source}),
-    );
+    notification.onClick = () {
+      onNotificationTap?.call(
+        jsonEncode(item.payload ?? {'source': item.source}),
+      );
+    };
+
+    await notification.show();
+    return;
   }
 
-  Future<void> _sendPushToDevices(AppNotificationItem item) async {
+  const androidDetails = AndroidNotificationDetails(
+    'e_akshar_activity',
+    'e-Akshar Activity',
+    channelDescription:
+        'Voucher, ledger, and business activity notifications.',
+    importance: Importance.high,
+    priority: Priority.high,
+    playSound: true,
+  );
+
+  const details = NotificationDetails(
+    android: androidDetails,
+  );
+
+  await _plugin.show(
+    item.id.hashCode,
+    item.title,
+    item.body,
+    details,
+    payload: jsonEncode(
+      item.payload ?? {'source': item.source},
+    ),
+  );
+}
+Future<void> initializeSystemNotifications() async {
+  if (_isSystemReady) return;
+
+  if (Platform.isWindows) {
+    _isSystemReady = true;
+    return;
+  }
+
+  const androidSettings =
+      AndroidInitializationSettings('@mipmap/launcher_icon');
+
+  const initSettings = InitializationSettings(
+    android: androidSettings,
+  );
+
+  await _plugin.initialize(
+    initSettings,
+    onDidReceiveNotificationResponse: (response) {
+      onNotificationTap?.call(response.payload);
+    },
+  );
+
+  final androidImplementation =
+      _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+
+  await androidImplementation?.createNotificationChannel(_channel);
+
+  _isSystemReady = true;
+}  Future<void> _sendPushToDevices(AppNotificationItem item) async {
     final payload = <String, dynamic>{
       'id': item.id,
       'title': item.title,

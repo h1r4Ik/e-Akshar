@@ -995,10 +995,7 @@ _demoController = TextEditingController();
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if(!isMobile)
-              ShimmerCircle(size: 28),
-               if(!isMobile)
-              const SizedBox(width: 8),
+              
                if(!isMobile)
               SizedBox(
                 width: 160,

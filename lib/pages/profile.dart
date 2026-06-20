@@ -242,8 +242,7 @@ class _ProfileState extends State<Profile> {
   List<Widget> _buildProfileOptions(BuildContext context) {
     int index = -1;
     final options = {
-      'Manage Accounts': Icons.account_circle_outlined,
-      'Settings': Icons.settings_outlined,
+       'Settings': Icons.settings_outlined,
       'Log Out': Icons.logout,
 
     };
@@ -291,23 +290,28 @@ class _ProfileState extends State<Profile> {
           if (isLogout) {
             await _confirmLogout(context);
           } else if (entry.key == 'Manage Accounts') {
+            if (isMobile) {
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => const ManageAccountsPage(),
               ),
             );
+            }
+            else {
+              widget.onTap?.call(); // parent must map this to index 15
+            }
           } else if (entry.key == 'Settings') {
             if (isMobile) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const SettingsScreen(),
-                ),
-              );
-            } else {
-              if (widget.onTap != null) widget.onTap!();
-            }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const SettingsScreen(),
+      ),
+    );
+  } else {
+    widget.onTap?.call(); // parent must map this to index 14
+  }
           }
         },
       ),

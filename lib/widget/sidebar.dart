@@ -5,6 +5,9 @@ import 'package:iconsax/iconsax.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/utils/highlight_shortcut.dart';
 import 'package:e_akshar/providers/nav_provider.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'package:e_akshar/providers/theme_provider.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 class DesktopSidebar extends StatefulWidget {
   const DesktopSidebar({super.key});
@@ -16,6 +19,8 @@ class DesktopSidebar extends StatefulWidget {
 class _DesktopSidebarState extends State<DesktopSidebar> {
   final FocusNode _focusNode = FocusNode();
   late NavProvider _navProvider;
+  bool isCollapsed = false; // For future use if you want to implement collapsible sidebar
+
 
   // Map of first letters to navigation indices
   final Map<String, int> _keyboardShortcuts = {
@@ -23,14 +28,17 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
     'g': 1, // Groups (dropdown index)
     'l': 2, // Ledgers (dropdown index)
     'v': 3, // Billing (dropdown index)
+    
     'c': 6,
     'd': 7,
+    
 
     // Vouchers
     'o': 10, //voucher types
     't': 11, // Transactions
     'b': 12, // Account Books
     'p': 13, // Profile
+    'e': 14, // Settings
 
     's': 4,
     'm': 5,
@@ -71,12 +79,20 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
   @override
   Widget build(BuildContext context) {
     _navProvider = Provider.of<NavProvider>(context);
-
+   return Consumer<AccountProvider>(
+      builder: (context, accountProvider, child) {
+        final accounts = accountProvider.accounts;
+        final activeAccount = accountProvider.activeAccountId != null
+            ? accounts.firstWhere(
+                (account) => account['id'] == accountProvider.activeAccountId,
+                orElse: () => {},
+              )
+            : null;
     return RawKeyboardListener(
       focusNode: _focusNode,
       // onKey: _handleKeyPress,
       child: Container(
-        decoration: BoxDecoration(color: Color(0xFF1E3A5F), boxShadow: [
+        decoration: BoxDecoration(color:Theme.of(context).primaryColorDark, boxShadow: [
           BoxShadow(
             color: const Color.fromARGB(255, 0, 0, 0).withAlpha(50),
             blurRadius: 26,
@@ -87,10 +103,40 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
         child: Column(
           children: [
             Padding(
-                padding: EdgeInsets.all(20),
-                child: Text('Akshar Depo',
-                    style: AppWidget.boldTextFieldStyle()
-                        .copyWith(color: Colors.white))),
+              padding: const EdgeInsets.only(top: 20, bottom: 20),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+            
+            isCollapsed
+                ? SizedBox.shrink()
+                :
+               Text(
+                activeAccount != null
+                    ? activeAccount['name'] ?? 'e-Akshar'
+                    : 'e-Akshar',
+                style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
+                  color: Colors.white,
+                  
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+
+             GestureDetector(
+                 behavior: HitTestBehavior.opaque,
+                 onTap: () {
+                   setState(() {
+                     isCollapsed = !isCollapsed;
+                   });
+                 },
+                 child:
+               Icon(Icons.arrow_back_ios, color: Theme.of(context).iconTheme.color,size: 16),
+               
+                   
+              ),
+                ],
+              ),
+            ),
             Expanded(
               child: ListView(
                 children: [
@@ -141,13 +187,40 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
                     Iconsax.money_add,
                     'Ac. Vouchers',
                     // shortcut: 'V',
-                    dropdownIndex: 3,
+                    dropdownIndex: 4,
 
                     subItems: [
                       {
                         'label': 'Create',
                         'index': 6,
                         // 'shortcut': 'C',
+                        
+                        'subItems': [
+                          {
+                            'label': 'Sales',
+                            'index': 16,
+                          },
+                          {
+                            'label': 'Receipt',
+                            'index': 17,
+                          },
+                          {
+                            'label': 'Payment',
+                            'index': 18,
+                          },
+                          {
+                            'label': 'Purchase',
+                            'index': 19,
+                          },
+                          {
+                            'label': 'Credit Note',
+                            'index': 20,
+                          },
+                          {
+                            'label': 'Debit Note',
+                            'index': 21,
+                          },
+                        ]
                       },
                       {
                         'label': 'Display',
@@ -172,19 +245,207 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
                 ],
               ),
             ),
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 25),
+             Container(
+              margin: const EdgeInsets.only(bottom: 5),
               child: _buildNavItem(
-                Icons.person,
+                Icons.settings_outlined, // Settings icon
+                'Settings',
+                index: 14,
+              ),
+            ),
+            Container(
+              margin: const EdgeInsets.only(bottom: 5),
+              child: _buildProfileNavItem(
+                _getInitials(), // Profile icon
                 'Profile',
                 index: 13,
+              ),
+            ),
+              Container(
+              margin: const EdgeInsets.only(bottom: 20),
+              child: _buildAccountNavItem(
+                activeAccount ?? {},
+                'Manage Accounts',
+                index: 30,
               ),
             ),
           ],
         ),
       ),
     );
+   
+  });
   }
+}
+Widget _buildProfileNavItem(account, String label,
+    {required int index, String? shortcut}) {
+  return Consumer<NavProvider>(
+    builder: (context, navProvider, child) {
+      //  Check if ANY dropdown is expanded
+      final bool anyDropdownExpanded = [0, 1, 2, 3, 4, 5]
+          .any((dropdownIdx) => navProvider.isDropdownExpanded(dropdownIdx));
+
+      //  Only highlight if selected AND no dropdown is expanded
+      final bool selected =
+          navProvider.currentIndex == index && !anyDropdownExpanded;
+
+      return Tooltip(
+        message: shortcut != null ? 'Press "$shortcut" to navigate' : '',
+        child: Container(
+            margin: EdgeInsets.only(left: 20, right: 20, top: 10),
+            // ← Wrap in Container for full control
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(30),
+                color: selected
+                    ?Theme.of(context).secondaryHeaderColor.withAlpha(60)
+                    : Colors.transparent,
+                border: selected
+                    ? Border.all(color: Theme.of(context).colorScheme.secondary, width: 1.0)
+                    : Border.all(width: 0, color: Colors.transparent),
+                boxShadow: [
+                  selected
+                      ? BoxShadow(
+                          color:
+                              const Color.fromARGB(255, 0, 0, 0).withAlpha(50),
+                          blurRadius: 12,
+                          spreadRadius: 8,
+                        )
+                      : BoxShadow(
+                          color: Colors.transparent,
+                          blurRadius: 12,
+                          spreadRadius: 8,
+                        )
+                ]),
+            child: ListTile(
+              leading:Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Theme.of(context).colorScheme.secondary.withAlpha(100),
+                                width: 1.0,
+                              ),
+                            ),
+                            child: CircleAvatar(
+                              radius: 18.0,
+                              backgroundColor: Color.fromARGB(92, 18, 81, 120),
+                              child: Text(
+                                _getInitials(),
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15),
+                              ),
+                            ),
+                          ),
+              title: highlightShortcutBold(
+                label,
+                shortcut,
+                baseStyle: AppWidget.settingsubTextFieldStyle().copyWith(
+                  color: Colors.white,
+                  fontSize: 18,
+                ),
+                highlightColor: const Color(0xFF8DC6FB),
+              ),
+              selected: selected,
+              iconColor: selected
+                  ? const Color.fromARGB(255, 20, 20, 20)
+                  : Colors.white, // ← Extra safety
+              textColor:
+                  selected ? const Color.fromARGB(255, 0, 0, 0) : Colors.white,
+              onTap: () {
+                //  Close all dropdowns before navigating
+                navProvider.closeAllDropdowns();
+                navProvider.setIndex(index); // Navigate!
+              },
+            )),
+      );
+    },
+  );
+}
+
+ String _getInitials() {
+    final user = FirebaseAuth.instance.currentUser;
+    String name = user?.displayName ?? user?.email ?? 'Demo Account';
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isEmpty) return '';
+    if (parts.length == 1) {
+      final p = parts[0];
+      return p.length >= 2
+          ? p.substring(0, 2).toUpperCase()
+          : p.substring(0, 1).toUpperCase();
+    }
+    final a = parts[0].isNotEmpty ? parts[0][0] : '';
+    final b = parts[1].isNotEmpty ? parts[1][0] : '';
+    return (a + b).toUpperCase();
+  }
+
+
+
+Widget _buildAccountNavItem(account, String label,
+    {required int index, String? shortcut}) {
+  return Consumer<NavProvider>(
+    builder: (context, navProvider, child) {
+      //  Check if ANY dropdown is expanded
+      final bool anyDropdownExpanded = [0, 1, 2, 3, 4, 5]
+          .any((dropdownIdx) => navProvider.isDropdownExpanded(dropdownIdx));
+
+      //  Only highlight if selected AND no dropdown is expanded
+      final bool selected =
+          navProvider.currentIndex == index && !anyDropdownExpanded;
+
+      return Tooltip(
+        message: shortcut != null ? 'Press "$shortcut" to navigate' : '',
+        child: Container(
+            margin: EdgeInsets.only(left: 20, right: 20, top: 10),
+            // ← Wrap in Container for full control
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(30),
+                color: selected
+                    ?Theme.of(context).secondaryHeaderColor.withAlpha(60)
+                    : Colors.transparent,
+                border: selected
+                    ? Border.all(color: Theme.of(context).colorScheme.secondary, width: 1.0)
+                    : Border.all(width: 0, color: Colors.transparent),
+                boxShadow: [
+                  selected
+                      ? BoxShadow(
+                          color:
+                              const Color.fromARGB(255, 0, 0, 0).withAlpha(50),
+                          blurRadius: 12,
+                          spreadRadius: 8,
+                        )
+                      : BoxShadow(
+                          color: Colors.transparent,
+                          blurRadius: 12,
+                          spreadRadius: 8,
+                        )
+                ]),
+            child: ListTile(
+              leading:_AccountLogoAvatar(account: account, radius: 20),
+              title: highlightShortcutBold(
+                label,
+                shortcut,
+                baseStyle: AppWidget.settingsubTextFieldStyle().copyWith(
+                  color: Colors.white,
+                  fontSize: 18,
+                ),
+                highlightColor: const Color(0xFF8DC6FB),
+              ),
+              selected: selected,
+              iconColor: selected
+                  ? const Color.fromARGB(255, 20, 20, 20)
+                  : Colors.white, // ← Extra safety
+              textColor:
+                  selected ? const Color.fromARGB(255, 0, 0, 0) : Colors.white,
+              onTap: () {
+                //  Close all dropdowns before navigating
+                navProvider.closeAllDropdowns();
+                navProvider.setIndex(index); // Navigate!
+              },
+            )),
+      );
+    },
+  );
 }
 
 Widget _buildNavItem(IconData icon, String label,
@@ -207,10 +468,10 @@ Widget _buildNavItem(IconData icon, String label,
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30),
                 color: selected
-                    ? Color.fromARGB(255, 96, 96, 96)
+                    ?Theme.of(context).secondaryHeaderColor.withAlpha(60)
                     : Colors.transparent,
                 border: selected
-                    ? Border.all(color: Color(0xFF8DC6FB), width: 1.0)
+                    ? Border.all(color:Theme.of(context).colorScheme.secondary, width: 1.0)
                     : Border.all(width: 0, color: Colors.transparent),
                 boxShadow: [
                   selected
@@ -276,10 +537,10 @@ Widget _buildDropdownNavItem(IconData icon, String label,
               decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
                   color: expanded
-                      ? Color.fromARGB(255, 96, 96, 96)
+                      ? Theme.of(context).secondaryHeaderColor.withAlpha(60)
                       : Colors.transparent,
                   border: expanded
-                      ? Border.all(color: Color(0xFF8DC6FB), width: 1.0)
+                      ? Border.all(color: Theme.of(context).colorScheme.secondary, width: 1.0)
                       : Border.all(width: 0, color: Colors.transparent),
                   boxShadow: [
                     expanded
@@ -474,4 +735,43 @@ Widget _buildNestedDropdownItem(Map<String, dynamic> item,
       );
     },
   );
+}
+
+class _AccountLogoAvatar extends StatelessWidget {
+  final Map<String, dynamic> account;
+  final double radius;
+
+  const _AccountLogoAvatar({required this.account, required this.radius});
+
+  @override
+  Widget build(BuildContext context) {
+    final logoUrl = (account['logoUrl'] ?? '').toString();
+    final logoAsset = (account['logoAsset'] ?? '').toString();
+    final accountName =
+        (account['name'] ?? account['displayName'] ?? 'A').toString();
+
+    ImageProvider? imageProvider;
+    if (logoUrl.isNotEmpty) {
+      imageProvider = NetworkImage(logoUrl);
+    } else if (logoAsset.isNotEmpty) {
+      imageProvider = AssetImage(logoAsset);
+    }
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: Colors.black.withAlpha(150),
+      
+      backgroundImage: imageProvider,
+      child: imageProvider == null
+          ? Text(
+              accountName.isNotEmpty ? accountName[0].toUpperCase() : 'A',
+              style: TextStyle(
+                fontSize: radius * 0.75,
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).textTheme.bodySmall?.color,
+              ),
+            )
+          : null,
+    );
+  }
 }

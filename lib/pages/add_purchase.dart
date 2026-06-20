@@ -489,17 +489,19 @@ Future<void> _savePurchase() async {
                   const SizedBox(height: 16),
 
                   // Supplier (Ledger Autocomplete like paste.txt)
-                  if (isLoadingLedgers)
-                    Center(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ShimmerCircle(size: 28),
-                          const SizedBox(width: 8),
-                          SizedBox(width: 180, child: ShimmerSkeleton.rect(height: 12)),
-                        ],
-                      ),
-                    )
+                  if(isLoadingLedgers)
+                               Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8.0),
+                                    child: ShimmerSkeleton.rect(
+                                      height: 14,
+                                      borderRadius:
+                                          BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                )
+                              
                   else
                     SizedBox(
                       child: Column(

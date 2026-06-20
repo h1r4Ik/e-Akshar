@@ -62,7 +62,16 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
   ) {
     return _accountRef.collection(collectionName);
   }
+@override
+void didUpdateWidget(covariant PdfViewScreen oldWidget) {
+  super.didUpdateWidget(oldWidget);
 
+  if (oldWidget.pdfUrl != widget.pdfUrl) {
+    setState(() {
+      _currentPdfUrl = widget.pdfUrl ?? '';
+    });
+  }
+}
    @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -219,27 +228,38 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
     return 'Voucher_${client}_$voucherNo.pdf';
   }
 
-  void _editVoucher(String docId, Map<String, dynamic> voucherData) async {
-    final resolvedVoucherData = await _resolveVoucherData(docId, voucherData);
-    if (resolvedVoucherData == null) {
-      if (mounted) {
-        _showAdaptiveSnackBar('Edit not available: unable to load voucher data',
-            type: SnackBarType.warning);
-      }
-      return;
-    }
+Future<void> _editVoucher(String docId, Map<String, dynamic> voucherData) async {
+  final resolvedVoucherData = await _resolveVoucherData(docId, voucherData);
 
-    final voucherType = resolvedVoucherData['voucherType']?.toString() ?? '';
-    debugPrint(voucherType);
-    final width = MediaQuery.of(context).size.width;
-    final isMobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
-    final isDesktopLayout = width > 1024; // match ResponsiveScaffold breakpoint
+  if (!mounted) return;
 
-    if (isMobile) {
-      await Navigator.push(
-        context,
+  if (resolvedVoucherData == null) {
+    await _showAdaptiveSnackBar(
+      'Edit not available: unable to load voucher data',
+      type: SnackBarType.warning,
+    );
+    return;
+  }
+
+  final voucherType =
+      resolvedVoucherData['voucherType']?.toString().trim() ?? '';
+
+  if (voucherType.isEmpty) {
+    await _showAdaptiveSnackBar(
+      'Edit not available: voucher type missing',
+      type: SnackBarType.warning,
+    );
+    return;
+  }
+ isMobile() {
+    final platform = Theme.of(context).platform;
+    return platform == TargetPlatform.iOS || platform == TargetPlatform.android;
+  }
+
+   if (isMobile()) {
+      Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (context) => AddVoucher(
+          builder: (_) => AddVoucher(
             voucherType: voucherType,
             voucherId: docId,
             voucherData: resolvedVoucherData,
@@ -248,38 +268,15 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
       );
       return;
     }
+  Provider.of<NavProvider>(context, listen: false).openVoucherEditor(
+    voucherType: voucherType,
+    voucherId: docId,
+    voucherData: resolvedVoucherData,
+  );
 
-    if (isDesktopLayout) {
-      try {
-        Provider.of<NavProvider>(context, listen: false).setIndexWithParams(6, {
-          'voucherId': docId,
-          'voucherData': resolvedVoucherData,
-        });
-        return;
-      } catch (e) {
-        debugPrint('NavProvider not available here: $e');
-        // fall through to fallback below
-      }
-    }
-
-    // Fallback: open AddVoucher in a new route so Edit still works when NavProvider
-    // isn't in scope (small window, mobile-like layouts, or provider scoping differences)
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => AddVoucher(
-          voucherType: voucherType,
-          voucherId: docId,
-          voucherData: resolvedVoucherData,
-        ),
-      ),
-    );
-
-    if (!mounted) return;
-    setState(() {}); // Refresh if needed
-    debugPrint('Edit navigated: $voucherType / $docId');
-  }
-
+  if (!mounted) return;
+  setState(() {});
+}
   Future<void> _openFileLocation(String filePath) async {
     try {
       if (Platform.isAndroid) {
@@ -555,7 +552,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                         title: const Text('Print'),
                       ),
                     ),
-                    const PopupMenuDivider(color: Colors.grey, height: 0.5),
+                     PopupMenuDivider(color:Theme.of(context).iconTheme.color, height: 0.5),
                     PopupMenuItem(
                       value: 'reload',
                       child: ListTile(
@@ -569,8 +566,8 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
               // Wide screens: keep individual buttons
               return Row(children: [
                 IconButton(
-                  icon: const Icon(Icons.edit,
-                      color: Color.fromARGB(255, 0, 0, 0), size: 20),
+                  icon:  Icon(Icons.edit,
+                      color:Theme.of(context).iconTheme.color, size: 20),
                   tooltip: 'Edit Voucher',
                   onPressed: widget.docId != null
                       ? () =>
@@ -579,22 +576,22 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                 ),
                 IconButton(
                   icon:
-                      const Icon(Icons.download, color: Colors.grey, size: 20),
+                       Icon(Icons.download, color:Theme.of(context).iconTheme.color, size: 20),
                   tooltip: 'Download PDF',
                   onPressed: _downloadPdfToDownloads,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.share, color: Colors.grey, size: 20),
+                  icon:  Icon(Icons.share, color:Theme.of(context).iconTheme.color, size: 20),
                   tooltip: 'Share PDF',
                   onPressed: _sharePdf,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.print, color: Colors.grey, size: 20),
+                  icon:  Icon(Icons.print, color:Theme.of(context).iconTheme.color, size: 20),
                   tooltip: 'Print PDF',
                   onPressed: _printPdf,
                 ),
                 IconButton(
-                  icon: const Icon(Icons.refresh, color: Colors.grey, size: 20),
+                  icon:  Icon(Icons.refresh, color:Theme.of(context).iconTheme.color, size: 20),
                   tooltip: 'Reload PDF',
                   onPressed: () {
                     setState(() {
@@ -609,6 +606,7 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
         ),
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         body: Container(
+          
           color: Theme.of(context).scaffoldBackgroundColor,
           child: SfPdfViewerTheme(
             data: SfPdfViewerThemeData(
@@ -623,8 +621,14 @@ class _PdfViewScreenState extends State<PdfViewScreen> {
                 child: SfPdfViewer.network(
                   _currentPdfUrl,
                   key: _pdfViewerKey,
-                  canShowScrollHead: false,
-                  canShowScrollStatus: false,
+                  canShowScrollHead: true,
+                  enableDoubleTapZooming: true,
+                  canShowPaginationDialog: true,
+                  canShowPageLoadingIndicator: false,
+                  pageSpacing: 15,
+                  
+                  initialZoomLevel: 0,
+                  canShowScrollStatus: true,
                   onDocumentLoadFailed: (PdfDocumentLoadFailedDetails details) {
                     if (details.description.isNotEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(

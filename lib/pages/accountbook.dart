@@ -6,6 +6,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/accountledger.dart';
 import 'package:e_akshar/pages/single_ledger.dart';
+import 'package:e_akshar/pages/ledger_desktop.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:ui';
 import 'package:iconsax/iconsax.dart';
@@ -49,7 +50,7 @@ class _AccountBookState extends State<AccountBook> {
   Timer? _debounceTimer;
   final formatter = NumberFormat('#,##,##0.00', 'en_IN');
     static const String _defaultAccountId = 'akshar_depo';
-
+  late bool isMobile;
   String _accountId = _defaultAccountId;
   DocumentReference<Map<String, dynamic>> get _accountRef =>
   FirebaseFirestore.instance.collection('accounts').doc(_accountId);
@@ -142,13 +143,25 @@ class _AccountBookState extends State<AccountBook> {
   final safeName = voucher['name']?.toString() ?? 'Unknown';
   final safeOpeningBalance =
       double.tryParse(voucher['openingBalance']?.toString() ?? '0') ?? 0.0;
-
+    isMobile = MediaQuery.of(context).size.width < 600;
   switch (selected) {
     case 'share':
       widget.onLedgerTap?.call(safeId, safeName, safeOpeningBalance);
+      isMobile 
+        ? Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AccountLedger(
+                ledgerId: safeId,
+                ledgerName: safeName,
+                openingBalance: safeOpeningBalance,
+                autoAction: LedgerAutoAction.sharePdf,
+              ),
+            ),
+          )
+        :
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => AccountLedger(
+          builder: (_) => LedgerDesktopScreen(
             ledgerId: safeId,
             ledgerName: safeName,
             openingBalance: safeOpeningBalance,
@@ -159,9 +172,21 @@ class _AccountBookState extends State<AccountBook> {
       break;
     case 'print':
       widget.onLedgerTap?.call(safeId, safeName, safeOpeningBalance);
+      isMobile 
+        ? Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AccountLedger(
+                ledgerId: safeId,
+                ledgerName: safeName,
+                openingBalance: safeOpeningBalance,
+                autoAction: LedgerAutoAction.printPreview,
+              ),
+            ),
+          )
+        :
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => AccountLedger(
+          builder: (_) => LedgerDesktopScreen(
             ledgerId: safeId,
             ledgerName: safeName,
             openingBalance: safeOpeningBalance,
@@ -656,13 +681,25 @@ class _AccountBookState extends State<AccountBook> {
 
     void openLedger({LedgerAutoAction? autoAction}) {
       widget.onLedgerTap?.call(safeId, safeName, safeOpeningBalance);
+      isMobile 
+        ? Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => AccountLedger(
+                ledgerId: safeId,
+                ledgerName: safeName,
+                openingBalance: safeOpeningBalance,
+                autoAction: autoAction,
+              ),
+            ),
+          )
+        :
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => AccountLedger(
+          builder: (_) => LedgerDesktopScreen(
             ledgerId: safeId,
             ledgerName: safeName,
             openingBalance: safeOpeningBalance,
-            autoAction: autoAction,
+            autoAction: autoAction!,
           ),
         ),
       );

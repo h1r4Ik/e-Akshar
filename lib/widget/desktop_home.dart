@@ -1,3 +1,4 @@
+import 'package:e_akshar/pages/voucher_desktop.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -8,7 +9,6 @@ import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
-import 'package:e_akshar/pages/accountledger.dart';
 import 'package:e_akshar/pages/single_ledger.dart';
 import 'package:e_akshar/pages/settings.dart';
 import 'package:e_akshar/pages/profile.dart';
@@ -16,6 +16,9 @@ import 'package:e_akshar/pages/single_group.dart';
 import 'package:e_akshar/pages/multiple_group.dart';
 import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
+import 'package:e_akshar/pages/manage_accounts.dart';
+import 'package:e_akshar/providers/account_provider.dart';
+import 'package:e_akshar/pages/ledger_desktop.dart';
 
 class DesktopHome extends StatelessWidget {
   const DesktopHome({super.key});
@@ -34,6 +37,206 @@ class _DesktopHomeShell extends StatefulWidget {
 
   @override
   State<_DesktopHomeShell> createState() => _DesktopHomeShellState();
+}
+
+class _DesktopHomeShellState extends State<_DesktopHomeShell> {
+  String? _selectedPdfUrl;
+  String? _selectedPdfTitle;
+  String? _selectedDocId;
+  String? _selectedVoucherType;
+  double _selectedOpeningBalance = 0.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final navProvider = context.watch<NavProvider>();
+
+    Widget content;
+
+    switch (navProvider.currentIndex) {
+      case 0:
+      case 7:
+        content = const VoucherDesktopScreen();
+        break;
+
+      case 4:
+        content = const SingleGroup();
+        break;
+
+      case 5:
+        content = const MultipleGroup();
+        break;
+
+      case 8:
+        content = const SingleLedgerScreen();
+        break;
+
+      case 9:
+        content = const MultipleLedgerScreen();
+        break;
+
+      case 10:
+        content = const VoucherType();
+        break;
+
+      case 12:
+        content = AccountBook(
+          onLedgerTap: (ledgerId, ledgerName, openingBalance) {
+            setState(() {
+              _selectedDocId = ledgerId;
+              _selectedPdfTitle = ledgerName;
+              _selectedOpeningBalance = openingBalance;
+            });
+            navProvider.setIndex(101);
+          },
+        );
+        break;
+
+      case 101:
+        content = LedgerDesktopScreen(
+          ledgerId: _selectedDocId ?? '',
+          ledgerName: _selectedPdfTitle ?? '',
+          openingBalance: _selectedOpeningBalance,
+          autoAction: null,
+          onBack: () {
+            setState(() {
+              _selectedDocId = null;
+              _selectedPdfTitle = null;
+              _selectedOpeningBalance = 0.0;
+            });
+            navProvider.setIndex(12);
+          },
+        );
+        break;
+
+     case 13:
+  content = Profile(
+    onTap: () => navProvider.setIndex(14)
+  );
+  break;
+
+case 14:
+  content = SettingsScreen(
+    onBack: () => navProvider.setIndex(13),
+  );
+  break;
+      case 30:
+        content = const ManageAccountsPage();
+        break;
+
+      case 31:
+        content = const AccountFormPage();
+        break;
+
+      case 32:
+        final accountId = context.watch<NavProvider>().selectedAccountId;
+        content = accountId == null
+            ? const ManageAccountsPage()
+            : AccountDetailsPage(accountId: accountId);
+        break;
+
+      case 33:
+        final nav = context.watch<NavProvider>();
+        final accountId = nav.selectedAccountId;
+        final accountProvider = context.watch<AccountProvider>();
+        final account =
+            accountId == null ? null : accountProvider.getAccountById(accountId);
+
+        content = account == null
+            ? const ManageAccountsPage()
+            : AccountFormPage(account: account);
+        break;
+
+      case 16:
+        final params = navProvider.params;
+        content = AddVoucher(
+          key: ValueKey('voucher_${params?['voucherId'] ?? 'new'}'),
+          voucherType: (params?['voucherType'] ?? 'Sales') as String,
+          voucherId: params?['voucherId'] as String?,
+          voucherData: params?['voucherData'] as Map<String, dynamic>?,
+        );
+        break;
+
+      case 17:
+        content = const AddVoucher(
+          startWithReceipt: true,
+          voucherType: 'Receipt',
+          key: ValueKey('voucher_receipt'),
+        );
+        break;
+
+      case 18:
+        content = const AddVoucher(
+          startWithPayment: true,
+          voucherType: 'Payment',
+          key: ValueKey('voucher_payment'),
+        );
+        break;
+
+      case 19:
+        content = const AddVoucher(
+          startWithPurchase: true,
+          voucherType: 'Purchase',
+          key: ValueKey('voucher_purchase'),
+        );
+        break;
+
+      case 20:
+        content = const AddVoucher(
+          startWithCreditNote: true,
+          voucherType: 'Credit Note',
+          key: ValueKey('voucher_credit_note'),
+        );
+        break;
+
+      case 21:
+        content = const AddVoucher(
+          startWithDebitNote: true,
+          voucherType: 'Debit Note',
+          key: ValueKey('voucher_debit_note'),
+        );
+        break;
+
+      case 100:
+        if (_selectedPdfUrl == null) {
+          content = const VoucherDesktopScreen();
+          break;
+        }
+        content = FutureBuilder<Map<String, dynamic>?>(
+          future: _fetchVoucherData(_selectedDocId, _selectedVoucherType),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return  Center(
+                child: JumpingDots(
+                  color: Colors.grey,
+                  numberOfDots: 4,
+                  innerPadding: 4,
+                ),
+              );
+            }
+            return PdfViewScreen(
+              pdfUrl: _selectedPdfUrl!,
+              title: _selectedPdfTitle ?? 'PDF View',
+              docId: _selectedDocId,
+              voucherData: snapshot.data,
+              onBack: () => navProvider.setIndex(7),
+            );
+          },
+        );
+        break;
+
+      default:
+        content = const VoucherDesktopScreen();
+    }
+
+    return Scaffold(
+      body: Row(
+        children: [
+          const DesktopSidebar(),
+          Expanded(child: content),
+        ],
+      ),
+    );
+  }
 }
 
 Future<Map<String, dynamic>?> _fetchVoucherData(
@@ -73,147 +276,6 @@ String _getCollectionName(String voucherType) {
   }
 }
 
-class _DesktopHomeShellState extends State<_DesktopHomeShell> {
-  String? _selectedPdfUrl;
-  String? _selectedPdfTitle;
-  String? _selectedDocId;
-  String? _selectedVoucherType;
-   String? ledgerId;
-  String? ledgerName;
-
-  @override
-  Widget build(BuildContext context) {
-    final navProvider = Provider.of<NavProvider>(context);
-
-    Widget content;
-
-    // Example: index 7 = "Display" → show Vouchers list
-    //          index 100 = internal "PDF view" page
-    // ✅ DEFAULT: Vouchers screen on startup (index 7)
-    if (navProvider.currentIndex == 7 || navProvider.currentIndex == 0) {
-// In DesktopHome _DesktopHomeShellState build method
-      content = Vouchers(
-        onOpenPdf: (pdfUrl, title, docId, voucherType) {
-          setState(() {
-            _selectedPdfUrl = pdfUrl;
-            _selectedPdfTitle = title;
-            _selectedDocId = docId; // Add these
-            _selectedVoucherType = voucherType;
-          });
-          navProvider.setIndex(100);
-        },
-      );
-    } else if (navProvider.currentIndex == 100 && _selectedPdfUrl != null) {
-      content = FutureBuilder<Map<String, dynamic>?>(
-        future: _fetchVoucherData(_selectedDocId, _selectedVoucherType),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return  Center(
-                child: JumpingDots(
-              color: Colors.grey,
-              numberOfDots: 4,
-              innerPadding: 4,
-            ));
-          }
-
-          return PdfViewScreen(
-            pdfUrl: _selectedPdfUrl!,
-            title: _selectedPdfTitle ?? 'PDF View',
-            docId: _selectedDocId,
-            voucherData: snapshot.data, // ✅ Pass fetched data
-            onBack: () => navProvider.setIndex(7),
-          );
-        },
-      );
-    } else if(navProvider.currentIndex == 12) {
-      content = AccountBook(
-        onLedgerTap: (ledgerId, ledgerName, openingBalance) {
-          // Navigate to AccountLedger with data
-         setState(() {
-            _selectedDocId = ledgerId;
-            _selectedPdfTitle = ledgerName;
-          });
-            navProvider.setIndex(101);
-        }
-      );
-
-    }
-
-    else if(navProvider.currentIndex ==101) {
-      content = AccountLedger(
-        ledgerId: _selectedDocId!,
-        ledgerName: _selectedPdfTitle!,
-        openingBalance: 0.0, 
-                    onBack: () => navProvider.setIndex(12),// You can pass actual opening balance if needed
-      );}
-
-      else if(navProvider.currentIndex == 13){
-        content = Profile(
-         onTap: () => navProvider.setIndex(102),
-        );
-       
-      }
-
-      else if(navProvider.currentIndex == 102){
-        content = SettingsScreen(
-          onBack: () =>navProvider.setIndex(13),
-        );
-      }
-    else 
-    {
-      // Other screens based on sidebar selection
-      content = Consumer<NavProvider>(
-        // Listen to changes
-        builder: (context, navProvider, child) {
-          switch (navProvider.currentIndex) {
-            case 4:
-              return SingleGroup();
-            case 5:
-              return MultipleGroup();
-            case 6:
-               final params = Provider.of<NavProvider>(context).params;
-              final voucherData = params != null ? params['voucherData'] as Map<String, dynamic>? : null;
-              final voucherId = params != null ? params['voucherId'] as String? : null;
-              final voucherType = voucherData != null ? voucherData['voucherType']?.toString() ?? '' : '';
-              return AddVoucher(
-                voucherType: voucherType,
-                voucherId: voucherId,
-                voucherData: voucherData,
-                   onBack: params != null
-                    ? () => Provider.of<NavProvider>(context, listen: false).setIndex(100)
-                    : null, 
-              );
-            case 7:
-              return Vouchers();
-            case 8:
-              return SingleLedgerScreen();
-            case 9:
-              return MultipleLedgerScreen();
-            case 10:
-              return VoucherType();
-            // case 11:
-            //   return Transactions();
-            case 12:
-              return AccountBook();
-            case 13:
-              return Profile();
-            default:
-              return Vouchers();
-          }
-        },
-      );
-    }
-
-    return Scaffold(
-      body: Row(
-        children: [
-          const DesktopSidebar(),
-          Expanded(child: content),
-        ],
-      ),
-    );
-  }
-}
 
 
 

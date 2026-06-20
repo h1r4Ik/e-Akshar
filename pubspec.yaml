@@ -37,7 +37,7 @@ dependencies:
   url_launcher: ^6.3.1
   path_provider: ^2.1.4
   random_string: ^2.3.1
-  open_file: ^3.3.2
+  open_file: ^4.0.0
   jumping_dot: ^0.0.7
   path: ^1.8.3
   http: ^1.6.0
@@ -56,6 +56,7 @@ dependencies:
   dropdown_search: ^5.0.6
   connectivity_plus: ^4.0.1
   timezone: ^0.9.4
+  local_notifier: ^0.1.6
 
 
 dev_dependencies:

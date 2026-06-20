@@ -37,6 +37,7 @@ class _ConfirmDeleteDialog extends StatefulWidget {
   State<_ConfirmDeleteDialog> createState() => _ConfirmDeleteDialogState();
 }
 
+
 class _ConfirmDeleteDialogState extends State<_ConfirmDeleteDialog> {
   final formatter = NumberFormat('#,##,##0.00', 'en_IN');
   late TextEditingController confirmController;
@@ -143,7 +144,7 @@ class _ConfirmDeleteDialogState extends State<_ConfirmDeleteDialog> {
 
 class Vouchers extends StatefulWidget {
   final void Function(
-          String pdfUrl, String title, String? docId, String? voucherType)?
+          String pdfUrl, String title, String? docId, String? voucherType,Map<String, dynamic>? voucherData,)?
       onOpenPdf;
   const Vouchers({super.key, this.onOpenPdf});
 
@@ -162,7 +163,7 @@ class _VouchersState extends State<Vouchers>
   late FocusNode _keyboardFocusNode;
   late FocusNode _searchFocusNode;
   bool _showVoucherSearch = false;
-  Offset _tapPosition = Offset.zero;
+  Offset _tapPosition = Offset( 10000,0);
 
   final ScrollController scrollController = ScrollController();
   double topOpacity = 0.0;
@@ -506,6 +507,7 @@ Widget _buildTopHeader(List<Map<String, dynamic>> filtered) {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: voucherTypes.map((type) {
@@ -574,8 +576,6 @@ Future<void> _showVoucherActionMenu(
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     items: [
       PopupMenuItem<String>(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        enabled: false,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -592,7 +592,7 @@ Future<void> _showVoucherActionMenu(
             ),
             const SizedBox(width: 4),
             IconButton(
-              icon: const Icon(Iconsax.trash, color: Colors.red),
+              icon: const Icon(Iconsax.trash, color: Color.fromARGB(255, 255, 17, 0)),
               tooltip: 'Delete',
               onPressed: () => Navigator.of(context).pop('delete'),
             ),
@@ -1531,17 +1531,29 @@ Future<void> _showVoucherActionMenu(
           onTapDown: (details) {
             _tapPosition = details.globalPosition;
           },
-          onSecondaryTap: () => _confirmDeleteVoucher(
-            context,
-            docId,
-            voucherNo,
-            collection,
-            voucher,
-          ),
+              onSecondaryTap: () {
+              if (docId.isNotEmpty) {
+                _showVoucherActionMenu(
+                  context,
+                  _tapPosition,
+                  docId,
+                  voucher,
+                );
+              } else {
+                CustomSnackBar.show(
+                  context,
+                  message: 'Cannot show menu: missing document id',
+                  type: SnackBarType.warning,
+                );
+              }
+            },
+       
+        
           child: ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-            title: Column(
+            title: 
+             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -1652,6 +1664,7 @@ Future<void> _showVoucherActionMenu(
                     'Voucher $voucherNo',
                     docId,
                     voucherType,
+                    voucher,
                   );
                 } else {
                   Navigator.of(context).push(
@@ -1689,7 +1702,7 @@ Future<void> _showVoucherActionMenu(
                 );
               }
             },
-          ),
+           ),
         ),
       ),
     );

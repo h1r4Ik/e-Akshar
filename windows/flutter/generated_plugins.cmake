@@ -11,6 +11,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   firebase_storage
   flutter_tts
   local_auth_windows
+  local_notifier
   permission_handler_windows
   printing
   share_plus

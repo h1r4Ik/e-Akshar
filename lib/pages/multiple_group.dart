@@ -146,8 +146,13 @@ class _MultipleGroupState extends State<MultipleGroup> {
         return _emptyState();
       case RightPaneMode.add:
         return Container(
-                   color:Theme.of(context).scaffoldBackgroundColor,
-
+                 decoration: BoxDecoration(
+          color:Theme.of(context).scaffoldBackgroundColor,
+           border: Border(left: BorderSide(
+                  color: Theme.of(context).dividerColor.withAlpha(100),
+                  width: 2,
+                ),),),
+        
           padding: const EdgeInsets.all(40),
           child: _buildGroupForm(isEdit: false),
         );
@@ -155,7 +160,12 @@ class _MultipleGroupState extends State<MultipleGroup> {
         if (selectedGroupId == null) return _emptyState();
         final isMobile = MediaQuery.of(context).size.width <= 800;
         return Container(
+          decoration: BoxDecoration(
           color:Theme.of(context).scaffoldBackgroundColor,
+           border: Border(left: BorderSide(
+                  color: Theme.of(context).dividerColor.withAlpha(100),
+                  width: 2,
+                ),),),
           padding: isMobile
               ? const EdgeInsets.symmetric(horizontal: 10, vertical: 10)
               : const EdgeInsets.all(40),
@@ -183,16 +193,24 @@ class _MultipleGroupState extends State<MultipleGroup> {
 
             final group = snapshot.data!.data() as Map<String, dynamic>;
 
-            return SingleChildScrollView(
-              child: Container(
+            return  Container(
+              padding: const EdgeInsets.symmetric(horizontal: 30,vertical: 30),
+              decoration: BoxDecoration(
                 color:Theme.of(context).scaffoldBackgroundColor,
-                padding: const EdgeInsets.all(30),
+                border: Border(left: BorderSide(
+                  color: Theme.of(context).dividerColor.withAlpha(100),
+                  width: 2,
+                ),
+                ),
+                ),
                 child: Column(
+
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.start,
                   children: [
                     !isMobile
                         ? Text('Group Details',
-                            style: Theme.of(context).textTheme.titleMedium)
+                            style: Theme.of(context).textTheme.titleLarge)
                         : Container(),
                     const SizedBox(height: 20),
                     _buildDetailRow('Name', group['name'] ?? 'N/A'),
@@ -263,68 +281,18 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                       horizontal: 20, vertical: 6),
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ?Theme.of(context).secondaryHeaderColor
+                                        ?Theme.of(context).secondaryHeaderColor.withAlpha(20)
                                         :Theme.of(context).scaffoldBackgroundColor,
                                     borderRadius: isMobile
                                         ? BorderRadius.circular(25)
                                         : BorderRadius.circular(8),
                                     border: Border.all(
-                                      color: Theme.of(context).secondaryHeaderColor,
+                                      color:isSelected?Theme.of(context).colorScheme.onSurface: Theme.of(context).secondaryHeaderColor,
                                       width: isSelected ? 1 : 1,
                                     ),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        flex: 1,
-                                        child: Material(
-                                          elevation: 2,
-                                          color: Colors.black,
-                                          borderRadius: isMobile
-                                              ? BorderRadius.circular(25)
-                                              : BorderRadius.only(
-                                                  topRight: Radius.circular(20),
-                                                  bottomRight:
-                                                      Radius.circular(20),
-                                                  topLeft: Radius.circular(8),
-                                                  bottomLeft:
-                                                      Radius.circular(8)),
-                                          shadowColor: Colors.black,
-                                          child: Container(
-                                            margin: EdgeInsets.all(0),
-                                            padding: EdgeInsets.symmetric(
-                                                vertical: 20, horizontal: 0),
-                                            decoration: BoxDecoration(
-                                                color: const Color.fromARGB(
-                                                    255, 216, 216, 216),
-                                                borderRadius: isMobile
-                                                    ? BorderRadius.circular(25)
-                                                    : BorderRadius.only(
-                                                        topRight:
-                                                            Radius.circular(20),
-                                                        bottomRight:
-                                                            Radius.circular(20),
-                                                        topLeft:
-                                                            Radius.circular(8),
-                                                        bottomLeft:
-                                                            Radius.circular(
-                                                                8))),
-                                            child: Icon(
-                                              isSelected
-                                                  ? Iconsax.verify
-                                                  : Iconsax.folder_2,
-                                              color: isSelected
-                                                  ? const Color.fromARGB(
-                                                      255, 3, 10, 42)
-                                                  : Colors.grey,
-                                              size: 25,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: 5,
-                                        child: ListTile(
+                                  child:
+                                       ListTile(
                                           title: Row(
                                             children: [
                                               Expanded(
@@ -397,9 +365,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                             });
                                           },
                                         ),
-                                      ),
-                                    ],
-                                  ),
+                                    
+                                  
                                 );
                               },
                             );
@@ -410,7 +377,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                         group['createdAt']?.toDate().toString() ?? 'N/A'),
                   ],
                 ),
-              ),
+              
             );
           },
         );
@@ -532,7 +499,13 @@ class _MultipleGroupState extends State<MultipleGroup> {
 
   Widget _emptyState() {
     return Container(
-      color: const Color(0xFFF8FAFF),
+       decoration: BoxDecoration(
+          color:Theme.of(context).scaffoldBackgroundColor,
+           border: Border(left: BorderSide(
+                  color: Theme.of(context).dividerColor.withAlpha(100),
+                  width: 2,
+                ),),),
+        
       child: const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -798,10 +771,18 @@ class _MultipleGroupState extends State<MultipleGroup> {
                         ),
                       ),
                      const SizedBox(height: 20),
+                     
+                  Container(
+                    margin: const EdgeInsets.only(left: 16, right: 16),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).cardColor.withAlpha(150),
+                                borderRadius: BorderRadius.circular(25),),
+                                child:
+                            
+                      SingleChildScrollView(
 
-                      // Groups List with Hierarchy
-                      Expanded(
-                        child: StreamBuilder<QuerySnapshot>(
+                        child:
+                    StreamBuilder<QuerySnapshot>(
                           stream: _accountCollection('groups')
                               .where('category', isEqualTo: 'multiple')
                               .orderBy('name', descending: false)
@@ -836,16 +817,18 @@ class _MultipleGroupState extends State<MultipleGroup> {
                             final filteredDocs =
                                 snapshot.data!.docs.where((doc) {
                               final data = doc.data() as Map<String, dynamic>;
-                              final name =
+                              final name =  
                                   data['name']?.toString().toLowerCase() ?? '';
                               return name.contains(searchQuery);
                             }).toList();
 
-                            return ListView.builder(
-                              padding: EdgeInsets.only(top: 0, bottom: 20),
+                            return  ListView.builder(
+                               shrinkWrap: true,
                               itemCount: filteredDocs.length,
                               itemBuilder: (context, index) {
                                 final doc = filteredDocs[index];
+                                bool isLastItem = index == filteredDocs.length - 1;
+                                bool isFirstItem = index == 0;
                                 final data = doc.data() as Map<String, dynamic>;
                                 final isSelected = selectedGroupId == doc.id;
                                 final hasParent = data['parentGroup'] != null &&
@@ -854,73 +837,19 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                     data['subGroups']?.length ?? 0;
 
                                 return Container(
-                                  margin: isMobile
-                                      ? const EdgeInsets.only(
-                                          bottom: 10, left: 16, right: 16)
-                                      : const EdgeInsets.symmetric(
-                                          horizontal: 16, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(vertical: 10,horizontal: 10),
+
+                             
                                   decoration: BoxDecoration(
-                                    color: isSelected
-                                        ?Theme.of(context).secondaryHeaderColor
-                                        : Theme.of(context).scaffoldBackgroundColor,
-                                    borderRadius: isMobile
-                                        ? BorderRadius.circular(25)
-                                        : BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: Theme.of(context).secondaryHeaderColor,
-                                      width: isSelected ? 1 : 1,
-                                    ),
+                                    color: isSelected? Theme.of(context).secondaryHeaderColor.withAlpha(30):null,
+                                    borderRadius:isLastItem ? BorderRadius.only(bottomLeft: Radius.circular(25), bottomRight: Radius.circular(25)): isFirstItem? BorderRadius.only(topLeft: Radius.circular(25), topRight: Radius.circular(25)): null,
+                                  border:isLastItem ? null : Border(bottom: BorderSide(
+                                                                          color:Theme.of(context).secondaryHeaderColor.withAlpha(150),
+
+   width: isSelected ? 1 : 1,
+                                    ))
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        flex: 1,
-                                        child: Material(
-                                          elevation: 2,
-                                          color:Theme.of(context).scaffoldBackgroundColor,
-                                          borderRadius: isMobile
-                                              ? BorderRadius.circular(25)
-                                              : BorderRadius.only(
-                                                  topRight: Radius.circular(20),
-                                                  bottomRight:
-                                                      Radius.circular(20),
-                                                  topLeft: Radius.circular(8),
-                                                  bottomLeft:
-                                                      Radius.circular(8)),
-                                          shadowColor: Colors.black,
-                                          child: Container(
-                                            margin: EdgeInsets.all(0),
-                                            padding: EdgeInsets.symmetric(
-                                                vertical: 25, horizontal: 0),
-                                            decoration: BoxDecoration(
-                                                color: Theme.of(context).cardColor,
-                                                borderRadius: isMobile
-                                                    ? BorderRadius.circular(25)
-                                                    : BorderRadius.only(
-                                                        topRight:
-                                                            Radius.circular(20),
-                                                        bottomRight:
-                                                            Radius.circular(20),
-                                                        topLeft:
-                                                            Radius.circular(8),
-                                                        bottomLeft:
-                                                            Radius.circular(
-                                                                8))),
-                                            child: Icon(
-                                              isSelected
-                                                  ? Iconsax.verify
-                                                  : Iconsax.folder_2,
-                                              color: isSelected
-                                                  ?Theme.of(context).scaffoldBackgroundColor
-                                                  : Colors.grey,
-                                              size: 25,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: 5,
-                                        child: ListTile(
+                                  child: ListTile(
                                           title: Row(
                                             children: [
                                               Expanded(
@@ -930,6 +859,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                                   style: TextStyle(
                                                     fontWeight:
                                                         FontWeight.normal,
+                                                        fontSize: 17,
                                                     color: Theme.of(context).textTheme.bodySmall?.color
                                                   ),
                                                 ),
@@ -948,21 +878,16 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                                         vertical: 5),
                                                     decoration: BoxDecoration(
                                                       color:
-                                                          const Color.fromARGB(
-                                                              255,
-                                                              216,
-                                                              216,
-                                                              216),
+                                                          Theme.of(context).scaffoldBackgroundColor,
                                                       borderRadius:
                                                           BorderRadius.circular(
                                                               10),
                                                     ),
                                                     child: Text(
                                                       '+$subGroupsCount',
-                                                      style: const TextStyle(
-                                                        fontSize: 10,
-                                                        color: Color.fromARGB(
-                                                            255, 39, 39, 39),
+                                                      style:  TextStyle(
+                                                        fontSize: 12,
+                                                        color:Theme.of(context).textTheme.bodySmall?.color,
                                                         fontWeight:
                                                             FontWeight.bold,
                                                       ),
@@ -971,16 +896,17 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                                 ),
                                             ],
                                           ),
+                                          
                                           subtitle: Row(
+                                            
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
                                               Text(
                                                 data['type'] ?? 'No',
                                                 style: TextStyle(
-                                                  color: const Color.fromARGB(
-                                                      255, 87, 87, 87),
-                                                  fontSize: 12,
+                                                  color:Theme.of(context).textTheme.bodyLarge?.color,
+                                                  fontSize: 14,
                                                 ),
                                               ),
                                               if (hasParent)
@@ -988,7 +914,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                               if (hasParent)
                                                 Text('|',
                                                     style: TextStyle(
-                                                      color: Colors.grey,
+                                                      color: Theme.of(context).textTheme.bodySmall?.color,
                                                       fontSize: 13,
                                                     )),
                                               if (hasParent)
@@ -998,7 +924,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                                   'Parent: ${data['parentGroup']}',
                                                   style: TextStyle(
                                                     color: Colors.orange,
-                                                    fontSize: 12,
+                                                    fontSize: 14,
                                                   ),
                                                 ),
                                             ],
@@ -1011,15 +937,14 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                             });
                                           },
                                         ),
-                                      ),
-                                    ],
-                                  ),
+                                    
+                                  
                                 );
                               },
                             );
                           },
                         ),
-                      ),
+                   ), ),  
                     ],
                   ),
                 ),
@@ -1030,9 +955,9 @@ class _MultipleGroupState extends State<MultipleGroup> {
                 Expanded(
                   flex: 3,
                   child: _buildRightPaneContent(),
-                ),
+                )
             ],
-          ),
+          )
         ),
         if (selectedGroupId != null || rightPaneMode == RightPaneMode.add)
           Positioned(
@@ -1093,8 +1018,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                       Text('Edit',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
+                                            color: Theme.of(context).textTheme.bodySmall?.color,
                                           )),
                                     ],
                                   ),
@@ -1115,9 +1039,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                       Text('Save',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
-                                          )),
+                                                                                      color: Theme.of(context).textTheme.bodySmall?.color,
+   )),
                                     ],
                                   ),
                                 ),
@@ -1132,9 +1055,8 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                       Text('Delete',
                                           style: TextStyle(
                                             fontSize: 15,
-                                            color: const Color.fromARGB(
-                                                255, 39, 39, 39),
-                                          )),
+                                                                                      color: Theme.of(context).textTheme.bodySmall?.color,
+ )),
                                     ],
                                   ),
                                 ),

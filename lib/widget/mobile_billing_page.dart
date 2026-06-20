@@ -13,7 +13,7 @@ class MobileVouchersPage extends StatefulWidget {
 
 class _MobileVouchersPageState extends State<MobileVouchersPage> {
   /// Opens PDF in a new screen on mobile
-void _handleOpenPdf(String pdfUrl, String title, String? docId, String? voucherType) async {
+void _handleOpenPdf(String pdfUrl, String title, String? docId, String? voucherType, Map<String, dynamic>? voucherData) async {
   Map<String, dynamic>? voucherData;
   if (docId != null && docId.isNotEmpty) {
     try {

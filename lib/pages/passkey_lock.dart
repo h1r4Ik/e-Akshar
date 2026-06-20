@@ -38,19 +38,24 @@ class _PasskeyLockState extends State<PasskeyLock> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusPasskeyField());
   }
 
-  void _focusPasskeyField() {
-    if (mounted) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        debugPrint('Focusing passkey field');
-        _passkeyFocusNode.requestFocus();
-        SystemChannels.textInput.invokeMethod('TextInput.show');
-        _passkeyController.selection = TextSelection.fromPosition(
-          TextPosition(offset: _passkeyController.text.length),
-        );
-      });
-    }
-  }
+ void _focusPasskeyField() {
+  if (!mounted) return;
 
+  Future.delayed(const Duration(milliseconds: 50), () {
+    if (!mounted) return;
+
+    FocusScope.of(context).requestFocus(_passkeyFocusNode);
+    _passkeyFocusNode.requestFocus();
+
+    _passkeyController.selection = TextSelection.fromPosition(
+      TextPosition(offset: _passkeyController.text.length),
+    );
+
+    if (_isMobile) {
+      SystemChannels.textInput.invokeMethod('TextInput.show');
+    }
+  });
+}
   void _openKeyboard() {
     _focusPasskeyField();
   }
@@ -87,9 +92,25 @@ class _PasskeyLockState extends State<PasskeyLock> {
         if (mounted) widget.onUnlock();
       } else {
         setState(() {
-          _errorMessage = 'Incorrect passkey. Try again';
+          _errorMessage = 'Incorrect passkey';
           _passkeyController.clear();
           _isLoading = false;
+        });
+
+        // Keep focus so user can retry immediately
+        Future.delayed(const Duration(milliseconds: 100), () {
+          if (mounted) {
+            _focusPasskeyField();
+          }
+        });
+
+        // Remove error after 2 seconds
+        Future.delayed(const Duration(seconds: 2), () {
+          if (mounted && _errorMessage == 'Invalid passkey') {
+            setState(() {
+              _errorMessage = '';
+            });
+          }
         });
       }
     } catch (e) {
@@ -181,7 +202,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
   Future<void> _attemptBiometricUnlock() async {
     if (!_isMobile || _availableBiometrics.isEmpty) {
       debugPrint('🖥️ Not mobile or no biometrics - skipping auto');
-      _focusPasskeyField(); // ✅ Focus passkey on desktop
+      _focusPasskeyField();
       return;
     }
 
@@ -321,11 +342,14 @@ class _PasskeyLockState extends State<PasskeyLock> {
                     'Enter your passkey to unlock!',
                     style: TextStyle(
                       fontSize: 16,
-                      color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180),
+                      color: Theme.of(context)
+                          .textTheme
+                          .titleSmall
+                          ?.color
+                          ?.withAlpha(180),
                     ),
                   ),
                   const SizedBox(height: 20),
-
                   SizedBox(
                     width: 1,
                     height: 1,
@@ -367,7 +391,6 @@ class _PasskeyLockState extends State<PasskeyLock> {
                         textAlign: TextAlign.center,
                       ),
                     ),
-
                   if (_isBiometricAvailable && _availableBiometrics.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 16),
@@ -375,26 +398,38 @@ class _PasskeyLockState extends State<PasskeyLock> {
                         width: double.infinity,
                         height: 56,
                         child: OutlinedButton.icon(
-                          onPressed: _isLoading ? null : _attemptBiometricUnlock,
+                          onPressed:
+                              _isLoading ? null : _attemptBiometricUnlock,
                           style: OutlinedButton.styleFrom(
                             backgroundColor: Theme.of(context).cardColor,
                             side: BorderSide(
-                                color: Theme.of(context).secondaryHeaderColor?.withAlpha(180)??Colors.grey, width: 0.5),
+                                color: Theme.of(context)
+                                        .secondaryHeaderColor
+                                        ?.withAlpha(180) ??
+                                    Colors.grey,
+                                width: 0.5),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
                           ),
                           icon: Icon(
                             Icons.fingerprint,
-                                                            color:Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180),
-
+                            color: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.color
+                                ?.withAlpha(180),
                             size: 24,
                           ),
-                          label:  Text(
+                          label: Text(
                             'Unlock with Biometric',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
-                              color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180),
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall
+                                  ?.color
+                                  ?.withAlpha(180),
                             ),
                           ),
                         ),
