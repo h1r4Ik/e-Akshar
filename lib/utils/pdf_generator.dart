@@ -407,7 +407,7 @@ class PdfGenerator {
           debugPrint("Voucher updated in Firestore");
           await AppNotificationService.instance.record(
             kind: AppNotificationKind.updated,
-            title: 'Voucher updated',
+            title: 'Bill ${billDataToSave['billNo'] ?? existingBillId} updated',
             body:
                 'Bill ${billDataToSave['billNo'] ?? existingBillId} was updated successfully.',
             source: 'Sales Voucher',
@@ -460,7 +460,7 @@ class PdfGenerator {
           debugPrint("Voucher created in Firestore");
           await AppNotificationService.instance.record(
             kind: AppNotificationKind.created,
-            title: 'Voucher created',
+            title: 'Bill ${billDataToSave['billNo'] ?? ''} created',
             body:
                 'Bill ${billDataToSave['billNo'] ?? ''} was created successfully.',
             source: 'Sales Voucher',

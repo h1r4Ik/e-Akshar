@@ -8,6 +8,7 @@ import 'package:e_akshar/providers/nav_provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class DesktopSidebar extends StatefulWidget {
   const DesktopSidebar({super.key});
@@ -123,19 +124,7 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
                 ),
               ),
 
-             GestureDetector(
-                 behavior: HitTestBehavior.opaque,
-                 onTap: () {
-                   setState(() {
-                     isCollapsed = !isCollapsed;
-                   });
-                 },
-                 child:
-               Icon(Icons.arrow_back_ios, color: Theme.of(context).iconTheme.color,size: 16),
-               
-                   
-              ),
-                ],
+               ],
               ),
             ),
             Expanded(
@@ -239,11 +228,7 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
                     'Account Books',
                     index: 12,
                   ),
-                  _buildNavItem(
-                    Iconsax.notification,
-                    'Notifications',
-                    index: 22,
-                  ),
+                
                   // _buildNavItem(Iconsax.box, 'Inventory', index: 4),
                   // _buildNavItem(Iconsax.buildings, 'Agencies', index: 5),
 
@@ -261,10 +246,21 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
             ),
             Container(
               margin: const EdgeInsets.only(bottom: 5),
-              child: _buildProfileNavItem(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+
+                Expanded(
+                  flex: 5,
+                  child:
+               _buildProfileNavItem(
                 _getInitials(), // Profile icon
                 'Profile',
                 index: 13,
+              ),),
+            
+              _buildNotificationNavItem( index:22),
+                ],
               ),
             ),
               Container(
@@ -283,6 +279,8 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
   });
   }
 }
+
+
 Widget _buildProfileNavItem(account, String label,
     {required int index, String? shortcut}) {
   return Consumer<NavProvider>(
@@ -364,6 +362,61 @@ Widget _buildProfileNavItem(account, String label,
                 navProvider.setIndex(index); // Navigate!
               },
             )),
+      );
+    },
+  );
+}
+
+Widget _buildNotificationNavItem(
+    {required int index, String? shortcut}) {
+  return Consumer<NavProvider>(
+    builder: (context, navProvider, child) {
+  
+      //  Only highlight if selected AND no dropdown is expanded
+      final bool selected =
+          navProvider.currentIndex == index ;
+
+      return Tooltip(
+        message: shortcut != null ? 'Press "$shortcut" to navigate' : '',
+        child:GestureDetector(
+          onTap: () {
+            //  Close all dropdowns before navigating
+            navProvider.closeAllDropdowns();
+            navProvider.setIndex(index); // Navigate!
+          },
+        child: 
+        Container(
+            // ← Wrap in Container for full control
+            margin: EdgeInsets.only(left: 5, right: 20, top: 10),
+            padding: EdgeInsets.all(10),
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(30),
+                color: selected
+                    ?Theme.of(context).secondaryHeaderColor.withAlpha(60)
+                    : Colors.transparent,
+                border: selected
+                    ? Border.all(color: Theme.of(context).colorScheme.secondary, width: 1.0)
+                    : Border.all(width: 0, color: Colors.transparent),
+                boxShadow: [
+                  selected
+                      ? BoxShadow(
+                          color:
+                              const Color.fromARGB(255, 0, 0, 0).withAlpha(50),
+                          blurRadius: 12,
+                          spreadRadius: 8,
+                        )
+                      : BoxShadow(
+                          color: Colors.transparent,
+                          blurRadius: 12,
+                          spreadRadius: 8,
+                        )
+                ]),
+            child:FaIcon(
+              FontAwesomeIcons.bell,
+              color:Colors.white,
+              size: 20,
+            ),
+            ),),
       );
     },
   );
