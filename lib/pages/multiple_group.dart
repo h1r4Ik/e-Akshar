@@ -267,6 +267,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                             }).toList();
 
                             return ListView.builder(
+
                               padding: EdgeInsets.only(top: 0, bottom: 20),
                               itemCount: filteredDocs.length,
                               itemBuilder: (context, index) {
@@ -823,6 +824,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                             }).toList();
 
                             return  ListView.builder(
+                              padding: EdgeInsets.zero,
                                shrinkWrap: true,
                               itemCount: filteredDocs.length,
                               itemBuilder: (context, index) {

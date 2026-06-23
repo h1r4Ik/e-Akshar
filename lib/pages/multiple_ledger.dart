@@ -673,6 +673,8 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                             }).toList();
 
                             return  ListView.builder(
+                              padding: EdgeInsets.zero,
+
                                shrinkWrap: true,
                               itemCount: filteredDocs.length,
                               itemBuilder: (context, index) {
@@ -1116,6 +1118,7 @@ return Container(
     borderRadius: BorderRadius.circular(25),
   ),
   child: ListView.builder(
+
     shrinkWrap: true,
     padding: EdgeInsets.zero,
     itemCount: filteredDocs.length,

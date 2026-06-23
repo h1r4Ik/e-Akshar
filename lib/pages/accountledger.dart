@@ -82,16 +82,25 @@ class _AccountLedgerState extends State<AccountLedger> {
   ) {
     return _accountRef.collection(collectionName);
   }
-   @override
+  String? _selectedBusinessYear;
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final accountId = context.watch<AccountProvider>().activeAccountId;
-    if (_accountId != accountId) {
+    final accountProvider = context.watch<AccountProvider>();
+    final accountId = accountProvider.activeAccountId;
+    final businessYear = accountProvider.selectedBusinessYear;
+
+    if (_accountId != accountId || _selectedBusinessYear != businessYear) {
       setState(() {
         _accountId = accountId;
+        _selectedBusinessYear = businessYear;
       });
+      _loadTransactions();
+      _loadLedgers();
     }
   }
+
   @override
   void initState() {
     super.initState();
@@ -101,9 +110,6 @@ class _AccountLedgerState extends State<AccountLedger> {
     _selectedLedgerName = widget.ledgerName;
     _openingBalance = widget.openingBalance;
     _isLoading = true;
-
-    _loadTransactions();
-    _loadLedgers();
   }
 
   void _updateLoadingState() {
@@ -747,8 +753,6 @@ class _AccountLedgerState extends State<AccountLedger> {
       setState(() => _isLoading = true);
 
       final transactions = <Map<String, dynamic>>[];
-      double runningBalance = _openingBalance;
-      double totalSales = 0;
 
       // Fetch bills (Debit transactions)
       final billsSnapshot = await _accountCollection('bills')
@@ -793,10 +797,6 @@ class _AccountLedgerState extends State<AccountLedger> {
         final pdfUrl = data['url']?.toString() ?? '';
         final isDebit = voucherType == 'Sales' || voucherType == 'Debit Note';
         final party = data['party']?.toString() ?? '';
-
-        if (voucherType == 'Sales') {
-          totalSales += amount;
-        }
 
         allEntries.add({
           'date': data['date']?.toString() ?? '',
@@ -899,14 +899,51 @@ class _AccountLedgerState extends State<AccountLedger> {
       allEntries.sort((a, b) =>
           (a['sortDate'] as DateTime).compareTo(b['sortDate'] as DateTime));
 
-      // Calculate running balance
-      for (var entry in allEntries) {
+      final filteredEntries = <Map<String, dynamic>>[];
+      double yearOpeningBalance = widget.openingBalance;
+
+      if (_selectedBusinessYear != null && _selectedBusinessYear != 'All') {
+        final parts = _selectedBusinessYear!.split('-');
+        if (parts.length == 2) {
+          final startYear = int.tryParse(parts[0]);
+          if (startYear != null) {
+            final startRange = DateTime(startYear, 4, 1);
+            final endRange = DateTime(startYear + 1, 3, 31, 23, 59, 59, 999);
+
+            for (var entry in allEntries) {
+              final date = entry['sortDate'] as DateTime;
+              if (date.isBefore(startRange)) {
+                // Transactions before the business year adjust the opening balance
+                yearOpeningBalance += (entry['debit'] as double) - (entry['credit'] as double);
+              } else if (date.isAfter(endRange)) {
+                // Transactions after the business year are ignored
+                continue;
+              } else {
+                // Transactions during the business year are displayed
+                filteredEntries.add(entry);
+              }
+            }
+          }
+        }
+      } else {
+        filteredEntries.addAll(allEntries);
+      }
+
+      double runningBalance = yearOpeningBalance;
+      double calculatedTotalSales = 0;
+
+      // Calculate running balance for displayed entries
+      for (var entry in filteredEntries) {
         runningBalance +=
             (entry['debit'] as double) - (entry['credit'] as double);
         transactions.add({
           ...entry,
           'balance': runningBalance,
         });
+
+        if (entry['voucherType'] == 'Sales') {
+          calculatedTotalSales += entry['debit'] as double;
+        }
       }
 
       // If user selected descending, reverse the display order (running balances remain correct)
@@ -917,8 +954,9 @@ class _AccountLedgerState extends State<AccountLedger> {
 
       setState(() {
         _transactions = transactions;
+        _openingBalance = yearOpeningBalance;
         _closingBalance = runningBalance;
-        _totalSales = totalSales;
+        _totalSales = calculatedTotalSales;
         _isTransactionsLoaded = true;
       });
       _updateLoadingState();
@@ -1071,6 +1109,11 @@ class _AccountLedgerState extends State<AccountLedger> {
   }
 
   Future<void> _shareLedgerAccount() async {
+
+          setState(() => 
+                    _sortAscending = true
+                  );
+                  _sortTransactions();
     if (_transactions.isEmpty) {
       CustomSnackBar.show(
         context,
@@ -1899,6 +1942,8 @@ class _AccountLedgerState extends State<AccountLedger> {
   @override
   Widget build(BuildContext context) {
     bool isMobile = MediaQuery.of(context).size.width < 800;
+    final accountProvider = context.watch<AccountProvider>();
+
     final displayTransactions = _ledgerSearchQuery.isEmpty
         ? _transactions
         : _transactions.where((transaction) {
@@ -1957,6 +2002,33 @@ class _AccountLedgerState extends State<AccountLedger> {
         elevation: 0,
         iconTheme: Theme.of(context).appBarTheme.iconTheme,
         actions: [
+          PopupMenuButton<String>(
+            icon: Icon(Iconsax.calendar_search, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+            tooltip: 'Business Year',
+            onSelected: (value) {
+              accountProvider.setSelectedBusinessYear(value);
+            },
+            itemBuilder: (context) => accountProvider.availableBusinessYears.map((year) {
+              return PopupMenuItem<String>(
+                value: year,
+                child: Row(
+                  children: [
+                    Icon(
+                      year == 'All' ? Iconsax.calendar : Iconsax.calendar_1,
+                      size: 18,
+                      color: Theme.of(context).textTheme.bodySmall?.color,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(year == 'All' ? 'All Years' : 'FY $year'),
+                    if (accountProvider.selectedBusinessYear == year) ...[
+                      const Spacer(),
+                      Icon(Icons.check, size: 18, color: Theme.of(context).primaryColor),
+                    ]
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
           PopupMenuButton<_LedgerActionOption>(
             icon: Icon(
               Icons.more_vert,
@@ -1973,8 +2045,13 @@ class _AccountLedgerState extends State<AccountLedger> {
                   _sortTransactions();
                   break;
                 case _LedgerActionOption.print:
+                  setState(() => 
+                    _sortAscending = true
+                  );
+                  _sortTransactions();
                   _printLedgerAccount();
                   break;
+                
               }
             },
             itemBuilder: (context) => [
@@ -1988,16 +2065,19 @@ class _AccountLedgerState extends State<AccountLedger> {
               //     ],
               //   ),
               // ),
-              // PopupMenuItem(
-              //   value: _LedgerActionOption.sortDescending,
-              //   child: Row(
-              //     children: [
-              //       const Icon(Iconsax.calendar_add, size: 18),
-              //       const SizedBox(width: 10),
-              //       Text('Sort Descending', style: Theme.of(context).textTheme.bodyLarge),
-              //     ],
-              //   ),
-              // ),
+              PopupMenuItem(
+                value: _sortAscending? _LedgerActionOption.sortDescending :
+                _LedgerActionOption.sortAscending,
+                child: Row(
+                  children: [
+                    const Icon(Iconsax.calendar_add, size: 18),
+                    const SizedBox(width: 10),
+                    _sortAscending
+                        ? Text('Sort Descending', style: Theme.of(context).textTheme.bodyLarge)
+                        : Text('Sort Ascending', style: Theme.of(context).textTheme.bodyLarge),
+                  ],
+                ),
+              ),
               // const PopupMenuDivider(),
               PopupMenuItem(
                 value: _LedgerActionOption.print,
@@ -2017,6 +2097,10 @@ class _AccountLedgerState extends State<AccountLedger> {
                     Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
             tooltip: 'Share',
             onPressed: () {
+                setState(() => 
+                    _sortAscending = true
+                  );
+                  _sortTransactions();
               _shareLedgerAccount();
             },
           ),
@@ -2359,6 +2443,7 @@ class _AccountLedgerState extends State<AccountLedger> {
     final clientName = resolvedVoucher['clientName']?.toString() ??
         resolvedVoucher['party']?.toString() ??
         'Unknown';
+
 
     CustomSnackBar.show(
       context,

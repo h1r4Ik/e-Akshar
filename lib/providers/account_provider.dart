@@ -9,14 +9,29 @@ class AccountProvider extends ChangeNotifier {
   String _activeAccountId = _defaultAccountId;
   List<Map<String, dynamic>> _accounts = [];
   bool _isLoading = false;
+  String _selectedBusinessYear = 'All';
 
   String get activeAccountId => _activeAccountId;
   List<Map<String, dynamic>> get accounts => _accounts;
   bool get isLoading => _isLoading;
   Map<String, dynamic>? get activeAccountData => getAccountById(_activeAccountId);
+  String get selectedBusinessYear => _selectedBusinessYear;
+
+  List<String> get availableBusinessYears {
+    final currentYear = DateTime.now().year;
+    final List<String> years = ['All'];
+    // Generate years from current year + 1 down to 2025
+    for (int y = currentYear ; y >= 2025; y--) {
+      final nextYearShort = (y + 1) % 100;
+      final nextYearShortStr = nextYearShort.toString().padLeft(2, '0');
+      years.add('$y-$nextYearShortStr');
+    }
+    return years;
+  }
 
   AccountProvider() {
     _loadActiveAccount();
+    _loadSelectedBusinessYear();
     _loadAccounts();
   }
 
@@ -25,6 +40,26 @@ class AccountProvider extends ChangeNotifier {
     _activeAccountId = prefs.getString('activeAccountId') ?? _defaultAccountId;
     if (kDebugMode) {
       debugPrint('[AccountProvider] Loaded activeAccountId=$_activeAccountId');
+    }
+    notifyListeners();
+  }
+
+  Future<void> _loadSelectedBusinessYear() async {
+    final prefs = await SharedPreferences.getInstance();
+    _selectedBusinessYear = prefs.getString('selectedBusinessYear') ?? 'All';
+    if (kDebugMode) {
+      debugPrint('[AccountProvider] Loaded selectedBusinessYear=$_selectedBusinessYear');
+    }
+    notifyListeners();
+  }
+
+  Future<void> setSelectedBusinessYear(String year) async {
+    if (year == _selectedBusinessYear) return;
+    _selectedBusinessYear = year;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('selectedBusinessYear', year);
+    if (kDebugMode) {
+      debugPrint('[AccountProvider] Saved selectedBusinessYear=$_selectedBusinessYear');
     }
     notifyListeners();
   }

@@ -201,10 +201,52 @@ class _VouchersState extends State<Vouchers>
       0.0;
 }
 
+  DateTime _parseDate(dynamic d) {
+    if (d is Timestamp) return d.toDate();
+    if (d is String) {
+      final parsed = DateTime.tryParse(d);
+      if (parsed != null) return parsed;
+      
+      try {
+        if (d.contains('/')) {
+          final parts = d.split('/');
+          return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+        } else if (d.contains('-')) {
+          final parts = d.split('-');
+          if (parts[0].length == 4) {
+             return DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+          }
+          return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+        }
+      } catch (_) {}
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+
 List<Map<String, dynamic>> _applyVoucherFilters(
   List<Map<String, dynamic>> allVouchers,
 ) {
   var filtered = List<Map<String, dynamic>>.from(allVouchers);
+
+  // Business Year Filter
+  final accountProvider = Provider.of<AccountProvider>(context, listen: false);
+  final businessYear = accountProvider.selectedBusinessYear;
+  if (businessYear != 'All') {
+    final parts = businessYear.split('-');
+    if (parts.length == 2) {
+      final startYear = int.tryParse(parts[0]);
+      if (startYear != null) {
+        final startRange = DateTime(startYear, 4, 1);
+        final endRange = DateTime(startYear + 1, 3, 31, 23, 59, 59, 999);
+        filtered = filtered.where((voucher) {
+          final dateStr = voucher['date'] ?? voucher['createdAt'];
+          final date = _parseDate(dateStr);
+          return date.isAfter(startRange.subtract(const Duration(seconds: 1))) &&
+                 date.isBefore(endRange.add(const Duration(seconds: 1)));
+        }).toList();
+      }
+    }
+  }
 
   if (selectedVoucherType != 'All') {
     filtered = filtered
@@ -261,29 +303,8 @@ List<Map<String, dynamic>> _applyVoucherFilters(
     case 'date':
     default:
       filtered.sort((a, b) {
-        DateTime parseDate(dynamic d) {
-          if (d is Timestamp) return d.toDate();
-          if (d is String) {
-            final parsed = DateTime.tryParse(d);
-            if (parsed != null) return parsed;
-            
-            try {
-              if (d.contains('/')) {
-                final parts = d.split('/');
-                return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
-              } else if (d.contains('-')) {
-                final parts = d.split('-');
-                if (parts[0].length == 4) {
-                   return DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
-                }
-                return DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
-              }
-            } catch (_) {}
-          }
-          return DateTime.fromMillisecondsSinceEpoch(0);
-        }
-        final dateA = parseDate(a['date'] ?? a['createdAt']);
-        final dateB = parseDate(b['date'] ?? b['createdAt']);
+        final dateA = _parseDate(a['date'] ?? a['createdAt']);
+        final dateB = _parseDate(b['date'] ?? b['createdAt']);
         return dateB.compareTo(dateA);
       });
   }
@@ -1077,6 +1098,7 @@ Future<void> _showVoucherActionMenu(
   @override
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width <= 800;
+    final accountProvider = context.watch<AccountProvider>();
 
     return KeyboardListener(
       focusNode: _keyboardFocusNode,
@@ -1126,6 +1148,33 @@ Future<void> _showVoucherActionMenu(
                   _searchFocusNode.unfocus();
                 }
               },
+            ),
+            PopupMenuButton<String>(
+              icon: Icon(Iconsax.calendar_search, color: Theme.of(context).iconTheme.color),
+              tooltip: 'Business Year',
+              onSelected: (value) {
+                accountProvider.setSelectedBusinessYear(value);
+              },
+              itemBuilder: (context) => accountProvider.availableBusinessYears.map((year) {
+                return PopupMenuItem<String>(
+                  value: year,
+                  child: Row(
+                    children: [
+                      Icon(
+                        year == 'All' ? Iconsax.calendar : Iconsax.calendar_1,
+                        size: 18,
+                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      ),
+                      const SizedBox(width: 10),
+                      Text(year == 'All' ? 'All Years' : 'FY $year'),
+                      if (accountProvider.selectedBusinessYear == year) ...[
+                        const Spacer(),
+                        Icon(Icons.check, size: 18, color: Theme.of(context).primaryColor),
+                      ]
+                    ],
+                  ),
+                );
+              }).toList(),
             ),
             PopupMenuButton<String>(
               icon: Icon(Icons.sort, color: Theme.of(context).iconTheme.color),

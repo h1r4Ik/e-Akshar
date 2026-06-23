@@ -58,14 +58,19 @@ class _AccountBookState extends State<AccountBook> {
   ) {
     return _accountRef.collection(collectionName);
   }
+
+  Stream<QuerySnapshot>? _ledgersStream;
+  Stream<List<QuerySnapshot>>? _voucherStreamsForLedger;
+
    @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final accountId = context.watch<AccountProvider>().activeAccountId;
-    if (_accountId != accountId) {
-      setState(() {
-        _accountId = accountId;
-      });
+    if (_accountId != accountId || _ledgersStream == null) {
+      _accountId = accountId;
+      _ledgersStream = _accountCollection('ledgers').snapshots().asBroadcastStream();
+      _voucherStreamsForLedger = _getVoucherStreamsForLedger(ledgerSearchController.text.trim());
+      setState(() {});
     }
   }
   final List<String> _groupFilters = [
@@ -88,10 +93,7 @@ class _AccountBookState extends State<AccountBook> {
     super.dispose();
   }
 
-  Stream<QuerySnapshot> _getLedgersStream() {
-    // Return ledgers without server-side ordering; we'll sort client-side by name A→Z
-    return _accountCollection('ledgers').snapshots();
-  }
+
 
    Future<void> _showVoucherActionMenu(
   BuildContext context,
@@ -337,10 +339,13 @@ class _AccountBookState extends State<AccountBook> {
   }
 
  
+  QuerySnapshot? _lastSnapshot;
+  Future<List<Map<String, dynamic>>>? _decoratedLedgersFuture;
+
   Widget _buildLedgersStreamWidget() {
     final ScrollController localScrollController = ScrollController();
     return StreamBuilder<QuerySnapshot>(
-      stream: _getLedgersStream(),
+      stream: _ledgersStream,
       builder: (context, snapshot) {
        
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -358,17 +363,22 @@ class _AccountBookState extends State<AccountBook> {
           return _buildEmptyState();
         }
 
-        final allLedgers = snapshot.data!.docs.map((doc) {
-          final data = doc.data() as Map<String, dynamic>;
-          return {
-            ...data,
-            'docId': doc.id,
-            'createdAt': data['createdAt'] as Timestamp?,
-          };
-        }).toList();
+        if (_lastSnapshot != snapshot.data) {
+          _lastSnapshot = snapshot.data;
+          final currentDocs = snapshot.data!.docs;
+          final allLedgers = currentDocs.map((doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            return {
+              ...data,
+              'docId': doc.id,
+              'createdAt': data['createdAt'] as Timestamp?,
+            };
+          }).toList();
+          _decoratedLedgersFuture = _decorateLedgersWithClosingBalance(allLedgers);
+        }
 
         return FutureBuilder<List<Map<String, dynamic>>>(
-          future: _decorateLedgersWithClosingBalance(allLedgers),
+          future: _decoratedLedgersFuture,
           builder: (context, balanceSnapshot) {
              if (balanceSnapshot.connectionState == ConnectionState.waiting) {
             return ListView.builder(
@@ -900,7 +910,9 @@ class _AccountBookState extends State<AccountBook> {
     );
   }
 
-  Future<List<QuerySnapshot>> _getVoucherStreamsForLedger(String ledgerName) async {
+  Stream<List<QuerySnapshot>> _getVoucherStreamsForLedger(String ledgerName){
+    return Stream.periodic(const Duration(milliseconds: 500))
+        .asyncMap((_) async {
      final results = await Future.wait([
         _accountCollection('bills')
             .where('clientName', isEqualTo: ledgerName)
@@ -916,6 +928,7 @@ class _AccountBookState extends State<AccountBook> {
             .get(),
       ]);
       return results;
+        });
   }
 
   Future<double> _calculateClosingBalance({
@@ -926,7 +939,7 @@ class _AccountBookState extends State<AccountBook> {
         
    
     try {
-      final results = await _getVoucherStreamsForLedger(ledgerName);
+      final results = await _getVoucherStreamsForLedger(ledgerName).first;
 
       double balance = openingBalance;
 

@@ -40,6 +40,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   Map<String, dynamic>? _loadedLedgerData;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
+  Stream<QuerySnapshot>? _ledgersStream;
   bool _showLedgerSearch = false;
   late FocusNode _searchFocusNode;
   static const String _defaultAccountId = 'akshar_depo';
@@ -74,10 +75,10 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final accountId = context.watch<AccountProvider>().activeAccountId;
-    if (_accountId != accountId) {
-      setState(() {
-        _accountId = accountId;
-      });
+    if (_accountId != accountId || _ledgersStream == null) {
+      _accountId = accountId;
+      _ledgersStream = _accountCollection('ledgers').snapshots();
+      setState(() {});
     }
   }
 
@@ -236,7 +237,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
               child: Container(
                 color: Theme.of(context).scaffoldBackgroundColor,
                 padding: isMobile()
-                    ? const EdgeInsets.symmetric(horizontal: 20, vertical: 10)
+                    ? const EdgeInsets.symmetric(horizontal: 0, vertical: 10)
                     : const EdgeInsets.symmetric(horizontal: 40, vertical: 40),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,7 +245,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                     if (!isMobile())
                       Text(
                         'Ledger Details',
-                        style: Theme.of(context).textTheme.titleMedium,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontFamily: 'Roboto'),
                       ),
                     if (!isMobile()) const SizedBox(height: 20),
                     _buildDetailRow('Name', ledger['name'] ?? 'N/A'),
@@ -539,7 +540,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                   });
                 },
               ),
-              title: const Text('Ledger Details'),
+              title:  Text('Ledger Details',style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: 'Roboto',color: Theme.of(context).textTheme.bodySmall?.color),),
               backgroundColor: Theme.of(context).appBarTheme.backgroundColor,
             ),
             body: SingleChildScrollView(
@@ -695,17 +696,18 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                   ), child: Column(
                     children: [
                       Container(
-                        margin: MediaQuery.of(context).size.width < 800
-                            ? const EdgeInsets.only(top: 30)
-                            : const EdgeInsets.all(0),
-                        padding: const EdgeInsets.all(10),
+                     
+                        padding: MediaQuery.of(context).size.width < 800
+                            ? const EdgeInsets.only(top: 35, left: 5, right: 5)
+                            : const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color: Theme.of(context).appBarTheme.backgroundColor,
-                          border: Border(
-                            bottom: BorderSide(
-                                color: Theme.of(context).secondaryHeaderColor,
-                                width: 0.5),
-                          ),
+                          // border: Border(
+                            
+                          //   bottom: BorderSide(
+                          //       color: Theme.of(context).secondaryHeaderColor,
+                          //       width: 0.5),
+                          // ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -801,7 +803,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                       SizedBox(height: 20),
                       Expanded(
                         child: StreamBuilder<QuerySnapshot>(
-                          stream: _accountCollection('ledgers').snapshots(),
+                          stream: _ledgersStream,
                           builder: (context, snapshot) {
                             if (snapshot.connectionState ==
                                 ConnectionState.waiting) {
@@ -836,9 +838,16 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                               final data = doc.data() as Map<String, dynamic>;
                               final name =
                                   data['name']?.toString().toLowerCase() ?? '';
+
                               return name.contains(searchQuery);
                             }).toList();
-                          return Container(
+          final totalLedgers = filteredDocs.length;
+                          return     Expanded(
+                        child:
+                
+                  SingleChildScrollView(
+                   child: Container(
+
   margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
   decoration: BoxDecoration(
     color: Theme.of(context).cardColor.withAlpha(150),
@@ -847,6 +856,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
   child: ListView.builder(
     shrinkWrap: true,
     padding: EdgeInsets.zero,
+                                  physics: const NeverScrollableScrollPhysics(),
     itemCount: filteredDocs.length,
     itemBuilder: (context, index) {
       final doc = filteredDocs[index];
@@ -862,35 +872,22 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
       final String openingBalance =
           (data['openingBalance'] ?? 0).toString();
 
+    
       return Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? Theme.of(context).secondaryHeaderColor.withAlpha(30)
-              : null,
-          borderRadius: isLastItem
-              ? const BorderRadius.only(
-                  bottomLeft: Radius.circular(25),
-                  bottomRight: Radius.circular(25),
-                )
-              : isFirstItem
-                  ? const BorderRadius.only(
-                      topLeft: Radius.circular(25),
-                      topRight: Radius.circular(25),
-                    )
-                  : null,
-          border: isLastItem
-              ? null
-              : Border(
-                  bottom: BorderSide(
-                    color: Theme.of(context)
-                        .secondaryHeaderColor
-                        .withAlpha(150),
-                    width: 1,
-                  ),
-                ),
-        ),
-        child: ListTile(
+                                  padding: const EdgeInsets.symmetric(vertical: 5,horizontal: 10),
+
+                             
+                                  decoration: BoxDecoration(
+                                    color: isSelected? Theme.of(context).secondaryHeaderColor.withAlpha(30):null,
+                                    borderRadius:isLastItem ? BorderRadius.only(bottomLeft: Radius.circular(25), bottomRight: Radius.circular(25)): isFirstItem? BorderRadius.only(topLeft: Radius.circular(25), topRight: Radius.circular(25)): null,
+                                  border:isLastItem ? null : Border(bottom: BorderSide(
+                                                                          color:Theme.of(context).secondaryHeaderColor.withAlpha(150),
+
+   width: isSelected ? 1 : 1,
+                                    ))
+                                  ),
+                                  child: 
+      ListTile(
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           title: Row(
@@ -973,12 +970,14 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             setState(() {
               selectedLedgerId = doc.id;
               rightPaneMode = RightPaneMode.details;
+             
+
             });
           },
         ),
       );
     },
-  ),
+  ),),),
 ); },
                         ),
                       ),
