@@ -348,13 +348,13 @@ void _startPauseTimer() {
               scaffoldBackgroundColor: Color.fromARGB(255, 239, 239, 239),
               secondaryHeaderColor: Color.fromRGBO(71, 71, 71, 1),
               primaryColor: Color.fromARGB(255, 26, 54, 144),
-              cardColor: const Color.fromARGB(255, 255, 255, 255),
+              cardColor: const Color.fromARGB(255, 252, 252, 252),
               primaryColorDark:   Color(0xFF1E3A5F),
               snackBarTheme: SnackBarThemeData(
                 backgroundColor: const Color.fromARGB(255, 206, 211, 217),
               ),
               appBarTheme: const AppBarTheme(
-                backgroundColor: Color.fromARGB(255, 187, 187, 187),
+                backgroundColor:Color.fromARGB(255, 242, 250, 253),
                 elevation: 2,
                 iconTheme: IconThemeData(color: Color.fromARGB(255, 0, 0, 0)),
                 titleTextStyle: TextStyle(

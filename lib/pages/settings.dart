@@ -18,7 +18,7 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsState extends State<SettingsScreen> {
-  bool _speechEnabled = true;
+  bool _speechEnabled = false;
   bool _passkeyEnabled = true;
 
   @override
@@ -33,7 +33,7 @@ class _SettingsState extends State<SettingsScreen> {
     if (!mounted) return;
 
     setState(() {
-      _speechEnabled = prefs.getBool('speech_notifications_enabled') ?? true;
+      _speechEnabled = prefs.getBool('speech_notifications_enabled') ?? false;
     });
   }
 

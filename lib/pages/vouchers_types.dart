@@ -34,7 +34,7 @@ class _VoucherTypeState extends State<VoucherType> {
   String searchQuery = '';
   bool _showVoucherSearch = false;
   late FocusNode _searchFocusNode;
-
+  Stream<QuerySnapshot>? _voucherStreamSubscription;
   // form controller
   final TextEditingController nameController = TextEditingController();
  
@@ -56,8 +56,9 @@ class _VoucherTypeState extends State<VoucherType> {
       });
     }
     _searchFocusNode = FocusNode();
+    _voucherStreamSubscription = _accountCollection('voucherTypes')
+        .snapshots();
   }
-
   bool get _isMobile => MediaQuery.of(context).size.width <= 800;
 
   void _loadVoucherData(String id) async {
@@ -90,6 +91,7 @@ class _VoucherTypeState extends State<VoucherType> {
     searchController.dispose();
     _searchFocusNode.dispose();
     nameController.dispose();
+    _voucherStreamSubscription = null;
     super.dispose();
   }
 
@@ -212,9 +214,9 @@ class _VoucherTypeState extends State<VoucherType> {
         );
       case RightPaneMode.details:
         if (selectedVoucherId == null) return _emptyState();
-        return StreamBuilder<DocumentSnapshot>(
+        return StreamBuilder<QuerySnapshot>(
           stream: _accountCollection('voucherTypes')
-              .doc(selectedVoucherId)
+              .where(FieldPath.documentId, isEqualTo: selectedVoucherId)
               .snapshots(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -245,12 +247,12 @@ class _VoucherTypeState extends State<VoucherType> {
               );
             }
 
-            if (!snapshot.hasData || !snapshot.data!.exists) {
+            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
               return _emptyState();
             }
 
             final isMobile = MediaQuery.of(context).size.width <= 800;
-            final voucher = snapshot.data!.data() as Map<String, dynamic>;
+            final voucher = snapshot.data!.docs.first.data() as Map<String, dynamic>;
 
             return Container(
               color: Theme.of(context).scaffoldBackgroundColor,
@@ -281,9 +283,7 @@ class _VoucherTypeState extends State<VoucherType> {
 
   Widget _buildVoucherList() {
   return StreamBuilder<QuerySnapshot>(
-    stream: _accountCollection('voucherTypes')
-        .orderBy('name', descending: false)
-        .snapshots(),
+    stream: _voucherStreamSubscription,
     builder: (context, snapshot) {
       if (snapshot.connectionState == ConnectionState.waiting) {
         return ListView.builder(
@@ -344,13 +344,14 @@ class _VoucherTypeState extends State<VoucherType> {
         );
       }
 
-      return ListView(
+      return 
+      ListView(
         padding: const EdgeInsets.only(top: 20, bottom: 20),
         children: [
           Container(
             margin: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
+              color: Theme.of(context).cardColor.withAlpha(150),
               borderRadius: BorderRadius.circular(25),
             ),
             child: ListView.builder(
@@ -367,7 +368,7 @@ class _VoucherTypeState extends State<VoucherType> {
 
                 return Container(
                   padding: const EdgeInsets.symmetric(
-                    vertical: 10,
+                    vertical: 5,
                     horizontal: 10,
                   ),
                   decoration: BoxDecoration(

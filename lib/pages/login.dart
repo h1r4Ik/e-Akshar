@@ -123,7 +123,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                             style: TextStyle(
                               fontSize: isDesktop ? 32 : 24,
                               fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                              color: Theme.of(context).textTheme.labelSmall!.color,
                               letterSpacing: 1.2,
                             ),
                           ),
@@ -132,7 +132,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                             'Sign in to continue',
                             style: TextStyle(
                               fontSize: 16,
-                              color: Colors.white.withOpacity(0.7),
+                              color: Theme.of(context).textTheme.labelSmall!.color!.withOpacity(0.7),
                             ),
                           ),
                         

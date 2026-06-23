@@ -1,7 +1,7 @@
 import 'package:e_akshar/pages/accountbook.dart';
 import 'package:e_akshar/pages/add_payment.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
-import 'package:e_akshar/pages/manage_accounts2.dart';
+import 'package:e_akshar/pages/manage_accounts.dart';
 import 'package:e_akshar/pages/multiple_group.dart';
 import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/single_group.dart';
@@ -165,7 +165,7 @@ class _HomeState extends State<Home> {
                       Text(
                         "All Vouchers",
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontSize: 18, fontWeight: FontWeight.w600),
+                            fontSize: 20, fontWeight: FontWeight.w600),
                       ),
                       IconButton(
                       color: Theme.of(context).cardColor,
@@ -237,7 +237,7 @@ class _HomeState extends State<Home> {
                   ],
                 ),),
                  Container(
-                padding: EdgeInsets.all(1),
+                padding: EdgeInsets.all(3),
                   decoration: BoxDecoration(
 
                  
@@ -245,9 +245,9 @@ class _HomeState extends State<Home> {
                   ),
                  
                 ),
-                const SizedBox(height: 1),
+                const SizedBox(height: 3),
                Container(
-                padding: EdgeInsets.all(5),
+                padding: EdgeInsets.all(6),
                   decoration: BoxDecoration(
 
                     borderRadius: BorderRadius.only(
@@ -1496,7 +1496,7 @@ class _AnimatedAccountPostfixState extends State<_AnimatedAccountPostfix> {
         .toList();
 
     if (names.isEmpty) {
-      return ['Depo', 'Enterprise', 'Agency'];
+      return [''];
     }
 
     return names.map((name) {

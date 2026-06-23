@@ -37,6 +37,9 @@ class _SingleGroupState extends State<SingleGroup> {
   late FocusNode _searchFocusNode;
   static const String _defaultAccountId = 'akshar_depo';
 
+  // Cached stream — never recreated on setState, only on account change
+  Stream<QuerySnapshot>? _groupsStream;
+
   String _accountId = _defaultAccountId;
   DocumentReference<Map<String, dynamic>> get _accountRef =>
       FirebaseFirestore.instance.collection('accounts').doc(_accountId);
@@ -52,13 +55,20 @@ class _SingleGroupState extends State<SingleGroup> {
   final TextEditingController parentController = TextEditingController();
   List<String> subGroups = [];
 
-    @override
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final accountId = context.watch<AccountProvider>().activeAccountId;
-    if (_accountId != accountId) {
+    if (_accountId != accountId || _groupsStream == null) {
       setState(() {
         _accountId = accountId;
+        _groupsStream = FirebaseFirestore.instance
+            .collection('accounts')
+            .doc(accountId)
+            .collection('groups')
+            .where('category', isEqualTo: 'multiple')
+            .orderBy('name', descending: false)
+            .snapshots();
       });
     }
   }
@@ -670,22 +680,16 @@ class _SingleGroupState extends State<SingleGroup> {
 
                       // Search Bar
                      const SizedBox(height: 20),
-                      // Groups List
-                     Container(
-                    margin: const EdgeInsets.only(left: 16, right: 16),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).cardColor.withAlpha(150),
-                                borderRadius: BorderRadius.circular(25),),
-                                child:
-                            
-                      SingleChildScrollView(
-
-                        child:
-                    StreamBuilder<QuerySnapshot>(
-                          stream: _accountCollection('groups')
-                              .where('category', isEqualTo: 'multiple')
-                              .orderBy('name', descending: false)
-                              .snapshots(),
+                        Expanded(
+                        child: SingleChildScrollView(
+                          child: Container(
+                            margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).cardColor.withAlpha(150),
+                              borderRadius: BorderRadius.circular(25),
+                            ),
+                            child: StreamBuilder<QuerySnapshot>(
+                          stream: _groupsStream,
                           builder: (context, snapshot) {
                             if (snapshot.connectionState ==
                                 ConnectionState.waiting) {
@@ -722,6 +726,7 @@ class _SingleGroupState extends State<SingleGroup> {
                             }).toList();
 
                             return  ListView.builder(
+                               padding: EdgeInsets.zero,
                                shrinkWrap: true,
                               itemCount: filteredDocs.length,
                               itemBuilder: (context, index) {
@@ -736,7 +741,7 @@ class _SingleGroupState extends State<SingleGroup> {
                                     data['subGroups']?.length ?? 0;
 
                                 return Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 10,horizontal: 10),
+                                  padding: const EdgeInsets.symmetric(vertical: 5,horizontal: 10),
 
                              
                                   decoration: BoxDecoration(
@@ -843,7 +848,7 @@ class _SingleGroupState extends State<SingleGroup> {
                             );
                           },
                         ),
-                   ), ),  
+                   ), ), ), 
                  
                     ],
                   ),

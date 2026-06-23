@@ -179,6 +179,7 @@ class _VouchersState extends State<Vouchers>
   String? _activeSwipeDocId;
   Offset? _activeSwipeStartPosition;
   bool _activeSwipeAllowed = false;
+  Stream<List<QuerySnapshot>>? _vouchersStream;
    double _totalSales = 0;
    double _totalReceipts = 0;
    double _totalPayment = 0;
@@ -341,7 +342,7 @@ Widget _buildSearchContainer() {
         onChanged: (value) {
           if (!mounted) return;
            if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
-                  _debounceTimer = Timer(const Duration(milliseconds: 1000), () {
+                  _debounceTimer = Timer(const Duration(milliseconds: 300), () {
                  
           setState(() {
             _showVoucherSearch = true;
@@ -727,11 +728,12 @@ Future<void> _showVoucherActionMenu(
         activeAccount?['displayName']?.toString() ??
         activeAccount?['id']?.toString() ??
         '';
-    if (_accountId != accountId || accountName != resolvedName) {
-      setState(() {
-        _accountId = accountId;
-        accountName = resolvedName;
-      });
+    if (_accountId != accountId || accountName != resolvedName || _vouchersStream == null) {
+      _accountId = accountId;
+      accountName = resolvedName;
+      _vouchersStream = _getCombinedVouchersStream().asBroadcastStream();
+      // setState is still needed so the UI reflects the new accountId/name
+      setState(() {});
     }
   }
 
@@ -1205,7 +1207,7 @@ Future<void> _showVoucherActionMenu(
           ),
         ),
         child: StreamBuilder<List<QuerySnapshot>>(
-          stream: _getCombinedVouchersStream(),
+          stream: _vouchersStream,
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return _buildTopHeader(const []);
@@ -1309,7 +1311,7 @@ Future<void> _showVoucherActionMenu(
   return ClipRRect(
     child: Container(
       child: StreamBuilder<List<QuerySnapshot>>(
-        stream: _getCombinedVouchersStream(),
+        stream: _vouchersStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return ListView.builder(

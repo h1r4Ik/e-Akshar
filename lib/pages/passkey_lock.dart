@@ -23,6 +23,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
   bool _isBiometricAvailable = false;
   String _errorMessage = '';
   bool _isLoading = false;
+  bool biometricAuthSucceeded = false;
 
   @override
   void initState() {
@@ -224,6 +225,10 @@ class _PasskeyLockState extends State<PasskeyLock> {
       if (didAuthenticate && mounted) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool('biometricEnabled', true);
+          setState(() {
+            biometricAuthSucceeded = true;
+          });
+          await Future.delayed(const Duration(milliseconds: 500));
         widget.onUnlock();
         return;
       }
@@ -258,6 +263,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
         setState(() {
           _errorMessage = errorMsg;
           _isLoading = false;
+          
         });
         _focusPasskeyField();
       }
@@ -413,7 +419,8 @@ class _PasskeyLockState extends State<PasskeyLock> {
                           ),
                           icon: Icon(
                             Icons.fingerprint,
-                            color: Theme.of(context)
+                            color: biometricAuthSucceeded ? Colors.green :
+                            Theme.of(context)
                                 .textTheme
                                 .titleSmall
                                 ?.color

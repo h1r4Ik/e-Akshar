@@ -132,8 +132,15 @@ class ManageAccountsPage extends StatelessWidget {
                                 ),
                             IconButton(
   onPressed: () {
-    context.read<NavProvider>().openViewAccount(accountId);
-  },
+  Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AccountDetailsPage(
+                                  accountId: accountId,
+                                  entryFlow: entryFlow,
+                                ),
+                              ),
+                            );},
   icon: Icon(
     Icons.arrow_forward_ios,
     size: 20,
@@ -219,8 +226,8 @@ class AccountDetailsPage extends StatelessWidget {
             leading: IconButton(
   icon: const Icon(Icons.arrow_back),
   onPressed: () {
-    context.read<NavProvider>().openManageAccounts();
-  },
+    Navigator.pop(context);
+   },
 ),
             title: Text(accountName),
             actions: [
@@ -353,6 +360,7 @@ class AccountDetailsPage extends StatelessWidget {
                     await accountProvider.setActiveAccount(accountId);
                     if (!context.mounted) return;
                     _deleteAccount(context, account);
+                   
                   },
                   child: Text('Delete Account',style: TextStyle(color: Colors.red),),
                 ),
@@ -406,9 +414,10 @@ class AccountDetailsPage extends StatelessWidget {
       if (context.mounted) {
         CustomSnackBar.show(
           context,
-          message: '$accountName deleted',
+          message: 'Account $accountName deleted',
           type: SnackBarType.success,
         );
+         Navigator.pop(context);
       }
     } catch (e) {
       if (context.mounted) {
