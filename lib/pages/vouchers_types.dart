@@ -115,17 +115,17 @@ class _VoucherTypeState extends State<VoucherType> {
 
   Widget _emptyState() {
     return Container(
-      color: const Color(0xFFF8FAFF),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Iconsax.folder_2, size: 64, color: Colors.grey.shade300),
+            Icon(Iconsax.folder_2, size: 64, color:Theme.of(context).iconTheme.color),
             const SizedBox(height: 16),
             Text(
               'Select a voucher to view details',
               style: TextStyle(
-                color: Colors.grey.shade600,
+                color: Theme.of(context).textTheme.bodyLarge?.color,
                 fontSize: 16,
               ),
             ),

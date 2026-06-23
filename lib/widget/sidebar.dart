@@ -827,7 +827,7 @@ class _AccountLogoAvatar extends StatelessWidget {
               style: TextStyle(
                 fontSize: radius * 0.75,
                 fontWeight: FontWeight.bold,
-                color: Theme.of(context).textTheme.bodySmall?.color,
+                color: Colors.white,
               ),
             )
           : null,
