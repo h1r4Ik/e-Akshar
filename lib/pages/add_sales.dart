@@ -3047,12 +3047,12 @@ Widget _headerCell(String text) {
               if (voucherLogoImage != null)
                 Image(
                   image: voucherLogoImage!,
-                  width: isMobile ? 200 : 300,
-                  height: isMobile ? 40 : 100,
-                  fit: BoxFit.contain,
+                  width: isMobile ? 200 : 500,
+                  height: isMobile ? 40 : 40,
+                  fit: BoxFit.fitHeight,
                 )
               else
-                SizedBox(width: isMobile ? 200 : 300, height: isMobile ? 60 : 100, child: Placeholder()),
+                SizedBox(width: isMobile ? 200 : 500, height: isMobile ? 40 : 40, child: Placeholder()),
             ],
           ),
           Container(
@@ -3146,11 +3146,11 @@ Widget _headerCell(String text) {
                     if (voucherLogoImage != null)
                       Image(
                           image: voucherLogoImage!,
-                          width: isMobile ? 100 : 120,
+                          width: isMobile ? 100 : 150,
                           height: isMobile ? 10 : 40,
                           fit: BoxFit.contain)
                     else
-                      SizedBox(width: isMobile ? 100 : 120, height: isMobile ? 30 : 40, child: Placeholder()),
+                      SizedBox(width: isMobile ? 100 : 150, height: isMobile ? 30 : 40, child: Placeholder()),
                   ],
                 ),
               ),
@@ -3301,7 +3301,7 @@ final int emptyRows =
                                               Container(
                                                   height: 0.5,
                                                   color: Colors.black),
-                                              SizedBox(height: isMobile ? 4 : 8),
+                                              SizedBox(height: isMobile ? 4 : 12),
 
                                               // Address (auto-filled)
                                               Row(
@@ -3343,7 +3343,7 @@ final int emptyRows =
                                               Container(
                                                   height: 0.5,
                                                   color: Colors.black),
-                                              SizedBox(height: isMobile ? 4 : 8),
+                                              SizedBox(height: isMobile ? 4 : 11),
                                               Row(
                                                 children: [
                                                   SizedBox(width: isMobile ? 25 : 40),
@@ -3378,7 +3378,7 @@ final int emptyRows =
                                               Container(
                                                   height: 0.5,
                                                   color: Colors.black),
-                                              SizedBox(height: isMobile ? 4 : 8),
+                                              SizedBox(height: isMobile ? 4 : 11),
 
                                               // Buyer's GSTIN (auto-filled)
                                               Row(
@@ -3625,7 +3625,7 @@ final int emptyRows =
                                     ],
                                   ),
                                 ),
-                                 SizedBox( height:isMobile? 4: 20),
+                                 SizedBox( height:isMobile? 4: 6),
 
                                 // Products table (horizontal scroll to avoid overflow)
                                  Row(

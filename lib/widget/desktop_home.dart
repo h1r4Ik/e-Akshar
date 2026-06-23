@@ -20,6 +20,7 @@ import 'package:e_akshar/pages/manage_accounts.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'package:e_akshar/pages/ledger_desktop.dart';
 import 'package:e_akshar/pages/accountledger.dart';
+import 'package:e_akshar/pages/notification.dart';
 
 class DesktopHome extends StatelessWidget {
   const DesktopHome({super.key});
@@ -198,6 +199,9 @@ case 14:
           voucherType: 'Debit Note',
           key: ValueKey('voucher_debit_note'),
         );
+        break;
+       case 22:
+        content = const Notifications();
         break;
 
       case 100:
