@@ -425,17 +425,21 @@ Widget _buildNotificationNavItem(
  String _getInitials() {
     final user = FirebaseAuth.instance.currentUser;
     String name = user?.displayName ?? user?.email ?? 'Demo Account';
-    final parts = name.trim().split(RegExp(r'\s+'));
-    if (parts.isEmpty) return '';
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '?';
+    final parts = trimmed.split(RegExp(r'\s+'));
+    if (parts.isEmpty) return '?';
     if (parts.length == 1) {
       final p = parts[0];
+      if (p.isEmpty) return '?';
       return p.length >= 2
           ? p.substring(0, 2).toUpperCase()
           : p.substring(0, 1).toUpperCase();
     }
     final a = parts[0].isNotEmpty ? parts[0][0] : '';
     final b = parts[1].isNotEmpty ? parts[1][0] : '';
-    return (a + b).toUpperCase();
+    final initials = (a + b).toUpperCase();
+    return initials.isEmpty ? '?' : initials;
   }
 
 
