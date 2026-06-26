@@ -9,6 +9,7 @@ import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 
 class SingleGroup extends StatefulWidget {
   final bool startWithAdd;
@@ -579,7 +580,7 @@ class _SingleGroupState extends State<SingleGroup> {
                 child: Container(
                   decoration: BoxDecoration(
                   color: Theme.of(context).scaffoldBackgroundColor,
-                    border: Border(
+                    border: isMobile?  Border():Border(
                       right: BorderSide(
                         color: Theme.of(context).dividerColor.withAlpha(100),
                         width: 2,
@@ -1003,7 +1004,7 @@ class _SingleGroupState extends State<SingleGroup> {
         await _accountCollection('groups')
             .doc(selectedGroupId)
             .update(groupData);
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.updated,
           title: 'Group updated',
           body: 'Group ${groupData['name']} was updated successfully.',
@@ -1017,7 +1018,7 @@ class _SingleGroupState extends State<SingleGroup> {
             'newValue': changedGroupField.value,
             'entityId': selectedGroupId,
           },
-        );
+        );}
         CustomSnackBar.show(
           context,
           message: 'Group Updated successfully!',
@@ -1046,7 +1047,7 @@ class _SingleGroupState extends State<SingleGroup> {
           }
         }
 
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.created,
           title: 'Group created',
           body: 'Group ${groupData['name']} was created successfully.',
@@ -1060,7 +1061,7 @@ class _SingleGroupState extends State<SingleGroup> {
             'primaryDetail': 'Parent group: ${groupData['parentGroup']?.toString().isNotEmpty == true ? groupData['parentGroup'] : 'None'}',
             'secondaryDetail': 'Type: ${groupData['type']?.toString().isNotEmpty == true ? groupData['type'] : 'Unknown'}',
           },
-        );
+        );}
 
         CustomSnackBar.show(
           context,
@@ -1133,7 +1134,7 @@ class _SingleGroupState extends State<SingleGroup> {
         await _accountCollection('groups')
             .doc(groupId)
             .delete();
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.deleted,
           title: 'Group deleted',
           body: 'Group $groupId was deleted successfully.',
@@ -1144,7 +1145,7 @@ class _SingleGroupState extends State<SingleGroup> {
             'entityName': groupId,
             'identifier': groupId,
           },
-        );
+        );}
         setState(() {
           rightPaneMode = RightPaneMode.empty;
           selectedGroupId = null;

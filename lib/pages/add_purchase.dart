@@ -16,7 +16,7 @@ import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
-
+import 'package:flutter/foundation.dart';
 // Import your AppWidget, CustomSnackBar, JumpingDots if used
 
 class PurchaseVoucherScreen extends StatefulWidget {
@@ -256,7 +256,7 @@ Future<void> _savePurchase() async {
       await _accountCollection('purchases')
           .doc(widget.purchaseId)
           .update(purchaseData);
-      await AppNotificationService.instance.record(
+      if(!kDebugMode){ await AppNotificationService.instance.record(
         kind: AppNotificationKind.updated,
         title: '$accountName: Purchase ${purchaseData['voucherNo']} updated',
         body: '$accountName: Purchase ${purchaseData['voucherNo']} was updated successfully.',
@@ -273,7 +273,7 @@ Future<void> _savePurchase() async {
           'voucherType': 'Purchase',
           'voucherId': widget.purchaseId,
         },
-      );
+      );} 
       if (mounted) {
           CustomSnackBar.show(
                                   context,
@@ -281,10 +281,10 @@ Future<void> _savePurchase() async {
                                   type: SnackBarType.success,
                                 );
       }
-    } else {
+    else {
       // Create new
       final docRef = await _accountCollection('purchases').add(purchaseData);
-      await AppNotificationService.instance.record(
+      if(!kDebugMode){ await AppNotificationService.instance.record(
         kind: AppNotificationKind.created,
         title: '$accountName: Purchase ${purchaseData['voucherNo']} created',
         body: '$accountName: Purchase ${purchaseData['voucherNo']} was created successfully.',
@@ -301,7 +301,7 @@ Future<void> _savePurchase() async {
           'voucherType': 'Purchase',
           'voucherId': docRef.id,
         },
-      );
+      );}
       if (mounted) {
             CustomSnackBar.show(
                                   context,
@@ -334,7 +334,7 @@ Future<void> _savePurchase() async {
       // Prepare next voucher number for a new entry
       await _getNextVoucherNumber();
     }
-  } catch (e) {
+  }} catch (e) {
     if (mounted) {
           CustomSnackBar.show(
                                   context,

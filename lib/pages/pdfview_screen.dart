@@ -139,7 +139,10 @@ void didUpdateWidget(covariant PdfViewScreen oldWidget) {
   void initState() {
     super.initState();
     _currentPdfUrl = widget.pdfUrl ?? '';
+    
   }
+
+  
 
   Future<Color> _samplePdfViewerBackground() async {
     try {

@@ -116,17 +116,24 @@ jobs:
       - name: Build Windows
         run: flutter build windows --release
 
-      - name: Zip Windows build
-        shell: pwsh
+      - name: Download Visual C++ Redistributable
+        shell: bash
+        run: curl -sL "https://aka.ms/vs/17/release/vc_redist.x64.exe" -o vc_redist.x64.exe
+
+      - name: Compile Windows Installer
+        run: iscc /DMyAppVersion="${{ needs.prepare.outputs.version }}" installer.iss
+
+      - name: Prepare Windows Release
+        shell: bash
         run: |
-          New-Item -ItemType Directory -Force -Path release-assets
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "release-assets/e-akshar-windows-${{ needs.prepare.outputs.version }}.zip"
+          mkdir -p release-assets
+          cp installer/e_akshar_setup.exe release-assets/e-akshar-windows-${{ needs.prepare.outputs.version }}.exe
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-build
-          path: release-assets/*.zip
+          path: release-assets/*.exe
 
   release:
     runs-on: ubuntu-latest
@@ -183,7 +190,7 @@ jobs:
           generate_release_notes: true
           make_latest: true
           files: |
-            release-assets/*.zip
+            release-assets/*.exe
             release-assets/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

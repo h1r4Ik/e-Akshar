@@ -9,6 +9,7 @@ import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 
 class SingleLedgerScreen extends StatefulWidget {
   final bool startWithAdd;
@@ -687,7 +688,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                 child:  Container(
                   decoration: BoxDecoration(
                   color: Theme.of(context).scaffoldBackgroundColor,
-                    border: Border(
+                    border: isMobile?  Border():Border(
                       right: BorderSide(
                         color: Theme.of(context).dividerColor.withAlpha(100),
                         width: 2,
@@ -1195,7 +1196,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         final previousData = _loadedLedgerData ?? <String, dynamic>{};
         final changedField = _changedLedgerField(previousData, data);
         await _accountCollection('ledgers').doc(selectedLedgerId).update(data);
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.updated,
           title: 'Ledger updated',
           body: '${data['name']} was updated successfully.',
@@ -1210,7 +1211,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             'changedField': changedField.key,
             'newValue': changedField.value,
           },
-        );
+        );}
         CustomSnackBar.show(
           context,
           message: 'Ledger Updated Suceessfully',
@@ -1218,7 +1219,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
         );
       } else {
         final docRef = await _accountCollection('ledgers').add(data);
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.created,
           title: 'Ledger created',
           body: '${data['name']} was created successfully.',
@@ -1233,7 +1234,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             'primaryDetail': data['parentFolder']?.toString() ?? '',
             'secondaryDetail': data['contact']?.toString() ?? '',
           },
-        );
+        );}
         CustomSnackBar.show(
           context,
           message: 'Ledger added successfully',
@@ -1275,7 +1276,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
     if (confirm == true) {
       try {
         await _accountCollection('ledgers').doc(ledgerId).delete();
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.deleted,
           title: 'Ledger deleted',
           body: 'A ledger was deleted successfully.',
@@ -1287,7 +1288,7 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
             'identifier': ledgerId,
             'partyName': ledgerId,
           },
-        );
+        );}
         setState(() {
           rightPaneMode = RightPaneMode.empty;
           selectedLedgerId = null;

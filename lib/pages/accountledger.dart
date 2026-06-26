@@ -1089,13 +1089,7 @@ class _AccountLedgerState extends State<AccountLedger> {
             'Ledger_${_selectedLedgerName}_${DateTime.now().millisecondsSinceEpoch}.pdf',
       );
 
-      if (mounted) {
-        CustomSnackBar.show(
-          context,
-          message: 'Ledger account ready to Print/save',
-          type: SnackBarType.info,
-        );
-      }
+    
     } catch (e) {
       debugPrint('Error generating PDF: $e');
       if (mounted) {
@@ -1411,6 +1405,10 @@ class _AccountLedgerState extends State<AccountLedger> {
     // Group transactions by date for redundancy removal
     String? lastDate;
 
+    double runningTotalDebit = totalDebit + (_openingBalance > 0 ? _openingBalance : 0);
+    double runningTotalCredit = totalCredit + (_openingBalance < 0 ? _openingBalance.abs() : 0);
+    double balancedTotal = runningTotalDebit > runningTotalCredit ? runningTotalDebit : runningTotalCredit;
+
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
@@ -1497,6 +1495,56 @@ class _AccountLedgerState extends State<AccountLedger> {
 
         pw.SizedBox(height: 6),
 
+        // Initial Opening Balance Row
+        if (_openingBalance != 0)
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 2),
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Expanded(
+                  flex: 15,
+                  child: pw.Text(
+                    _transactions.isNotEmpty ? (_transactions.first['date']?.toString() ?? '') : '',
+                    style: const pw.TextStyle(fontSize: 11),
+                  ),
+                ),
+                pw.Expanded(
+                  flex: 30,
+                  child: pw.Text(
+                    _openingBalance > 0 ? 'To  Opening Balance b/d' : 'By  Opening Balance b/d',
+                    style: pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                ),
+                pw.Expanded(flex: 20, child: pw.SizedBox()), // Vch Type
+                pw.Expanded(flex: 15, child: pw.SizedBox()), // Vch No
+                pw.Expanded(
+                  flex: 15,
+                  child: pw.Align(
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      _openingBalance > 0 ? _formatAmount(_openingBalance) : '',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                  ),
+                ),
+                pw.Expanded(
+                  flex: 15,
+                  child: pw.Align(
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      _openingBalance < 0 ? _formatAmount(_openingBalance.abs()) : '',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
         // Data Rows
         ..._transactions.map((transaction) {
           final date = transaction['date']?.toString() ?? '-';
@@ -1520,7 +1568,10 @@ class _AccountLedgerState extends State<AccountLedger> {
             particulars = voucherType;
           } else if (description.contains('Payment')) {
             particulars = voucherType;
+           } else if (description.contains('Purchase')) {
+            particulars = voucherType;
           }
+
 
           return pw.Padding(
             padding: const pw.EdgeInsets.symmetric(vertical: 2),
@@ -1537,7 +1588,9 @@ class _AccountLedgerState extends State<AccountLedger> {
                 pw.Expanded(
                   flex: 30,
                   child: pw.Text(
-                    '${debit > 0 ? "By" : "To"}  $particulars',
+                    (voucherType == 'Sales' || voucherType == 'Receipt')?
+                    '${debit > 0 ? "By" : "To"}  $particulars':(voucherType == 'Purchase' || voucherType == 'Payment')?
+                    '${debit > 0 ? "To" : "By"}  $particulars' : '$particulars',
                     style: pw.TextStyle(
                       fontSize: 10,
                       fontWeight:
@@ -1603,7 +1656,7 @@ class _AccountLedgerState extends State<AccountLedger> {
 
         pw.SizedBox(height: 4),
 
-        // Closing Balance Row
+        // Transaction Totals Row (Raw unadjusted sums)
         pw.Padding(
           padding: const pw.EdgeInsets.symmetric(vertical: 2),
           child: pw.Row(
@@ -1612,7 +1665,7 @@ class _AccountLedgerState extends State<AccountLedger> {
               pw.Expanded(
                 flex: 30,
                 child: pw.Text(
-                  'To  Closing Balance',
+                  'Current Total',
                   style: pw.TextStyle(
                     fontSize: 10,
                     fontWeight: pw.FontWeight.bold,
@@ -1626,8 +1679,11 @@ class _AccountLedgerState extends State<AccountLedger> {
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    _formatAmount(totalDebit),
-                    style: const pw.TextStyle(fontSize: 10),
+                    _formatAmount(runningTotalDebit),
+                    style: pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -1636,8 +1692,11 @@ class _AccountLedgerState extends State<AccountLedger> {
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    _formatAmount(totalCredit),
-                    style: const pw.TextStyle(fontSize: 10),
+                    _formatAmount(runningTotalCredit),
+                    style: pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -1645,21 +1704,79 @@ class _AccountLedgerState extends State<AccountLedger> {
           ),
         ),
 
+        pw.SizedBox(height: 4),
+
+        // Closing Balance Row
+        if (_closingBalance != 0)
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 2),
+            child: pw.Row(
+              children: [
+                pw.Expanded(flex: 15, child: pw.SizedBox()),
+                pw.Expanded(
+                  flex: 30,
+                  child: pw.Text(
+                    _closingBalance > 0 ? 'By  Closing Balance c/d' : 'To  Closing Balance c/d',
+                    style: pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                ),
+                pw.Expanded(flex: 20, child: pw.SizedBox()),
+                pw.Expanded(flex: 15, child: pw.SizedBox()),
+                pw.Expanded(
+                  flex: 15,
+                  child: pw.Align(
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      _closingBalance < 0 ? _formatAmount(_closingBalance.abs()) : '',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                  ),
+                ),
+                pw.Expanded(
+                  flex: 15,
+                  child: pw.Align(
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      _closingBalance > 0 ? _formatAmount(_closingBalance) : '',
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
         // Total Row
         pw.Padding(
           padding: const pw.EdgeInsets.symmetric(vertical: 2),
           child: pw.Row(
             children: [
               pw.Expanded(flex: 80, child: pw.SizedBox()),
-              pw.Expanded(flex: 15, child: pw.SizedBox()),
               pw.Expanded(
                 flex: 15,
                 child: pw.Align(
                   alignment: pw.Alignment.centerRight,
                   child: pw.Text(
-                    _formatAmount(totalDebit - totalCredit),
+                    _formatAmount(balancedTotal),
                     style: pw.TextStyle(
                       fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+              pw.Expanded(
+                flex: 15,
+                child: pw.Align(
+                  alignment: pw.Alignment.centerRight,
+                  child: pw.Text(
+                    _formatAmount(balancedTotal),
+                    style: pw.TextStyle(
+                      fontSize: 10,
+                      fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                 ),
@@ -1674,42 +1791,8 @@ class _AccountLedgerState extends State<AccountLedger> {
           child: pw.Column(
             children: [
               pw.Container(height: 1, color: PdfColors.black),
-            ],
-          ),
-        ),
-
-        // Total Row
-        pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 2),
-          child: pw.Row(
-            children: [
-              pw.Expanded(flex: 80, child: pw.SizedBox()),
-              pw.Expanded(
-                flex: 15,
-                child: pw.Align(
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Text(
-                    _formatAmount(totalDebit),
-                    style: pw.TextStyle(
-                      fontSize: 10,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-              pw.Expanded(
-                flex: 15,
-                child: pw.Align(
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Text(
-                    _formatAmount(totalDebit - totalCredit + totalCredit),
-                    style: pw.TextStyle(
-                      fontSize: 10,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
+              pw.SizedBox(height: 1.5),
+              pw.Container(height: 1, color: PdfColors.black),
             ],
           ),
         ),
@@ -1717,40 +1800,53 @@ class _AccountLedgerState extends State<AccountLedger> {
         pw.SizedBox(height: 8),
 
         // Opening Balance Row for next period
-        pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(vertical: 2),
-          child: pw.Row(
-            children: [
-              pw.Expanded(flex: 15, child: pw.SizedBox()),
-              pw.Expanded(
-                flex: 30,
-                child: pw.Text(
-                  'By  Opening Balance',
-                  style: pw.TextStyle(
-                    fontSize: 10,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-              ),
-              pw.Expanded(flex: 20, child: pw.SizedBox()),
-              pw.Expanded(flex: 15, child: pw.SizedBox()),
-              pw.Expanded(flex: 15, child: pw.SizedBox()),
-              pw.Expanded(
-                flex: 15,
-                child: pw.Align(
-                  alignment: pw.Alignment.centerRight,
+        if (_closingBalance != 0)
+          pw.Padding(
+            padding: const pw.EdgeInsets.symmetric(vertical: 2),
+            child: pw.Row(
+              children: [
+                pw.Expanded(flex: 15, child: pw.SizedBox()),
+                pw.Expanded(
+                  flex: 30,
                   child: pw.Text(
-                    _formatAmount(_closingBalance),
+                    _closingBalance > 0 ? 'To  Opening Balance b/d' : 'By  Opening Balance b/d',
                     style: pw.TextStyle(
                       fontSize: 10,
                       fontWeight: pw.FontWeight.bold,
                     ),
                   ),
                 ),
-              ),
-            ],
+                pw.Expanded(flex: 20, child: pw.SizedBox()),
+                pw.Expanded(flex: 15, child: pw.SizedBox()),
+                pw.Expanded(
+                  flex: 15,
+                  child: pw.Align(
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      _closingBalance > 0 ? _formatAmount(_closingBalance) : '',
+                      style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                pw.Expanded(
+                  flex: 15,
+                  child: pw.Align(
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      _closingBalance < 0 ? _formatAmount(_closingBalance.abs()) : '',
+                      style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
 
         pw.SizedBox(height: 20),
       ],

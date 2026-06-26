@@ -57,6 +57,33 @@ void main() async {
   }
   await AppNotificationService.instance.initialize();
   
+  // Custom ErrorWidget builder for release mode to avoid grey screen
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    bool inDebug = false;
+    assert(() {
+      inDebug = true;
+      return true;
+    }());
+    if (inDebug) {
+      return ErrorWidget(details.exception);
+    }
+    return Material(
+      color: Colors.red.shade900,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Text(
+              'An unexpected error occurred:\n\n${details.exceptionAsString()}\n\n${details.stack?.toString() ?? ''}',
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+              textDirection: TextDirection.ltr,
+            ),
+          ),
+        ),
+      ),
+    );
+  };
+
   // Load the environment file
   SharedPreferences prefs = await SharedPreferences.getInstance();
   bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;

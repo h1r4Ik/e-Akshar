@@ -15,6 +15,7 @@ import 'package:e_akshar/services/app_notification_service.dart';
 import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart';
 
 enum NoteType { debitNote, creditNote }
 
@@ -557,7 +558,7 @@ class DebitCreditNotePdfService {
       final activeAccountName = branding['name'] ?? 'Akshar Depo';
       final appNotificationKind = existingNoteId != null ? AppNotificationKind.updated : AppNotificationKind.created;
 
-      await AppNotificationService.instance.record(
+      if(!kDebugMode){ await AppNotificationService.instance.record(
         kind: appNotificationKind,
         title: '$noteTypeStr $noteNo ${existingNoteId != null ? 'updated' : 'created'}',
         body: '$noteTypeStr $noteNo was ${existingNoteId != null ? 'updated' : 'created'} successfully.',
@@ -575,7 +576,7 @@ class DebitCreditNotePdfService {
           'voucherId': docId,
         },
         accountName: activeAccountName,
-      );
+      );}
 
       if (context.mounted) {
         CustomSnackBar.show(

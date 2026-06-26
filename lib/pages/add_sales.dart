@@ -3047,14 +3047,15 @@ Widget _headerCell(String text) {
               if (voucherLogoImage != null)
                 Image(
                   image: voucherLogoImage!,
-                  width: isMobile ? 200 : 500,
-                  height: isMobile ? 40 : 40,
+                  width: isMobile ? 300 : 500,
+                  height: isMobile ? 20 : 40,
                   fit: BoxFit.fitHeight,
                 )
               else
-                SizedBox(width: isMobile ? 200 : 500, height: isMobile ? 40 : 40, child: Placeholder()),
+                SizedBox(width: isMobile ? 300 : 500, height: isMobile ? 20 : 40, child: Placeholder()),
             ],
           ),
+           SizedBox(height: isMobile ? 6 : 8),
           Container(
             padding: EdgeInsets.only(
               top: 4,

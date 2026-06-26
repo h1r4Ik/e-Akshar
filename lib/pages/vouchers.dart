@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
 import 'package:e_akshar/providers/account_provider.dart';
+import 'package:flutter/foundation.dart';
 // Ensure this is enabled
 
 class _ConfirmDeleteDialog extends StatefulWidget {
@@ -1001,7 +1002,7 @@ Future<void> _showVoucherActionMenu(
         // Delete from Firebase
         await _accountCollection(collection).doc(docId).delete();
         if(!kDebugMode){
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.deleted,
           title: '$accountName: ${voucherData['voucherType']} $voucherNo deleted',
           body: '$voucherNo was deleted permanently.',
@@ -1013,7 +1014,7 @@ Future<void> _showVoucherActionMenu(
             'voucherId': docId,
           },
         );
-        }
+        }}
         // Use a delayed callback to ensure overlay is ready
         if (mounted) {
           Future.delayed(const Duration(milliseconds: 100), () {
@@ -1063,7 +1064,7 @@ Future<void> _showVoucherActionMenu(
           .doc(docId)
           .update({'receiptStatus': newStatus});
       if(!kDebugMode){
-      await AppNotificationService.instance.record(
+      if(!kDebugMode){ await AppNotificationService.instance.record(
         kind: AppNotificationKind.updated,
         title: '$accountName: ${voucherData['voucherType']} ${voucherData['voucherNo']} marked as $newStatus',
         body: 'Voucher status changed to $newStatus.',
@@ -1075,7 +1076,7 @@ Future<void> _showVoucherActionMenu(
           'voucherId': docId,
         },
       );
-      }
+      }}
 
       if (mounted) {
         CustomSnackBar.show(

@@ -17,6 +17,7 @@ import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 
 class PdfGenerator {
   static const Map<String, String> _defaultBranding = {
@@ -405,7 +406,7 @@ class PdfGenerator {
               .doc(existingBillId)
               .update(billDataToSave);
           debugPrint("Voucher updated in Firestore");
-          await AppNotificationService.instance.record(
+          if(!kDebugMode){ await AppNotificationService.instance.record(
             kind: AppNotificationKind.updated,
             title: 'Bill ${billDataToSave['billNo'] ?? existingBillId} updated',
             body:
@@ -451,14 +452,14 @@ class PdfGenerator {
                 'products': products,
               },
             },
-          );
+          );}
         } else {
           //  CREATE MODE: Add new
           billDataToSave['createdAt'] = DateTime.now();
           final docRef = await billsCollection
               .add(billDataToSave);
           debugPrint("Voucher created in Firestore");
-          await AppNotificationService.instance.record(
+          if(!kDebugMode){ await AppNotificationService.instance.record(
             kind: AppNotificationKind.created,
             title: 'Bill ${billDataToSave['billNo'] ?? ''} created',
             body:
@@ -502,7 +503,7 @@ class PdfGenerator {
               },
             },
           );
-        }
+        }}
       } catch (e) {
         debugPrint(" Firestore error: $e");
         if (context.mounted) {

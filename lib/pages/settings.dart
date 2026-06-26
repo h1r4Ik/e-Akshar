@@ -8,6 +8,7 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:flutter/foundation.dart';
 class SettingsScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -41,10 +42,10 @@ class _SettingsState extends State<SettingsScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('speech_notifications_enabled', value);
     // Inform the notification service
-    await AppNotificationService.instance.setSpeechEnabled(value);
+     await AppNotificationService.instance.setSpeechEnabled(value);
     if (!mounted) return;
     setState(() => _speechEnabled = value);
-  }
+ }
 
   Future<void> _loadPasskeyPref() async {
     final prefs = await SharedPreferences.getInstance();

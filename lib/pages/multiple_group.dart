@@ -9,7 +9,7 @@ import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
-
+import 'package:flutter/foundation.dart';
 
 class MultipleGroup extends StatefulWidget {
   final String? initialGroupId;
@@ -1104,7 +1104,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
         await _accountCollection('groups')
             .doc(selectedGroupId)
             .update(groupData);
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.updated,
           title: 'Group updated',
           body: 'Group ${groupData['name']} was updated successfully.',
@@ -1118,7 +1118,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
             'changedField': changedGroupField.key,
             'newValue': changedGroupField.value,
           },
-        );
+        );}
         CustomSnackBar.show(
           context,
           message: 'Group Added Succesfully',
@@ -1147,7 +1147,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
           }
         }
 
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.created,
           title: 'Group created',
           body: 'Group ${groupData['name']} was created successfully.',
@@ -1161,7 +1161,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
             'primaryDetail': 'Parent group: ${groupData['parentGroup']?.toString().isNotEmpty == true ? groupData['parentGroup'] : 'None'}',
             'secondaryDetail': 'Type: ${groupData['type']?.toString().isNotEmpty == true ? groupData['type'] : 'Unknown'}',
           },
-        );
+        );}
 
         CustomSnackBar.show(
           context,
@@ -1170,14 +1170,14 @@ class _MultipleGroupState extends State<MultipleGroup> {
               : 'Group Added successfully!',
           type: SnackBarType.success,
         );
-      }
+      
 
       setState(() {
         rightPaneMode = RightPaneMode.empty;
         selectedGroupId = null;
         _loadedGroupData = null;
       });
-    } catch (e) {
+    }} catch (e) {
       CustomSnackBar.show(
         context,
         message: 'Error Saving Group: $e',
@@ -1238,7 +1238,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
         await _accountCollection('groups')
             .doc(groupId)
             .delete();
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.deleted,
           title: 'Group deleted',
           body: 'Group $groupId was deleted successfully.',
@@ -1249,7 +1249,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
             'entityName': groupId,
             'identifier': groupId,
           },
-        );
+        );}
         setState(() {
           rightPaneMode = RightPaneMode.empty;
           selectedGroupId = null;

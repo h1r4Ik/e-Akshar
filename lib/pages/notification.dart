@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:flutter/foundation.dart';
 
 class Notifications extends StatefulWidget {
   const Notifications({super.key});
@@ -175,16 +176,17 @@ class _Notificationtate extends State<Notifications> {
                         InkWell(
                           borderRadius: BorderRadius.circular(12),
                           onTap: () async {
-                            await AppNotificationService.instance
+                            if(!kDebugMode){ await AppNotificationService.instance
                                 .markAsRead(item.id);
                             if (item.payload != null) {
                               // ignore: use_build_context_synchronously
-                              await AppNotificationService.instance
+                              if(!kDebugMode){ await AppNotificationService.instance
                                   .openNotification(
                                 context,
                                 jsonEncode(item.payload),
                               );
                             }
+                          }}
                           },
                           child: Padding(
                             padding: const EdgeInsets.only(bottom: 4),

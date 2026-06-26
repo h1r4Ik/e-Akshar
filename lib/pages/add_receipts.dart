@@ -15,6 +15,7 @@ import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart';
 
 class AddReceipt extends StatefulWidget {
   final String? receiptId;
@@ -54,6 +55,7 @@ String _accountGstin = '';
   String _accountAddress = '';
   String _accountContactNo = '';
   String _accountPhone = '';
+  bool isView = false;
 
   String _accountId = _defaultAccountId;
   DocumentReference<Map<String, dynamic>> get _accountRef =>
@@ -164,6 +166,8 @@ String _accountGstin = '';
   String billAmount = '0';
   String billParty = '';
   double _ledgerOutstandingBalance = 0;
+  double _totalAllocated = 0.0;
+  double _advanceAmount = 0.0;
 
   bool get isEditMode => widget.receiptId != null;
 
@@ -241,14 +245,102 @@ String _accountGstin = '';
 
  String _formatUpdatedAt() {
   try {
-    final dt = DateTime.parse(updatedAt.toString());
-
-    return DateFormat('dd/MM/yyyy hh:mm a').format(dt);
-    // Example: 29/05/2026 03:45 PM
+    return DateFormat('dd/MM/yyyy hh:mm a').format(updatedAt.toDate());
   } catch (e) {
     return DateFormat('dd/MM/yyyy hh:mm a').format(DateTime.now());
   }
 }
+
+  void _autoAllocate() {
+    double paymentAmount = double.tryParse(_amountController.text) ?? 0.0;
+    double remaining = paymentAmount;
+    
+    // Reset all allocations
+    for (var bill in _pendingBills) {
+      bill['allocatedAmount'] = 0.0;
+    }
+
+    if (remaining <= 0) {
+      setState(() {
+        _totalAllocated = 0.0;
+        _advanceAmount = 0.0;
+      });
+      return;
+    }
+
+    // Pass 1: Exact match
+    bool exactMatchFound = false;
+    for (var bill in _pendingBills) {
+      double outstanding = (bill['outstanding'] as num).toDouble();
+      if ((outstanding - remaining).abs() < 0.01 && outstanding > 0) {
+        bill['allocatedAmount'] = remaining;
+        remaining = 0;
+        exactMatchFound = true;
+        break;
+      }
+    }
+
+    // Pass 2: FIFO (if no exact match)
+    if (!exactMatchFound) {
+      // Create a temporary list to sort by createdAt for strict FIFO
+      var sortedBills = List<Map<String, dynamic>>.from(_pendingBills);
+      sortedBills.sort((a, b) {
+        final aCreated = a['createdAt'] as Timestamp?;
+        final bCreated = b['createdAt'] as Timestamp?;
+        if (aCreated == null && bCreated == null) return 0;
+        if (aCreated == null) return 1;
+        if (bCreated == null) return -1;
+        return aCreated.compareTo(bCreated);
+      });
+
+      for (var bill in sortedBills) {
+        if (remaining <= 0) break;
+        double outstanding = (bill['outstanding'] as num).toDouble();
+        if (outstanding > 0) {
+          if (remaining >= outstanding) {
+            bill['allocatedAmount'] = outstanding;
+            remaining -= outstanding;
+          } else {
+            bill['allocatedAmount'] = remaining;
+            remaining = 0;
+          }
+        }
+      }
+      
+      // Update original _pendingBills with allocated amounts
+      for (var bill in _pendingBills) {
+        var match = sortedBills.firstWhere((sb) => sb['id'] == bill['id'], orElse: () => {});
+        if (match.isNotEmpty) {
+          bill['allocatedAmount'] = match['allocatedAmount'] ?? 0.0;
+        }
+      }
+    }
+
+    setState(() {
+      _totalAllocated = paymentAmount - remaining;
+      _advanceAmount = remaining;
+    });
+  }
+
+  void _onAllocationChanged(String billId, String value) {
+    double paymentAmount = double.tryParse(_amountController.text) ?? 0.0;
+    double newVal = double.tryParse(value) ?? 0.0;
+
+    double newTotal = 0.0;
+    for (var bill in _pendingBills) {
+      if (bill['id'] == billId) {
+        double outstanding = (bill['outstanding'] as num).toDouble();
+        if (newVal > outstanding) newVal = outstanding; // can't overpay a bill
+        bill['allocatedAmount'] = newVal;
+      }
+      newTotal += (bill['allocatedAmount'] as num?)?.toDouble() ?? 0.0;
+    }
+
+    setState(() {
+      _totalAllocated = newTotal;
+      _advanceAmount = paymentAmount > newTotal ? paymentAmount - newTotal : 0.0;
+    });
+  }
 
   Future<void> _selectUpdatedAt() async {
     final initial = updatedAt.toDate();
@@ -445,10 +537,27 @@ String _accountGstin = '';
         double paidAmount = 0;
         Timestamp? latestTransactionAt;
         for (var receiptDoc in receiptsSnapshot.docs) {
+          if (isEditMode && receiptDoc.id == widget.receiptId) {
+            continue; // Exclude the current receipt from outstanding calculations
+          }
           final receipt = receiptDoc.data();
-          if (receipt['billId']?.toString() == billDoc.id) {
-            paidAmount += _asDouble(receipt['amount']);
+          bool matched = false;
 
+          if (receipt.containsKey('allocations') && receipt['allocations'] is List) {
+            final allocations = receipt['allocations'] as List;
+            for (var alloc in allocations) {
+              if (alloc is Map && alloc['billId']?.toString() == billDoc.id) {
+                paidAmount += _asDouble(alloc['allocatedAmount']);
+                matched = true;
+              }
+            }
+          } else if (receipt['billId']?.toString() == billDoc.id) {
+            // Legacy format fallback
+            paidAmount += _asDouble(receipt['amount']);
+            matched = true;
+          }
+
+          if (matched) {
             final receiptUpdatedAt = receipt['updatedAt'];
             final receiptCreatedAt = receipt['createdAt'];
             final candidateTimestamp = receiptUpdatedAt is Timestamp
@@ -568,6 +677,16 @@ String _accountGstin = '';
       });
 
       setState(() {
+        if (isEditMode && widget.receiptData != null && widget.receiptData!['allocations'] is List) {
+          final savedAllocations = widget.receiptData!['allocations'] as List;
+          for (var bill in billsData) {
+            for (var savedAlloc in savedAllocations) {
+              if (savedAlloc is Map && savedAlloc['billId']?.toString() == bill['id']) {
+                bill['allocatedAmount'] = _asDouble(savedAlloc['allocatedAmount']);
+              }
+            }
+          }
+        }
         _pendingBills = billsData;
         _ledgerOutstandingBalance = totalOutstanding;
         _isLoadingBills = false;
@@ -597,6 +716,13 @@ String _accountGstin = '';
     _selectedReceiptMode = data['receiptMode'] ?? 'Cash';
     _selectedParentFolder = data['parentFolder'] ?? 'Uncategorized';
     _selectedBillId = data['billId'] ?? '';
+    
+    if (data['updatedAt'] != null) {
+      if (data['updatedAt'] is Timestamp) {
+        updatedAt = data['updatedAt'];
+        _updatedAtController.text = _formatUpdatedAt();
+      }
+    }
   }
 
   Future<void> _selectDate() async {
@@ -636,16 +762,33 @@ String _accountGstin = '';
     try {
       final amount = double.parse(_amountController.text);
       _syncUpdatedAtFromController();
-      String billRefNo = 'General Receipt (No Bill)';
-
-      if (_selectedBillId.isNotEmpty) {
-        final matchingBill =
-            _pendingBills.where((b) => b['id'] == _selectedBillId).toList();
-        if (matchingBill.isNotEmpty) {
-          billRefNo = matchingBill.first['billNo']?.toString() ?? 'N/A';
-          billAmount = matchingBill.first['amount']?.toString() ?? '0';
-          billParty = matchingBill.first['party']?.toString() ?? '';
+      
+      List<Map<String, dynamic>> allocations = [];
+      List<String> billRefNos = [];
+      
+      for (var bill in _pendingBills) {
+        double alloc = (bill['allocatedAmount'] as num?)?.toDouble() ?? 0.0;
+        if (alloc > 0) {
+          allocations.add({
+            'billId': bill['id'],
+            'billNo': bill['billNo'],
+            'allocatedAmount': alloc,
+            'billTotalAmount': bill['amount'],
+          });
+          billRefNos.add(bill['billNo']?.toString() ?? 'N/A');
+          billParty = bill['party']?.toString() ?? ''; // Take party from the last allocated bill
         }
+      }
+      
+      String billRefNo = allocations.isNotEmpty 
+          ? billRefNos.join(', ') 
+          : 'General Receipt (No Bill)';
+          
+      String? legacyBillId = allocations.length == 1 ? allocations.first['billId'] : null;
+      if (allocations.length == 1) {
+         billAmount = allocations.first['billTotalAmount']?.toString() ?? '0';
+      } else {
+         billAmount = '0';
       }
 
       final receiptData = {
@@ -660,8 +803,9 @@ String _accountGstin = '';
         'clientPin': _clientPinController.text,
         'clientState': _clientStateController.text,
         'clientCPS': _clientCPSController.text,
-        'billId': _selectedBillId.isEmpty ? null : _selectedBillId,
+        'billId': legacyBillId,
         'billRefNo': billRefNo,
+        'allocations': allocations,
         'amount': amount,
         'receiptMode': _selectedReceiptMode,
         'remarks': _remarksController.text,
@@ -677,7 +821,7 @@ String _accountGstin = '';
             .update(receiptData);
         receiptDocId = widget.receiptId!;
         if(!kDebugMode){
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.updated,
           title: '$accountName: Receipt ${receiptData['receiptNo']} updated',
           body: '$accountName: Receipt ${receiptData['receiptNo']} was updated successfully.',
@@ -695,13 +839,13 @@ String _accountGstin = '';
             'voucherId': receiptDocId,
           },
         );
-        }
+        }}
       } else {
         receiptData['createdAt'] = DateTime.now();
         final docRef = await _accountCollection('receipts').add(receiptData);
         receiptDocId = docRef.id;
         if(!kDebugMode){
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.created,
           title: '$accountName: Receipt ${receiptData['receiptNo']} created',
           body: '$accountName: Receipt ${receiptData['receiptNo']} was created successfully.',
@@ -719,7 +863,7 @@ String _accountGstin = '';
             'voucherId': receiptDocId,
           },
         );
-        }}
+        }}}
 
       // Generate + Upload PDF
       final pdfBytes = await ReceiptPdfService.generateReceiptReceipt(
@@ -978,34 +1122,19 @@ String _accountGstin = '';
                                 ),],),
                                      ),
                                  const SizedBox(height: 6),
-                             TextFormField(
-                                   style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                            _buildTextField(
                                   controller: _updatedAtController,
-                                  decoration: InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
-                            ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
-                            filled: true,
-                            suffixIcon: Icon(Iconsax.clock, size: 22, color: Theme.of(context).iconTheme.color
-                            ),
-                             focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.secondary,
-                          width: 0.5,
-                          )
-                      ),
-                            fillColor: Theme.of(context).cardColor,
-                          ),
-                                  onFieldSubmitted: (value) {
+                                  label: 'dd/MM/yyyy hh:mm a',
+                                  suffixIcon: IconButton(
+                                    icon: Icon(Iconsax.clock, size: 22, color: Theme.of(context).iconTheme.color),
+                                    onPressed: _selectUpdatedAt,
+                                  ),
+                                  onChanged: (value) {
                                     try {
-                                      final dt = DateFormat('dd/MM/yyyy')
-                                          .parseStrict(value);
-                                      setState(() {
-                                        updatedAt = Timestamp.fromDate(dt);
-                                      });
+                                      final dt = DateFormat('dd/MM/yyyy hh:mm a').parseStrict(value);
+                                      updatedAt = Timestamp.fromDate(dt);
                                     } catch (e) {
-                                      // ignore parse errors; keep previous value
+                                      // ignore parse errors; keep previous value or handle during save
                                     }
                                   },
                                 ),
@@ -1321,6 +1450,8 @@ String _accountGstin = '';
                                 ),
                             ],
                           ),
+                            if(_pendingBills.isNotEmpty)
+
                           const SizedBox(height: 16),
 
                           //  PENDING BILLS DROPDOWN
@@ -1335,12 +1466,14 @@ String _accountGstin = '';
                               innerPadding: 4,
                             ))
                           else ...[
+                            if(_pendingBills.isNotEmpty)
                             SizedBox(
                               child: Column(
                                 children: [
                                   Align(
                                     alignment: Alignment.centerLeft,
                                     child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       'Pending Bills',
@@ -1358,72 +1491,107 @@ String _accountGstin = '';
                                       fontSize: 14,
                                     ),
                                   ),
-                                ),],),
+                                ),
+
+                                GestureDetector(
+                                  onTap:() {
+                                    setState(() {
+                                      isView = !isView;
+                                    });
+                                  },
+                                  child:Row(
+                                    children:[
+                                      isView?Text('Close',style: TextStyle(
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                                      )): Text('View',style: TextStyle(
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                                      )),
+                                      const SizedBox(width: 3),
+                                      Icon(isView? Icons.keyboard_arrow_up: Icons.keyboard_arrow_down)
+                                      ]),)
+                                
+                                ],),
+
                                   ),
                                   const SizedBox(height: 6),
-                                  DropdownButtonFormField<String>(
-                              initialValue: _pendingBills.any((b) =>
-                                      (b['id']?.toString() ?? '') ==
-                                      _selectedBillId)
-                                  ? _selectedBillId
-                                  : '',
-                              borderRadius: BorderRadius.circular(25),
-                                
-                          decoration: InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                          
-                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
-                            ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
-                            filled: true,
-                             focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.secondary,
-                          width: 0.5,
-                        )
-                      ),
-                            fillColor: Theme.of(context).cardColor,
-                          ),  
-                              items: [
-                                DropdownMenuItem<String>(
-                                  value: '',
-                                  child: Text(
-                                      'General Receipt (No specific bill)',
-                                      style: TextStyle(fontSize: 14,color: Theme.of(context).textTheme.bodySmall?.color),
+                                  if (_pendingBills.isNotEmpty && isView)
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context).cardColor,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: Theme.of(context).secondaryHeaderColor),
                                       ),
-                                ),
-                                ..._pendingBills.map((bill) {
-                                  final billRefNo =
-                                      bill['billNo']?.toString() ?? 'N/A';
-                                  final date = bill['date']?.toString() ?? '';
-                                  final outstanding =
-                                      (bill['outstanding'] as num?)
-                                              ?.toDouble() ??
-                                          0;
-                                  final hasRecentActivity =
-                                      bill['hasRecentActivity'] == true;
-                                  final isSelectedClosed =
-                                      bill['isSelectedClosed'] == true;
-
-                                  return DropdownMenuItem<String>(
-                                    value: bill['id']?.toString() ?? '',
-                                    child: Text(
-                                      isSelectedClosed
-                                          ? '$billRefNo - $date | Outstanding:₹${outstanding.toStringAsFixed(2)}Clear'
-                                          : hasRecentActivity
-                                              ? '$billRefNo - $date | Outstanding ₹${outstanding.toStringAsFixed(2)} •'
-                                              : '$billRefNo - $date | Outstanding: ₹${outstanding.toStringAsFixed(2)}',
-                                      style: TextStyle(fontSize: 12,color: Theme.of(context).textTheme.bodySmall?.color),
+                                      child: Column(
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.all(8.0),
+                                            child: Row(
+                                              children: [
+                                                Expanded(flex: 3, child: Text('Bill Details', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.onSurface))),
+                                                Expanded(flex: 2, child: Text('Outstanding', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.onSurface))),
+                                                Expanded(flex: 2, child: Text('Allocated', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.onSurface))),
+                                              ],
+                                            ),
+                                          ),
+                                          Divider(height: 1),
+                                          ..._pendingBills.map((bill) {
+                                            final billRefNo = bill['billNo']?.toString() ?? 'N/A';
+                                            final date = bill['date']?.toString() ?? '';
+                                            final originalOutstanding = (bill['outstanding'] as num?)?.toDouble() ?? 0;
+                                            final allocated = (bill['allocatedAmount'] as num?)?.toDouble() ?? 0.0;
+                                            final remainingOutstanding = originalOutstanding - allocated;
+                                            
+                                            return Padding(
+                                              padding: const EdgeInsets.all(8.0),
+                                              child: Row(
+                                                children: [
+                                                  Expanded(flex: 3, child: Text('$billRefNo\n$date', style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface))),
+                                                  Expanded(flex: 2, child: Text('₹${remainingOutstanding.toStringAsFixed(2)}', style: TextStyle(fontSize: 13, color: remainingOutstanding == 0 ? Colors.green : Theme.of(context).colorScheme.onSurface))),
+                                                  Expanded(
+                                                    flex: 2, 
+                                                    child: TextFormField(
+                                                      // Use initialValue so it updates correctly when state changes
+                                                      key: Key('${bill['id']}_$allocated'), 
+                                                      initialValue: allocated > 0 ? allocated.toStringAsFixed(2) : '',
+                                                      keyboardType: TextInputType.number,
+                                                      style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurface),
+                                                      decoration: InputDecoration(
+                                                        isDense: true,
+                                                        contentPadding: EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                                                        border: OutlineInputBorder(borderSide: BorderSide(color: Theme.of(context).secondaryHeaderColor)),
+                                                        enabledBorder: OutlineInputBorder(borderSide: BorderSide(color: Theme.of(context).secondaryHeaderColor)),
+                                                      ),
+                                                      onChanged: (val) {
+                                                        _onAllocationChanged(bill['id']?.toString() ?? '', val);
+                                                      },
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                          }).toList(),
+                                          Divider(height: 1),
+                                          Padding(
+                                            padding: const EdgeInsets.all(8.0),
+                                            child: Row(
+                                              children: [
+                                                Expanded(flex: 5, child: Text('Total Allocated:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.onSurface), textAlign: TextAlign.right)),
+                                                Expanded(flex: 2, child: Padding(padding: EdgeInsets.only(left: 8), child: Text('₹${_totalAllocated.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.onSurface)))),
+                                              ],
+                                            ),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.all(8.0),
+                                            child: Row(
+                                              children: [
+                                                Expanded(flex: 5, child: Text('Advance (Unallocated):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.onSurface), textAlign: TextAlign.right)),
+                                                Expanded(flex: 2, child: Padding(padding: EdgeInsets.only(left: 8), child: Text('₹${_advanceAmount.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.green)))),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  );
-                                }),
-                              ],
-                              onChanged: (value) {
-                                setState(() {
-                                  _selectedBillId = value ?? '';
-                                });
-                              },
-                            ),
                                   if (_pendingBills.isEmpty)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 8),
@@ -1485,6 +1653,7 @@ String _accountGstin = '';
                             label: 'Amount Received',
                             prefixText: '₹ ',
                             keyboardType: TextInputType.number,
+                            onChanged: (val) => _autoAllocate(),
                             validator: (v) {
                               if (v?.isEmpty ?? true) return 'Enter amount';
                               if (double.tryParse(v!) == null) {
@@ -1690,6 +1859,7 @@ String _accountGstin = '';
     int maxLines = 1,
     FocusNode? focusNode,
     VoidCallback? onTap,
+    void Function(String)? onChanged,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
@@ -1700,6 +1870,7 @@ String _accountGstin = '';
       maxLines: maxLines,
       focusNode: focusNode,
       onTap: onTap,
+      onChanged: onChanged,
        decoration: InputDecoration(
           hintText: label,
         prefixText: prefixText,

@@ -11,6 +11,7 @@ import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
 
 class MultipleLedgerScreen extends StatefulWidget {
   final String? initialLedgerId;
@@ -531,10 +532,12 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
                 flex: 2,
                 child: Container(decoration: BoxDecoration(
                            color: Theme.of(context).scaffoldBackgroundColor,
- border: Border(right: BorderSide(
-                  color: Theme.of(context).dividerColor.withAlpha(100),
-                  width: 2,
-                ),),),
+border: isMobile?  Border():Border(
+                      right: BorderSide(
+                        color: Theme.of(context).dividerColor.withAlpha(100),
+                        width: 2,
+                      ),
+                    ),),
                   child: Column(
                     children: [
                       // Ledger Header
@@ -978,7 +981,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
             await _accountCollection('ledgers')
             .doc(selectedLedgerId)
             .update(ledgerData);
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.updated,
           title: 'Ledger updated',
           body: '${ledgerData['name']} was updated successfully.',
@@ -993,7 +996,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
             'changedField': changedField.key,
             'newValue': changedField.value,
           },
-        );
+        );}
         CustomSnackBar.show(
           context,
           message: 'Ledger Updated Suceessfully',
@@ -1002,7 +1005,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
         return;
       } else {
         final docRef = await _accountCollection('ledgers').add(ledgerData);
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.created,
           title: 'Ledger created',
           body: '${ledgerData['name']} was created successfully.',
@@ -1017,7 +1020,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
             'primaryDetail': ledgerData['parentFolder']?.toString() ?? '',
             'secondaryDetail': ledgerData['contact']?.toString() ?? '',
           },
-        );
+        );}
         CustomSnackBar.show(
           context,
           message: 'Ledger added successfully',
@@ -1308,12 +1311,12 @@ return Container(
         await _accountCollection('ledgers')
             .doc(ledgerId)
             .delete();
-        await AppNotificationService.instance.record(
+        if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.deleted,
           title: 'Ledger deleted',
           body: 'A ledger was deleted successfully.',
           source: 'Ledger Management',
-        );
+        );}
         setState(() {
           rightPaneMode = RightPaneMode.empty;
           selectedLedgerId = null;
