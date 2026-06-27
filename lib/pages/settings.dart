@@ -335,6 +335,35 @@ class _SettingsState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
+                decoration: BoxDecoration(
+                 
+                   border: Border(bottom: BorderSide(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),),
+          ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Check for Updates',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.color),
+                      ),),
+                    IconButton(
+                      icon: const Icon(Icons.update),
+                      onPressed: _checkForUpdates,
+                    ),  
+            ],),),
              
             ],
           ),
