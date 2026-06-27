@@ -364,6 +364,7 @@ class _SettingsState extends State<SettingsScreen> {
                       onPressed: _checkForUpdates,
                     ),  
             ],),),
+            
              
             ],
           ),
