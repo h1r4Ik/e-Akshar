@@ -47,6 +47,8 @@ class _PurchaseVoucherScreenState extends State<PurchaseVoucherScreen> {
    bool _isEditing = false;
   String? _purchaseId;
   String accountName = '';
+  bool isView = false;
+
   static const String _defaultAccountId = 'akshar_depo';
 
   String _accountId = _defaultAccountId;
@@ -151,7 +153,7 @@ Future<void> _loadAndEditPurchase() async {
 
   Future<void> _loadLedgers() async {
     try {
-      final snapshot = await _accountCollection('ledgers').get();
+      final snapshot = await _accountCollection('ledgers').where('parentFolder', isEqualTo: 'Sundry Creditors').get();
       setState(() {
         ledgers = snapshot.docs.map((doc) {
           final data = doc.data();
@@ -209,6 +211,8 @@ Future<void> _loadAndEditPurchase() async {
       await _selectedFile!.copy(_previewPath!);
       
       setState(() => _showPreview = true);
+  setState(() => _isUploading = true);
+
     }
   }
 
@@ -223,7 +227,6 @@ Future<void> _savePurchase() async {
     return;
   }
 
-  setState(() => _isUploading = true);
 
   try {
     final Map<String, dynamic> purchaseData = {
@@ -280,7 +283,7 @@ Future<void> _savePurchase() async {
                                   message: 'Purchase Voucher Updated Successfully',
                                   type: SnackBarType.success,
                                 );
-      }
+      }}
     else {
       // Create new
       final docRef = await _accountCollection('purchases').add(purchaseData);
@@ -309,7 +312,7 @@ Future<void> _savePurchase() async {
                                   type: SnackBarType.success,
                                 );
       }
-    }
+    
 
     // Optionally navigate back if you are on a page that opens this form
     if (mounted) {
@@ -341,10 +344,6 @@ Future<void> _savePurchase() async {
                                   message: 'Error: $e',
                                   type: SnackBarType.error,
                                 );
-    }
-  } finally {
-    if (mounted) {
-      setState(() => _isUploading = false);
     }
   }
 }
@@ -852,7 +851,7 @@ Future<void> _savePurchase() async {
                         ),
                         const SizedBox(width: 12),
                         GestureDetector(
-                          onTap: _isUploading ? null : _savePurchase,
+                          onTap:  _savePurchase,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 50,vertical: 10),
                             decoration:  BoxDecoration(

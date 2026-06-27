@@ -113,6 +113,7 @@ class _AddPaymentState extends State<AddPayment>
   String? _paymentScreenshotUrl;
   String accountName = '';
   bool get isEditMode => widget.paymentId != null;
+  bool isView = false;
 
   double _asDouble(dynamic value) {
     if (value == null) return 0.0;
@@ -358,8 +359,7 @@ String _formatUpdatedAt() {
 
   Future<void> _loadLedgers() async {
     try {
-      final snapshot =
-          await _accountCollection('ledgers').get();
+           final snapshot = await _accountCollection('ledgers').where('parentFolder', isEqualTo: 'Sundry Creditors').get();
 
       setState(() {
         _ledgers = snapshot.docs.map((doc) {
@@ -1198,7 +1198,7 @@ String _formatUpdatedAt() {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .onSurface,
-                                      fontSize: 13,
+                                      fontSize: 15,
                                     ),
                                     dropdownSearchDecoration: InputDecoration(
                                       contentPadding: const EdgeInsets.symmetric(
@@ -1250,7 +1250,7 @@ String _formatUpdatedAt() {
                                         color: Theme.of(context)
                                             .colorScheme
                                             .onSurface,
-                                        fontSize: 13,
+                                        fontSize: 15,
                                       ),
                                       decoration: InputDecoration(
                                         hintText: 'Search ledger',
@@ -1268,6 +1268,7 @@ String _formatUpdatedAt() {
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .onSurface,
+                                                fontSize: 15,
                                           ),
                                         ),
                                       );
@@ -1425,6 +1426,7 @@ String _formatUpdatedAt() {
                                 ),
                             ],
                           ),
+                          if( _pendingBills.isNotEmpty)
                           const SizedBox(height: 16),
 
                           //  PENDING BILLS DROPDOWN
@@ -1449,26 +1451,56 @@ String _formatUpdatedAt() {
                               ],
                             )
                           else ...[
+                            if( _pendingBills.isNotEmpty)
                             SizedBox(
                               child: Column(
                                 children: [
                                   Align(
                                     alignment: Alignment.centerLeft,
-                                    child: Text(
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
                                       'Pending Purchases',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            color: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.color,
-                                          ),
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                      ),
+                                ),
+                                  const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    '*',
+                                    style: TextStyle(
+                                      color:
+                                          Theme.of(context).colorScheme.error,
+                                      fontSize: 14,
                                     ),
                                   ),
+                                ),
+
+                                GestureDetector(
+                                  onTap:() {
+                                    setState(() {
+                                      isView = !isView;
+                                    });
+                                  },
+                                  child:Row(
+                                    children:[
+                                      isView?Text('Close',style: TextStyle(
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                                      )): Text('View',style: TextStyle(
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                                      )),
+                                      const SizedBox(width: 3),
+                                      Icon(isView? Icons.keyboard_arrow_up: Icons.keyboard_arrow_down)
+                                      ]),)
+                                
+                                ],),
+
+                                  ),
                                   const SizedBox(height: 6),
-                                  if (_pendingBills.isNotEmpty)
+                                   const SizedBox(height: 6),
+                                  if (_pendingBills.isNotEmpty && isView)
                                     Container(
                                       decoration: BoxDecoration(
                                         color: Theme.of(context).cardColor,

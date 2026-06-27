@@ -296,7 +296,10 @@ class _SettingsState extends State<SettingsScreen> {
 
                 padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
                 decoration: BoxDecoration(
-                 
+                   
+                   border: Border(bottom: BorderSide(
+            color: Theme.of(context).dividerColor.withOpacity(0.1),),
+          ),
            
                 ),
                 child: Row(
@@ -335,14 +338,13 @@ class _SettingsState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-
+              GestureDetector(
+                onTap: _checkForUpdates,
+                child:
               Container(
                 padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
                 decoration: BoxDecoration(
-                 
-                   border: Border(bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withOpacity(0.1),),
-          ),
+               
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -363,7 +365,7 @@ class _SettingsState extends State<SettingsScreen> {
                       icon: const Icon(Icons.update),
                       onPressed: _checkForUpdates,
                     ),  
-            ],),),
+            ],),),),
             
              
             ],
