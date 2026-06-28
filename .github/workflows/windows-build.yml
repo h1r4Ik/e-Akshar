@@ -78,7 +78,7 @@ jobs:
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Build Android APK
-        run: flutter build apk --release -v
+        run: flutter build apk --release
 
 
       - name: Prepare APK
