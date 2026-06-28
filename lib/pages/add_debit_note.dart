@@ -68,6 +68,7 @@ class AddDebitNote extends StatefulWidget {
 
 class _AddDebitNoteState extends State<AddDebitNote> {
   final _formKey = GlobalKey<FormState>();
+  final _productsScrollController = ScrollController();
   final _dbNoteNoController = TextEditingController();
   final _dateController = TextEditingController();
   final _billRefController = TextEditingController();
@@ -743,6 +744,7 @@ class _AddDebitNoteState extends State<AddDebitNote> {
     _roundoffController.dispose();
     _grandTotalController.dispose();
 
+    _productsScrollController.dispose();
     for (final p in products) {
       p.dispose();
     }
@@ -1039,20 +1041,25 @@ class _AddDebitNoteState extends State<AddDebitNote> {
 
               SizedBox(
                 height: 380, // Approximate height for the product card
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: products.length,
-                  itemBuilder: (context, index) =>
-                    Container(
-                      width: 360, // Fixed width for each card
-                      margin: const EdgeInsets.only(right: 20),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(10),
+                child: Scrollbar(
+                  controller: _productsScrollController,
+                  thumbVisibility: true,
+                  child: ListView.builder(
+                    controller: _productsScrollController,
+                    scrollDirection: Axis.horizontal,
+                    itemCount: products.length,
+                    itemBuilder: (context, index) =>
+                      Container(
+                        width: 360, // Fixed width for each card
+                        margin: const EdgeInsets.only(right: 20),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: _buildProductRow(products[index], index),
                       ),
-                      child: _buildProductRow(products[index], index),
-                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 24),

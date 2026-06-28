@@ -1231,6 +1231,8 @@ Future<void> _showVoucherActionMenu(
         body: Stack(
           children: [
             Container(
+              margin:   showTotal && selectedVoucherType == 'All' ? isMobile ? const EdgeInsets.only(top: 0) : const EdgeInsets.only(top: 340) : _showVoucherSearch && selectedVoucherType != 'All' ? isMobile ? const EdgeInsets.only(top: 0) : const EdgeInsets.only(top:130) : isMobile ? const EdgeInsets.only(top: 0) : const EdgeInsets.only(top: 130),
+
                 decoration: BoxDecoration(
                     // borderRadius: isMobile
                     //     ? BorderRadius.circular(15)
@@ -1357,7 +1359,7 @@ Future<void> _showVoucherActionMenu(
 
  Widget _buildBillsList() {
   final ScrollController localScrollController = ScrollController();
-
+  final isMobile = MediaQuery.of(context).size.width <= 800;
   return ClipRRect(
     child: Container(
       child: StreamBuilder<List<QuerySnapshot>>(
@@ -1407,7 +1409,7 @@ Future<void> _showVoucherActionMenu(
           return Stack(
             children: [
               ListView.builder(
-                padding: showTotal && selectedVoucherType == 'All' ? const EdgeInsets.only(top: 340) : _showVoucherSearch && selectedVoucherType != 'All' ? const EdgeInsets.only(top: 130) : const EdgeInsets.only(top: 130),
+                padding: showTotal && selectedVoucherType == 'All' ? isMobile ? const EdgeInsets.only(top: 340) : const EdgeInsets.only(top: 0) : _showVoucherSearch && selectedVoucherType != 'All' ? isMobile ? const EdgeInsets.only(top: 130) : const EdgeInsets.only(top: 0) : isMobile ? const EdgeInsets.only(top: 130) : const EdgeInsets.only(top: 0),
                 controller: localScrollController,
                 itemCount: filtered.length,
                 itemBuilder: (context, index) {

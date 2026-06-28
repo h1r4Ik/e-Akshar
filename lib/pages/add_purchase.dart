@@ -376,11 +376,7 @@ Future<void> _savePurchase() async {
     final isMobile = MediaQuery.of(context).size.width <= 600;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: !isMobile? AppBar(
-        title: const Text('New Purchase Voucher', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        elevation: 0,
-      ):null,
+     
       body: Stack(
         children: [
           SingleChildScrollView(
@@ -819,82 +815,103 @@ Future<void> _savePurchase() async {
             ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child:ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                  child: Row(
+       bottomNavigationBar: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
+                         Expanded(flex:2,child:
                         GestureDetector(
                           onTap: _pickPdf,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 60, vertical: 10),
-                            decoration:  BoxDecoration(
-                              color: Theme.of(context).colorScheme.secondary.withAlpha(60),
 
-                              border: Border.all(width: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                              borderRadius: BorderRadius.circular(10),
-                              
+                            padding: const EdgeInsets.symmetric(
+                              horizontal:50,vertical: 10,
                             ),
-                            child: Text(
+                            decoration: BoxDecoration(
+                                                            color: Theme.of(context).colorScheme.secondary.withAlpha(60),
+
+                              border: Border.all(
+                                width: 1,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withOpacity(0.6),
+                              ),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: 
+                          Text(
                               'Attach',
                               style: TextStyle(
                                 fontSize: 15,
-                                color: Theme.of(context).colorScheme.onSurface,
+                                color:
+                                    Theme.of(context).colorScheme.onSurface,
+                                
                               ),
+                              textAlign: TextAlign.center,
                             ),
-                          ),
+                          
                         ),
+                        ),
+                         ),
                         const SizedBox(width: 12),
+                        Expanded(flex:2,child:
                         GestureDetector(
-                          onTap:  _savePurchase,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 50,vertical: 10),
-                            decoration:  BoxDecoration(
+                          onTap: () {
+                          
+                            _savePurchase();
+                          },
+                         child: Container(
+                                  
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
                               color: Theme.of(context).colorScheme.secondary.withAlpha(60),
 
-                              border: Border.all(width: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-                              borderRadius: BorderRadius.circular(10),
-                              
-                            ),
-                            child: 
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (_isUploading)
-                                SizedBox(
-                                  width: 90,
-                                  height: 8,
-                                  child: JumpingDots(
-                                    color: Theme.of(context).colorScheme.onSurface,
-                                    numberOfDots: 3,
-                                    innerPadding: 0.7,
+                                    border: Border.all(
+                                      width:1,
+                                   color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withOpacity(0.6), ),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
-                                )
-                              else
-                                Text(
-                                  'Generate',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    color: Theme.of(context).colorScheme.onSurface,
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.center,
+                                    children: [
+                                      
+                                       Text(
+                                          'Generate',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface,
+                                            fontWeight:  FontWeight.normal,
+                                          ),
+                                        ),
+                                      
+                                    ],
                                   ),
                                 ),
-                            ],
+                              ),
+                            
                           ),
-                        ),
-                        ),
-                      ],
+                        ],),),
+                      
                     ),
                   ),
                 ),
-              ),
-            ),
-          
+              )   ;
       
-    );
+    
   }
 }

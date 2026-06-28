@@ -468,7 +468,6 @@ class _AccountBookState extends State<AccountBook> {
                    left: 0,
                   child:    
                     ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
                         child: BackdropFilter(
                           filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
                child: Container(

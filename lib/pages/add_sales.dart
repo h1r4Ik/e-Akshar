@@ -22,6 +22,7 @@ import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
 
 
 
@@ -31,7 +32,10 @@ class ApiKeyManager {
   ApiKeyManager._internal();
 
   final List<String> _apiKeys = [
-   dotenv.env['GEMINI_API_KEY_1'] ?? '',
+    dotenv.env['GEMINI_API_KEY_4'] ?? '',
+    dotenv.env['GEMINI_API_KEY_5'] ?? '',
+    dotenv.env['GEMINI_API_KEY_6'] ?? '',
+    dotenv.env['GEMINI_API_KEY_1'] ?? '',
     dotenv.env['GEMINI_API_KEY_2'] ?? '',
     dotenv.env['GEMINI_API_KEY_3'] ?? '',
   ];
@@ -4676,18 +4680,27 @@ final int emptyRows =
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: 
-                          Text(
+                            !_isProcessingPdf? Text(
                               'Import',
                               style: TextStyle(
                                 fontSize: 15,
-                              
                                 color:
                                     Theme.of(context).colorScheme.onSurface,
                                 
                               ),
                               textAlign: TextAlign.center,
                             
+                            ): SizedBox(
+                              height: 8,
+                              child: JumpingDotsLoader(
+                                primaryColor: Theme.of(context).colorScheme.primary,
+                                secondaryColor: Theme.of(context).colorScheme.secondary,
+                                dotSize: 8,
+                                spacing: 5,
+                                duration: const Duration(milliseconds: 900),
+                              ),
                             ),
+                         
                           
                         ),
                         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:e_akshar/services/update_service.dart';
 import 'package:e_akshar/widget/jumping_dots_loader.dart';
+import 'package:e_akshar/widget/snackbar.dart';
 
 /// Dialog widget for displaying and handling update notifications
 class UpdateDialog extends StatefulWidget {
@@ -31,9 +32,11 @@ class _UpdateDialogState extends State<UpdateDialog> {
 
       if (filePath == null) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Download failed. Please try again.')),
-          );
+          CustomSnackBar.show(
+          context,
+          message: 'Download failed, Please Try again!',
+          type: SnackBarType.error,
+         );
         }
         setState(() => _isDownloading = false);
         return;
@@ -84,11 +87,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                 '${(_downloadProgress * 100).toStringAsFixed(0)}%',
                 style: const TextStyle(fontSize: 12),
               ),
-            ] else
-              Text(
-                widget.updateInfo.releaseNotes,
-                style: const TextStyle(fontSize: 13),
-              ),
+            ] 
           ],
         ),
       ),

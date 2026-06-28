@@ -152,6 +152,7 @@ class _AddVoucherState extends State<AddVoucher>
           foregroundColor: Theme.of(context).scaffoldBackgroundColor,
           actions: [
             //  Voucher type dropdown in app bar
+            if(!isMobile)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: DropdownButton<String>(

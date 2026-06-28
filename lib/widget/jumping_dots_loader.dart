@@ -11,9 +11,9 @@ class JumpingDotsLoader extends StatefulWidget {
 
   const JumpingDotsLoader({
     super.key,
-    this.primaryColor = const Color(0xFF3B82F6),
-    this.secondaryColor = const Color(0xFFF59E0B),
-    this.dotSize = 10,
+    this.primaryColor = const Color(0xFF006fc0),
+    this.secondaryColor = const Color.fromARGB(255, 141, 222, 251),
+    this.dotSize = 12,
     this.spacing = 8,
     this.duration = const Duration(milliseconds: 900),
   });
