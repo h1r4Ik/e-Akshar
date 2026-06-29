@@ -38,6 +38,7 @@ class ApiKeyManager {
     dotenv.env['GEMINI_API_KEY_1'] ?? '',
     dotenv.env['GEMINI_API_KEY_2'] ?? '',
     dotenv.env['GEMINI_API_KEY_3'] ?? '',
+    dotenv.env['VISION_API_KEY_1'] ?? '',
   ];
   int _currentIndex = 0;
   final Set<int> _exhaustedIndices = <int>{};
@@ -295,7 +296,7 @@ class _AddBillsState extends State<AddBills> {
                 },
               }),
             )
-            .timeout(const Duration(seconds: 60));
+            .timeout(const Duration(seconds: 180));
 
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
@@ -323,7 +324,7 @@ class _AddBillsState extends State<AddBills> {
         if (response.statusCode == 429) {
           ApiKeyManager().markExhausted(apiKey);
           ModelManager().markExhausted(model);
-          await Future.delayed(const Duration(seconds: 2));
+          await Future.delayed(const Duration(seconds: 10));
           lastError = '429 quota exceeded';
           continue;
         }
@@ -1324,7 +1325,7 @@ _demoController = TextEditingController();
         setState(() => _isProcessingPdf = false);
 
         if (mounted) {
-          Future.delayed(Duration(milliseconds: 1500), () {});
+          Future.delayed(Duration(milliseconds: 2000), () {});
         }
       } else {
         setState(() => _isProcessingPdf = false);
@@ -1530,7 +1531,7 @@ _demoController = TextEditingController();
       setState(() => _isProcessingPdf = false);
 
       if (mounted) {
-        Future.delayed(const Duration(milliseconds: 1500), () {});
+        Future.delayed(const Duration(milliseconds: 2000), () {});
       }
 
       // Cleanup temp files
@@ -1824,7 +1825,7 @@ _demoController = TextEditingController();
   Future<String> _ocrWithTesseract(File imageFile) async {
     try {
       debugPrint('🖥️ Attempting Tesseract OCR...');
-      final result = await Process.run('tesseract', [imageFile.path, 'stdout', '-l', 'eng']).timeout(const Duration(seconds: 30));
+      final result = await Process.run('tesseract', [imageFile.path, 'stdout', '-l', 'eng']).timeout(const Duration(seconds: 90));
       if (result.exitCode == 0) {
         final text = result.stdout.toString().trim();
         if (text.isNotEmpty) {
@@ -1869,14 +1870,16 @@ $text'''
                 }
               ],
             }),
-          ).timeout(const Duration(seconds: 30));
+          ).timeout(const Duration(seconds: 90));
 
           if (response.statusCode == 200) {
             final data = jsonDecode(response.body);
-            String text = data['candidates'][0]['content']['parts'][0]['text']
-                .replaceAll('```json', '')
-                .replaceAll('```', '')
-                .trim();
+            String rawText = data['candidates'][0]['content']['parts'][0]['text'];
+            final jsonMatch = RegExp(r'\{[\s\S]*\}').firstMatch(rawText);
+            if (jsonMatch == null) {
+              throw FormatException('No JSON object found in response');
+            }
+            String text = jsonMatch.group(0)!;
 
             final result = jsonDecode(text);
             return {
@@ -1997,15 +2000,16 @@ $pdfText'''
             continue;
           }
           
-          String text = data['candidates'][0]['content']['parts'][0]['text']
-              .replaceAll('```json', '')
-              .replaceAll('```', '')
-              .trim();
+          String rawText = data['candidates'][0]['content']['parts'][0]['text'];
+          final jsonMatch = RegExp(r'\{[\s\S]*\}').firstMatch(rawText);
+          if (jsonMatch == null) {
+            throw FormatException('No JSON object found in response');
+          }
+          String text = jsonMatch.group(0)!;
 
           debugPrint('📝 Gemini response text: ${text.substring(0, math.min(200, text.length))}...');
           
           aiResult = jsonDecode(text);
-          final Map<String, dynamic> json = jsonDecode(text);
           ApiKeyManager().resetExhausted();
           debugPrint('✅ Successfully parsed Gemini response');
           break; // Success, exit retry loop
@@ -2105,7 +2109,10 @@ $pdfText'''
 
         for (var p in jsonProducts) {
           final description = (p['description'] ?? '').toString().trim();
-          final qty = int.tryParse(p['qty'] ?? '0').toString().trim();
+          // Convert to string first to safely handle both numeric and string values from Gemini
+          final qtyRaw = (p['qty'] ?? '0').toString().trim();
+          // Keep the raw numeric representation if it is a valid int/double, otherwise default to '0'
+          final qty = double.tryParse(qtyRaw) != null ? qtyRaw : '0';
           final rate = (p['rate'] ?? '0').toString().trim();
           final discountInt = (p['discountInt'] ?? '0').toString().trim();
 

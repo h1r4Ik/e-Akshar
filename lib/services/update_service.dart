@@ -206,17 +206,19 @@ class UpdateService {
               '⚠️ No APK found. Available assets: ${assets.map((a) => a['name']).toList()}');
         }
       } else if (Platform.isWindows) {
-        debugPrint('🪟 Looking for Windows installer (ZIP)...');
+        debugPrint('🪟 Looking for Windows installer (ZIP or EXE)...');
         try {
-          // Look for ZIP file containing "windows" in the name
-          final zipAsset = assets.firstWhere((a) =>
-              a['name'].toString().toLowerCase().contains('windows') &&
-              a['name'].toString().toLowerCase().endsWith('.zip'));
-          downloadUrl = zipAsset['url'];
-          debugPrint('✅ Found Windows ZIP: ${zipAsset['name']} (asset_id=${zipAsset['id']})');
+          // Look for ZIP or EXE file containing "windows" in the name
+          final winAsset = assets.firstWhere((a) {
+            final name = a['name'].toString().toLowerCase();
+            return name.contains('windows') &&
+                (name.endsWith('.zip') || name.endsWith('.exe'));
+          });
+          downloadUrl = winAsset['url'];
+          debugPrint('✅ Found Windows asset: ${winAsset['name']} (asset_id=${winAsset['id']})');
         } catch (e) {
           debugPrint(
-              '⚠️ No Windows ZIP found. Available assets: ${assets.map((a) => a['name']).toList()}');
+              '⚠️ No Windows ZIP or EXE found. Available assets: ${assets.map((a) => a['name']).toList()}');
         }
       } else {
         debugPrint('⚠️ Unsupported platform: ${Platform.operatingSystem}');
@@ -241,12 +243,26 @@ class UpdateService {
       final filePath = '${dir.path}/$fileName';
       final file = File(filePath);
 
-      final request = http.Request('GET', Uri.parse(downloadUrl));
-      request.headers['Authorization'] = 'token $githubToken';
-      request.headers['Accept'] = 'application/octet-stream';
-      request.headers['X-GitHub-Api-Version'] = '2022-11-28';
+      final request = http.Request('GET', Uri.parse(downloadUrl))
+        ..headers['Authorization'] = 'token $githubToken'
+        ..headers['Accept'] = 'application/octet-stream'
+        ..headers['X-GitHub-Api-Version'] = '2022-11-28'
+        ..followRedirects = false;
+
       client = http.Client();
-      final response = await client.send(request);
+      var response = await client.send(request);
+
+      // Handle redirect manually to avoid leaking the Authorization header to AWS S3,
+      // which causes S3 to return a 400/403 error.
+      if (response.statusCode >= 300 && response.statusCode < 400) {
+        final redirectUrl = response.headers['location'];
+        if (redirectUrl != null) {
+          debugPrint('🔄 Manual redirect to S3 URL: $redirectUrl');
+          final redirectRequest = http.Request('GET', Uri.parse(redirectUrl))
+            ..followRedirects = true;
+          response = await client.send(redirectRequest);
+        }
+      }
 
       if (response.statusCode != 200) {
         throw Exception(
