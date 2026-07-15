@@ -53,6 +53,7 @@ pubspec.yaml
 pubspec.lock
 
 .env
+functions/
 /linux/
 /windows/flutter/
 

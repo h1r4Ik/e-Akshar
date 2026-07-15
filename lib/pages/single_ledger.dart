@@ -571,15 +571,15 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                         decoration: BoxDecoration(
                           color: Theme.of(context)
                               .scaffoldBackgroundColor
-                              .withOpacity(0.35),
+                              .withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                               color: Theme.of(context)
                                   .scaffoldBackgroundColor
-                                  .withOpacity(0.2)),
+                                  .withValues(alpha: 0.2)),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.08),
+                              color: Colors.black.withValues(alpha: 0.08),
                               blurRadius: 16,
                               offset: Offset(0, 4),
                             ),
@@ -1015,13 +1015,13 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                       filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.35),
+                          color: Colors.white.withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(10),
                           border:
-                              Border.all(color: Colors.white.withOpacity(0.2)),
+                              Border.all(color: Colors.white.withValues(alpha: 0.2)),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.08),
+                              color: Colors.black.withValues(alpha: 0.08),
                               blurRadius: 16,
                               offset: Offset(0, 4),
                             ),

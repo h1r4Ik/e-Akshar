@@ -1,3 +1,4 @@
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
@@ -5,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart'; //
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -22,7 +22,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
 import 'dart:async';
 import 'package:e_akshar/providers/account_provider.dart';
-import 'package:flutter/foundation.dart';
 // Ensure this is enabled
 
 class _ConfirmDeleteDialog extends StatefulWidget {
@@ -652,6 +651,7 @@ Future<void> _showVoucherActionMenu(
         collection,
         voucher,
       );
+
       break;
   }
 }
@@ -1001,6 +1001,14 @@ Future<void> _showVoucherActionMenu(
 
         // Delete from Firebase
         await _accountCollection(collection).doc(docId).delete();
+        final pdfUrl = voucherData['url']?.toString() ?? voucherData['pdfUrl']?.toString() ?? '';
+        if (pdfUrl.isNotEmpty) {
+          try {
+            await FirebaseStorage.instance.refFromURL(pdfUrl).delete();
+          } catch (e) {
+            debugPrint('Error deleting PDF from storage: $e');
+          }
+        }
         if(!kDebugMode){
         if(!kDebugMode){ await AppNotificationService.instance.record(
           kind: AppNotificationKind.deleted,

@@ -2,10 +2,9 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:e_akshar/utils/pdf_generator.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:e_akshar/services/debit_credit_note_pdf_service.dart';
+import 'package:e_akshar/utils/debit_credit_note_pdf_service.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
 import 'package:provider/provider.dart';
@@ -13,7 +12,6 @@ import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
-import 'package:e_akshar/services/app_notification_service.dart';
 
 
 class Product {
@@ -1088,7 +1086,7 @@ class _AddDebitNoteState extends State<AddDebitNote> {
                             decoration:  BoxDecoration(
                               color: Theme.of(context).colorScheme.secondary.withAlpha(60),
 
-                              border: Border.all(width: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                              border: Border.all(width: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
                               borderRadius: BorderRadius.circular(10),
                               
                             ),

@@ -10,7 +10,6 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:intl/intl.dart'; // For date formatting
 import 'package:dropdown_search/dropdown_search.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'dart:ui';
 import 'package:provider/provider.dart';
@@ -246,7 +245,7 @@ Future<void> _savePurchase() async {
     if (_selectedFile != null) {
       // Upload or re‑upload PDF
       final filename = pdfNameController.text.trim();
-      final storageRef = FirebaseStorage.instance.ref().child('purchases/$filename');
+      final storageRef = FirebaseStorage.instance.ref().child('accounts/$_accountId/purchases/$filename');
       final uploadTask = await storageRef.putFile(_selectedFile!);
       final pdfUrl = await uploadTask.ref.getDownloadURL();
 
@@ -810,7 +809,7 @@ Future<void> _savePurchase() async {
 
           if (_isUploading)
             Container(
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.26),
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.26),
               child: const Center(child: CircularProgressIndicator()),
             ),
         ],
@@ -841,7 +840,7 @@ Future<void> _savePurchase() async {
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withOpacity(0.6),
+                                    .withValues(alpha: 0.6),
                               ),
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -880,7 +879,7 @@ Future<void> _savePurchase() async {
                                    color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withOpacity(0.6), ),
+                                    .withValues(alpha: 0.6), ),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Row(

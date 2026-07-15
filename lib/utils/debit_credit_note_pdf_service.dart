@@ -1,19 +1,15 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:e_akshar/widget/widget_support.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
 import 'dart:async';
-import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:flutter/foundation.dart';
 
@@ -496,6 +492,11 @@ class DebitCreditNotePdfService {
       try {
         if (savedFile != null) {
           final collectionName = noteType == NoteType.debitNote ? 'debit_notes' : 'credit_notes';
+          if (savedFile.existsSync()) {
+            FirebaseStorage.instance.ref().child('accounts/$accountId/$collectionName/$noteNo.pdf').delete().catchError((e) {
+              debugPrint('No existing file to delete or error deleting: $e');
+            });
+          }
           final storageRef = FirebaseStorage.instance.ref().child('accounts/$accountId/$collectionName/$noteNo.pdf');
           await storageRef.putFile(savedFile);
           pdfUrl = await storageRef.getDownloadURL();

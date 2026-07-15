@@ -1,8 +1,6 @@
 // ignore_for_file: unused_element, unused_local_variable
-import 'package:e_akshar/pages/vouchers.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:pdf/pdf.dart';
@@ -15,8 +13,6 @@ import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
-import 'package:flutter/services.dart';
-import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:http/http.dart' as http;
 import 'package:e_akshar/pages/add_voucher.dart';
 import 'package:provider/provider.dart';
@@ -264,7 +260,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onSurface
-                                      .withOpacity(0.6),
+                                      .withValues(alpha: 0.6),
                                 ),
                                 onPressed: () {
                                   setDialogState(() {
@@ -375,7 +371,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onSurface
-                                      .withOpacity(0.6),
+                                      .withValues(alpha: 0.6),
                                 ),
                                 onPressed: () {
                                   setDialogState(() {
@@ -667,7 +663,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                               color: Theme.of(context)
                                   .colorScheme
                                   .onSurface
-                                  .withOpacity(0.8),
+                                  .withValues(alpha: 0.8),
                             ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -696,7 +692,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                               color: Theme.of(context)
                                   .colorScheme
                                   .onSurface
-                                  .withOpacity(0.8),
+                                  .withValues(alpha: 0.8),
                             ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -2099,7 +2095,7 @@ class _AccountLedgerState extends State<AccountLedger> {
         iconTheme: Theme.of(context).appBarTheme.iconTheme,
         actions: [
           PopupMenuButton<String>(
-            icon: Icon(Iconsax.calendar_search, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+            icon: Icon(Iconsax.calendar_search, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
             tooltip: 'Business Year',
             onSelected: (value) {
               accountProvider.setSelectedBusinessYear(value);
@@ -2128,7 +2124,7 @@ class _AccountLedgerState extends State<AccountLedger> {
           PopupMenuButton<_LedgerActionOption>(
             icon: Icon(
               Icons.more_vert,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
             ),
             onSelected: (option) {
               switch (option) {
@@ -2190,7 +2186,7 @@ class _AccountLedgerState extends State<AccountLedger> {
           IconButton(
             icon: Icon(Iconsax.send_1,
                 color:
-                    Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
+                    Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
             tooltip: 'Share',
             onPressed: () {
                 setState(() => 
@@ -2203,7 +2199,7 @@ class _AccountLedgerState extends State<AccountLedger> {
           IconButton(
             icon: Icon(
               _showLedgerSearch ? Icons.close : Icons.search,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
             ),
             onPressed: () {
               setState(() {
@@ -2288,7 +2284,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                             color: Theme.of(context)
                                 .colorScheme
                                 .secondary
-                                .withOpacity(0.1),
+                                .withValues(alpha: 0.1),
                           ),
                           child: Column(
                             children: [
@@ -2737,7 +2733,7 @@ class _AccountLedgerState extends State<AccountLedger> {
             }
            },
              onLongPress: () {
-              if (docId!.isNotEmpty) {
+              if (docId.isNotEmpty) {
                 _showVoucherActionMenu(
                   context,
                   _tapPosition,

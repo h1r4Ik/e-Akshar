@@ -99,7 +99,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                             padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: Colors.white.withOpacity(0.1),
+                              color: Colors.white.withValues(alpha: 0.1),
                               gradient: LinearGradient(
                                 colors: [
                                   const Color.fromARGB(149, 182, 182, 182),
@@ -110,7 +110,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                                     _animationController.value * 2 * pi),
                               ),
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.2),
+                                color: Colors.white.withValues(alpha: 0.2),
                                 width: 2,
                               ),
                             ),
@@ -132,7 +132,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                             'Sign in to continue',
                             style: TextStyle(
                               fontSize: 16,
-                              color: Theme.of(context).textTheme.labelSmall!.color!.withOpacity(0.7),
+                              color: Theme.of(context).textTheme.labelSmall!.color!.withValues(alpha: 0.7),
                             ),
                           ),
                         
@@ -148,18 +148,18 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                     vertical: isDesktop ? 0 : 60.0),
                 padding:isDesktop ? const EdgeInsets.all(40) : const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.95),
+                  color: Colors.white.withValues(alpha: 0.95),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: Colors.black.withValues(alpha: 0.1),
                       blurRadius: 20,
                       spreadRadius: 5,
                       offset: const Offset(0, 10),
                     ),
                   ],
                   border: Border.all(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                     width: 1,
                   ),
                 ),
@@ -186,9 +186,9 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                             color: Color(0xFF1A2D90)),
                         labelText: "Email",
                         labelStyle: TextStyle(
-                            color: Color(0xFF1A2D90).withOpacity(0.7)),
+                            color: Color(0xFF1A2D90).withValues(alpha: 0.7)),
                         filled: true,
-                        fillColor: Colors.grey.withOpacity(0.1),
+                        fillColor: Colors.grey.withValues(alpha: 0.1),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                           borderSide: BorderSide.none,
@@ -210,9 +210,9 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                             Icon(Icons.lock_outline, color: Color(0xFF1A2D90)),
                         labelText: "Password",
                         labelStyle: TextStyle(
-                            color: Color(0xFF1A2D90).withOpacity(0.7)),
+                            color: Color(0xFF1A2D90).withValues(alpha: 0.7)),
                         filled: true,
-                        fillColor: Colors.grey.withOpacity(0.1),
+                        fillColor: Colors.grey.withValues(alpha: 0.1),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(16),
                           borderSide: BorderSide.none,
@@ -226,7 +226,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                     ),
                     
                     const SizedBox(height: 10),
-                    if (_status.isNotEmpty && timer != null) ...[
+                    if (_status.isNotEmpty) ...[
                    
                       const SizedBox(height: 16),
                        Text(
@@ -259,7 +259,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 elevation: 8,
-                                shadowColor: Color(0xFF1A2D90).withOpacity(0.3),
+                                shadowColor: Color(0xFF1A2D90).withValues(alpha: 0.3),
                               ),
                               onPressed: _submit,
                               child: const Text(

@@ -281,10 +281,10 @@ _isSearching && _searchQuery.isNotEmpty?
                         children: ['All','Bill', 'Receipt', 'Purchase', 'Payment']
                             .map((t) => FilterChip(
                                   label: Text(t, style: Theme.of(context).textTheme.bodySmall),
-                                  backgroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.1),
+                                  backgroundColor: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.1),
                                   selected: 
                                   _activeTypes.contains(t),
-                                  selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                                  selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                                   
                                   showCheckmark: false,
                                   onSelected: (v) {
@@ -311,7 +311,7 @@ _isSearching && _searchQuery.isNotEmpty?
                     
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Iconsax.receipt, size: 64, color: Theme.of(context).iconTheme.color?.withOpacity(0.6)),
+                      Icon(Iconsax.receipt, size: 64, color: Theme.of(context).iconTheme.color?.withValues(alpha: 0.6)),
                       const SizedBox(height: 16),
                       Text(
                         'No transactions found',

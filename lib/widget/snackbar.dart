@@ -185,10 +185,10 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                     vertical: isMobile ? 15 : 12,
                   ),
                   decoration: BoxDecoration(
-                    color: bg.withOpacity(0.3),
+                    color: bg.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(isMobile ? 10 : 16),
                     border: Border.all(
-                      color: adaptiveOnSurface.withOpacity(0.12),
+                      color: adaptiveOnSurface.withValues(alpha: 0.12),
                       width: 1,
                     ),
                   ),
@@ -203,10 +203,10 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                             child: Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: adaptiveOnSurface.withOpacity(0.14),
+                                color: adaptiveOnSurface.withValues(alpha: 0.14),
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: adaptiveOnSurface.withOpacity(0.16),
+                                  color: adaptiveOnSurface.withValues(alpha: 0.16),
                                 ),
                               ),
                               child: Icon(
@@ -228,10 +228,10 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                             fontSize: isMobile ? 15 : 16,
                             shadows: [
                               Shadow(
-                                  color: Colors.black.withOpacity(0.6),
+                                  color: Colors.black.withValues(alpha: 0.6),
                                   blurRadius: 3),
                               Shadow(
-                                  color: Colors.white.withOpacity(0.6),
+                                  color: Colors.white.withValues(alpha: 0.6),
                                   blurRadius: 2),
                             ],
                           ),
@@ -253,10 +253,10 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                             decoration: BoxDecoration(
-                              color: adaptiveOnSurface.withOpacity(0.3),
+                              color: adaptiveOnSurface.withValues(alpha: 0.3),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: adaptiveOnSurface.withOpacity(0.16),
+                                color: adaptiveOnSurface.withValues(alpha: 0.16),
                               ),
                             ),
                             child: Text(

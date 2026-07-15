@@ -2,13 +2,11 @@
 import 'package:e_akshar/pages/login.dart';
 import 'package:e_akshar/pages/manage_accounts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/settings.dart';
 import 'package:e_akshar/providers/account_provider.dart';
-import 'package:e_akshar/widget/snackbar.dart';
 
 class Profile extends StatefulWidget {
   final VoidCallback? onTap;
@@ -188,7 +186,7 @@ class _ProfileState extends State<Profile> {
       } else {
         return Scaffold(
           backgroundColor:
-              Theme.of(context).scaffoldBackgroundColor.withOpacity(0.1),
+              Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.1),
           body: Row(
             children: [
               Container(

@@ -8,7 +8,6 @@ import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:flutter/foundation.dart';
 class SettingsScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -137,7 +136,7 @@ class _SettingsState extends State<SettingsScreen> {
                 decoration: BoxDecoration(
                  
                    border: Border(bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withOpacity(0.1),),
+            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
           ),
                 ),
                 child: Row(
@@ -251,7 +250,7 @@ class _SettingsState extends State<SettingsScreen> {
                 decoration: BoxDecoration(
                  
                    border: Border(bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withOpacity(0.1),),
+            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
           ),
                 ),
                 child: Row(
@@ -298,7 +297,7 @@ class _SettingsState extends State<SettingsScreen> {
                 decoration: BoxDecoration(
                    
                    border: Border(bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withOpacity(0.1),),
+            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
           ),
            
                 ),

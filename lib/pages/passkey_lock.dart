@@ -189,7 +189,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                 shape: BoxShape.circle,
                 color: dotColor,
                 border: Border.all(
-                  color: dotColor.withOpacity(0.2),
+                  color: dotColor.withValues(alpha: 0.2),
                   width: 1,
                 ),
               ),
@@ -411,7 +411,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                             side: BorderSide(
                                 color: Theme.of(context)
                                         .secondaryHeaderColor
-                                        ?.withAlpha(180) ??
+                                        .withAlpha(180) ??
                                     Colors.grey,
                                 width: 0.5),
                             shape: RoundedRectangleBorder(

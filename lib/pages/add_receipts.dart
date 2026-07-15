@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
-import '../services/receipt_pdf_service.dart'; // Adjust path
+import '../utils/receipt_pdf_service.dart'; // Adjust path
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:iconsax/iconsax.dart';
@@ -15,7 +15,6 @@ import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
 import 'package:http/http.dart' as http;
-import 'package:flutter/foundation.dart';
 
 class AddReceipt extends StatefulWidget {
   final String? receiptId;
@@ -1461,7 +1460,7 @@ String _accountGstin = '';
                               color: Theme.of(context)
                                   .colorScheme
                                   .onSurface
-                                  .withOpacity(0.4),
+                                  .withValues(alpha: 0.4),
                               numberOfDots: 4,
                               innerPadding: 4,
                             ))
@@ -1502,9 +1501,9 @@ String _accountGstin = '';
                                   child:Row(
                                     children:[
                                       isView?Text('Close',style: TextStyle(
-                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                                       )): Text('View',style: TextStyle(
-                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                                       )),
                                       const SizedBox(width: 3),
                                       Icon(isView? Icons.keyboard_arrow_up: Icons.keyboard_arrow_down)
@@ -1607,7 +1606,7 @@ String _accountGstin = '';
                                                     .textTheme
                                                     .bodySmall
                                                     ?.color
-                                                    ?.withOpacity(0.8),
+                                                    ?.withValues(alpha: 0.8),
                                               ),
                                         ),
                                       ),
@@ -1805,7 +1804,7 @@ String _accountGstin = '';
                             decoration:  BoxDecoration(
                               color: Theme.of(context).colorScheme.secondary.withAlpha(60),
 
-                              border: Border.all(width: 1, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                              border: Border.all(width: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6)),
                               borderRadius: BorderRadius.circular(10),
                               
                             ),

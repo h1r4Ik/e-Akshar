@@ -1,14 +1,11 @@
-import 'dart:typed_data';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'dart:io';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
@@ -569,8 +566,16 @@ class ReceiptPdfService {
   }) async {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final safeName = clientName.replaceAll(RegExp(r'[^\w\s-]'), '_');
-    final fileName = '${safeName}_${receiptNo}_$timestamp.pdf';
+
+    final fileName = '${safeName}_${receiptNo}.pdf';
     final ref = FirebaseStorage.instance.ref().child('accounts/$accountId/receipts/$fileName');
+
+    try {
+      await ref.getDownloadURL();
+      await ref.delete();
+    } catch (e) {
+      // Ignore if file doesn't exist
+    }
 
     await ref.putData(
         pdfBytes, SettableMetadata(contentType: 'application/pdf'));

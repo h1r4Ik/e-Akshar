@@ -1,11 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/services.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/accountledger.dart';
-import 'package:e_akshar/pages/single_ledger.dart';
 import 'package:e_akshar/pages/ledger_desktop.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'dart:ui';
@@ -602,7 +598,7 @@ class _AccountBookState extends State<AccountBook> {
       double balance = openingBalance;
       
       for (final doc in results[0].docs) {
-        final data = doc.data() as Map<String, dynamic>;
+        final data = doc.data();
         final voucherType = data['voucherType']?.toString() ?? 'Sales';
         final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
         final isDebit = voucherType == 'Sales' || voucherType == 'Debit Note';
@@ -610,7 +606,7 @@ class _AccountBookState extends State<AccountBook> {
         balance -= isDebit ? 0.0 : amount;
       }
       for (final doc in results[1].docs) {
-        final data = doc.data() as Map<String, dynamic>;
+        final data = doc.data();
         final voucherType = data['voucherType']?.toString() ?? 'Receipt';
         final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
         final isCredit = voucherType == 'Receipt';
@@ -618,12 +614,12 @@ class _AccountBookState extends State<AccountBook> {
         balance -= isCredit ? amount : 0.0;
       }
       for (final doc in results[2].docs) {
-        final data = doc.data() as Map<String, dynamic>;
+        final data = doc.data();
         final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
         balance -= amount;
       }
       for (final doc in results[3].docs) {
-        final data = doc.data() as Map<String, dynamic>;
+        final data = doc.data();
         final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
         balance += amount;
       }

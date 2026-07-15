@@ -149,7 +149,7 @@ class Product {
     return {
       'description': desc,
       'hsn': hsn,
-      'qty': qty.isNotEmpty ? qty : '0',
+      'qty': qty.isNotEmpty ? qty : '',
       'box': box,
       'discountInt': discount.isNotEmpty ? discount : '0',
       'rate': rate.isNotEmpty ? rate : '0',
@@ -370,6 +370,9 @@ class _AddBillsState extends State<AddBills> {
   bool get isEditMode => widget.billId != null;
   bool _isLoadingClients = true;
   TextEditingController? _autocompleteController;
+  TextEditingController? _partyAutocompleteController;
+  bool _partyAutocompletePrefilled = false;
+  bool _ledgerAutocompletePrefilled = false;
   Uint8List? logoData;
   MemoryImage? voucherLogoImage;
   String _accountGstin = '';
@@ -820,7 +823,7 @@ _demoController = TextEditingController();
         p.descriptionController.text =
             (productData['description'] ?? '').toString();
         p.hsnController.text = (productData['hsn'] ?? '').toString();
-        p.qtyController.text = productData['qty'] ?? '0'.toString();
+        p.qtyController.text = (productData['qty'] ?? '').toString();
         p.boxController.text = (productData['box'] ?? '').toString();
         p.rateController.text = (productData['rate'] ?? '0').toString();
         p.discountIntController.text =
@@ -1026,15 +1029,20 @@ _demoController = TextEditingController();
         //  Store reference to the autocomplete controller
         _autocompleteController = textEditingController;
 
-        //  In edit mode, pre-fill the autocomplete field
-        if (isEditMode && _clientNameController.text.isNotEmpty) {
-          textEditingController.text = _clientNameController.text;
+        //  In edit mode, pre-fill the autocomplete field ONCE only
+        if (isEditMode && !_ledgerAutocompletePrefilled && _clientNameController.text.isNotEmpty) {
+          _ledgerAutocompletePrefilled = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) textEditingController.text = _clientNameController.text;
+          });
         }
 
-        //  Sync changes back to main controller
-        textEditingController.addListener(() {
-          _clientNameController.text = textEditingController.text;
-        });
+        //  Sync changes back to main controller — add listener only once
+        if (!textEditingController.hasListeners) {
+          textEditingController.addListener(() {
+            _clientNameController.text = textEditingController.text;
+          });
+        }
 
         return TextFormField(
           controller:
@@ -1108,18 +1116,23 @@ _demoController = TextEditingController();
       displayStringForOption: (o) => (o['name'] ?? '').toString(),
       fieldViewBuilder:
           (context, textEditingController, focusNode, onFieldSubmitted) {
-        //  Store reference to the autocomplete controller
-        _autocompleteController = textEditingController;
+        //  Store reference to the party autocomplete controller
+        _partyAutocompleteController = textEditingController;
 
-        //  In edit mode, pre-fill the autocomplete field
-        if (isEditMode && _partyController.text.isNotEmpty) {
-          textEditingController.text = _partyController.text;
+        //  In edit mode, pre-fill the autocomplete field ONCE only
+        if (isEditMode && !_partyAutocompletePrefilled && _partyController.text.isNotEmpty) {
+          _partyAutocompletePrefilled = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) textEditingController.text = _partyController.text;
+          });
         }
 
-        //  Sync changes back to main controller
-        textEditingController.addListener(() {
-          _partyController.text = textEditingController.text;
-        });
+        //  Sync changes back to main controller — add listener only once
+        if (!textEditingController.hasListeners) {
+          textEditingController.addListener(() {
+            _partyController.text = textEditingController.text;
+          });
+        }
 
         return TextFormField(
           controller: textEditingController,
@@ -1207,8 +1220,8 @@ _demoController = TextEditingController();
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Import PDF'),
-        content: const Text('Choose PDF source:'),
+        title: const Text('Import'),
+        content: const Text('Choose source:'),
         actions: [
           TextButton(
             onPressed: () {
@@ -1294,7 +1307,7 @@ _demoController = TextEditingController();
           final product = Product();
           product.descriptionController.text = productData['description'] ?? '';
           product.hsnController.text = productData['hsn'] ?? '';
-          product.qtyController.text = productData['qty'] ?? '0';
+          product.qtyController.text = productData['qty'] ?? '';
           product.boxController.text = productData['box'] ?? '';
           product.rateController.text = productData['rate'] ?? '0';
           product.discountIntController.text = productData['discountInt']?? '0';
@@ -1504,7 +1517,7 @@ _demoController = TextEditingController();
         final product = Product();
         product.descriptionController.text = productData['description'] ?? '';
         product.hsnController.text = productData['hsn'] ?? '';
-        product.qtyController.text = productData['qty'] ?? '0';
+        product.qtyController.text = productData['qty'] ?? '';
         product.boxController.text = productData['box'] ?? '';
         product.rateController.text = productData['rate'] ?? '0';
          product.discountIntController.text = productData['discountInt']?? '0';
@@ -2110,9 +2123,9 @@ $pdfText'''
         for (var p in jsonProducts) {
           final description = (p['description'] ?? '').toString().trim();
           // Convert to string first to safely handle both numeric and string values from Gemini
-          final qtyRaw = (p['qty'] ?? '0').toString().trim();
+          final qtyRaw = (p['qty'] ?? '').toString().trim();
           // Keep the raw numeric representation if it is a valid int/double, otherwise default to '0'
-          final qty = double.tryParse(qtyRaw) != null ? qtyRaw : '0';
+          final qty = double.tryParse(qtyRaw) != null ? qtyRaw : '';
           final rate = (p['rate'] ?? '0').toString().trim();
           final discountInt = (p['discountInt'] ?? '0').toString().trim();
 
@@ -2957,6 +2970,9 @@ Widget _headerCell(String text) {
     if (_autocompleteController != null) {
       _autocompleteController!.clear();
     }
+    if (_partyAutocompleteController != null) {
+      _partyAutocompleteController!.clear();
+    }
   }
 
 //  AUTO-INCREMENT BILL NUMBER
@@ -3258,9 +3274,9 @@ final int emptyRows =
                             width: 800,
                             padding:isMobile ? const EdgeInsets.all(5) : const EdgeInsets.all( 20),
                             decoration: BoxDecoration(
-                              color: const Color.fromARGB(215, 252, 252, 252),
+                              color: const Color.fromARGB(255, 255, 255, 255),
                               border: Border.all(width: 1, color: Colors.black),
-                              borderRadius: BorderRadius.circular(15),
+                              
                             ),
                             child: Column(
                               children: [
@@ -4206,6 +4222,7 @@ final int emptyRows =
                                                               fontWeight:
                                                                   FontWeight
                                                                       .bold,
+                                                              color: Colors.black,
                                                             ),
                                                           ),
                                                         ),
@@ -4403,6 +4420,7 @@ final int emptyRows =
                                                               fontWeight:
                                                                   FontWeight
                                                                       .bold,
+                                                                      color: Colors.black,
                                                             ),
                                                           ),
                                                         ),
@@ -4670,7 +4688,7 @@ final int emptyRows =
                       children: [
                          Expanded(flex:1,child:
                         GestureDetector(
-                          onTap: _importFromPdf,
+                          onTap: _importFromLocalFile,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal:10,vertical: 10,
@@ -4682,7 +4700,7 @@ final int emptyRows =
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withOpacity(0.6),
+                                    .withValues(alpha: 0.6),
                               ),
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -4698,12 +4716,12 @@ final int emptyRows =
                               textAlign: TextAlign.center,
                             
                             ): SizedBox(
-                              height: 8,
+                              height: 20,
                               child: JumpingDotsLoader(
                                 primaryColor: Theme.of(context).colorScheme.primary,
                                 secondaryColor: Theme.of(context).colorScheme.secondary,
-                                dotSize: 8,
-                                spacing: 5,
+                                dotSize: 10,
+                                spacing: 8,
                                 duration: const Duration(milliseconds: 900),
                               ),
                             ),
@@ -4714,9 +4732,11 @@ final int emptyRows =
                          ),
                         const SizedBox(width: 4),
                         Expanded(flex:1,child:
+                    
                          GestureDetector(
                           onTap: _generateBill,
-                          child: Container(
+                          child: 
+                          Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal:10,vertical: 10,
                             ),
@@ -4728,11 +4748,21 @@ final int emptyRows =
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withOpacity(0.6),
+                                    .withValues(alpha: 0.6),
                               ),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: 
+                            _isGeneratingPdf? SizedBox(
+                              height: 20,
+                              child: JumpingDotsLoader(
+                                primaryColor: Theme.of(context).colorScheme.primary,
+                                secondaryColor: Theme.of(context).colorScheme.secondary,
+                                dotSize: 10,
+                                spacing: 8,
+                                duration: const Duration(milliseconds: 900),
+                              ),
+                            ):
                           Text(
                               'Generate',
                               style: TextStyle(
@@ -4765,7 +4795,7 @@ final int emptyRows =
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withOpacity(0.6),
+                                    .withValues(alpha: 0.6),
                               ),
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -4802,7 +4832,7 @@ final int emptyRows =
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withOpacity(0.6),
+                                    .withValues(alpha: 0.6),
                               ),
                               borderRadius: BorderRadius.circular(10),
                             ),

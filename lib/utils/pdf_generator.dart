@@ -10,7 +10,6 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
@@ -316,6 +315,10 @@ class PdfGenerator {
 
       //  SAVE PDF AND UPLOAD
       final Uint8List bytes = await pdf.save();
+         final safeClientName =
+            clientName.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
+        final fileName = 'Voucher_${safeClientName}_$billNo.pdf';
+     
 
       File? savedFile;
       String savedPath = '';
@@ -331,9 +334,6 @@ class PdfGenerator {
           dir = await getApplicationDocumentsDirectory();
         }
 
-        final safeClientName =
-            clientName.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
-        final fileName = 'Voucher_${safeClientName}_$billNo.pdf';
         savedFile =
             File('${(dir ?? await getTemporaryDirectory()).path}/$fileName');
         await savedFile.writeAsBytes(bytes);
@@ -351,13 +351,17 @@ class PdfGenerator {
 
       //  UPLOAD PDF TO FIREBASE STORAGE
       String? pdfUrl;
+
       try {
         if (savedFile != null) {
-          final storageRef = FirebaseStorage.instance
-              .ref()
-              .child('accounts/$accountId/bills/$billNo/bill_$billNo.pdf');
-          await storageRef.putFile(savedFile);
-          pdfUrl = await storageRef.getDownloadURL();
+          if (savedFile.existsSync()) {
+            FirebaseStorage.instance.ref().child('accounts/$accountId/bills/$fileName').delete().catchError((e) {
+              debugPrint('No existing file to delete or error deleting: $e');
+            });
+          }
+            final ref = FirebaseStorage.instance.ref().child('accounts/$accountId/bills/$fileName');
+            await ref.putFile(savedFile);
+          pdfUrl = await ref.getDownloadURL();
           debugPrint(" PDF uploaded to Firebase Storage");
         }
       } catch (e) {

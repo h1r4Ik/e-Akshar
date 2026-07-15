@@ -1,12 +1,10 @@
 import 'package:e_akshar/pages/accountbook.dart';
-import 'package:e_akshar/pages/add_payment.dart';
 import 'package:e_akshar/pages/add_voucher.dart';
 import 'package:e_akshar/pages/manage_accounts.dart';
 import 'package:e_akshar/pages/multiple_group.dart';
 import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/single_group.dart';
 import 'package:e_akshar/pages/single_ledger.dart';
-import 'package:e_akshar/pages/add_sales.dart';
 import 'package:e_akshar/pages/vouchers.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:flutter/material.dart';
@@ -721,7 +719,7 @@ class _HomeState extends State<Home> {
                                             .textTheme
                                             .bodySmall
                                             ?.color
-                                            ?.withOpacity(0.6),
+                                            ?.withValues(alpha: 0.6),
                                       ),
                                 ),
                               ],
@@ -735,7 +733,7 @@ class _HomeState extends State<Home> {
                                   Iconsax.receipt_edit,
                                   color: Theme.of(context)
                                       .iconTheme
-                                      ?.color
+                                      .color
                                       ?.withAlpha(150),
                                   size: 32,
                                 ),
@@ -804,7 +802,7 @@ class _HomeState extends State<Home> {
                                         Iconsax.book,
                                         color: Theme.of(context)
                                             .iconTheme
-                                            ?.color
+                                            .color
                                             ?.withAlpha(150),
                                         size: 30,
                                       ),
@@ -866,7 +864,7 @@ class _HomeState extends State<Home> {
                                         Iconsax.profile_2user,
                                         color: Theme.of(context)
                                             .iconTheme
-                                            ?.color
+                                            .color
                                             ?.withAlpha(150),
                                         size: 30,
                                       ),
@@ -927,7 +925,7 @@ class _HomeState extends State<Home> {
                                       Iconsax.coin,
                                       color: Theme.of(context)
                                           .iconTheme
-                                          ?.color
+                                          .color
                                           ?.withAlpha(150),
                                       size: 20.0,
                                     ),
@@ -974,7 +972,7 @@ class _HomeState extends State<Home> {
                                       Iconsax.bill,
                                       color: Theme.of(context)
                                           .iconTheme
-                                          ?.color
+                                          .color
                                           ?.withAlpha(150),
                                       size: 20.0,
                                     ),
@@ -1023,7 +1021,7 @@ class _HomeState extends State<Home> {
                                       Iconsax.bag_2,
                                       color: Theme.of(context)
                                           .iconTheme
-                                          ?.color
+                                          .color
                                           ?.withAlpha(150),
                                       size: 20.0,
                                     ),
@@ -1073,7 +1071,7 @@ class _HomeState extends State<Home> {
                                       Iconsax.profile_2user,
                                       color: Theme.of(context)
                                           .iconTheme
-                                          ?.color
+                                          .color
                                           ?.withAlpha(150),
                                       size: 20.0,
                                     ),

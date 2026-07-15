@@ -84,12 +84,10 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
    return Consumer<AccountProvider>(
       builder: (context, accountProvider, child) {
         final accounts = accountProvider.accounts;
-        final activeAccount = accountProvider.activeAccountId != null
-            ? accounts.firstWhere(
+        final activeAccount = accounts.firstWhere(
                 (account) => account['id'] == accountProvider.activeAccountId,
                 orElse: () => {},
-              )
-            : null;
+              );
     return RawKeyboardListener(
       focusNode: _focusNode,
       // onKey: _handleKeyPress,
@@ -114,9 +112,7 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
                 ? SizedBox.shrink()
                 :
                Text(
-                activeAccount != null
-                    ? activeAccount['name'] ?? 'e-Akshar'
-                    : 'e-Akshar',
+                activeAccount['name'] ?? 'e-Akshar',
                 style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
                   color: Colors.white,
                   

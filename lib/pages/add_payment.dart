@@ -1487,9 +1487,9 @@ String _formatUpdatedAt() {
                                   child:Row(
                                     children:[
                                       isView?Text('Close',style: TextStyle(
-                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                                       )): Text('View',style: TextStyle(
-                                        color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                                        color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.7),
                                       )),
                                       const SizedBox(width: 3),
                                       Icon(isView? Icons.keyboard_arrow_up: Icons.keyboard_arrow_down)
@@ -1593,7 +1593,7 @@ String _formatUpdatedAt() {
                                                     .textTheme
                                                     .bodySmall
                                                     ?.color
-                                                    ?.withOpacity(0.8),
+                                                    ?.withValues(alpha: 0.8),
                                               ),
                                         ),
                                       ),
@@ -1804,7 +1804,7 @@ String _formatUpdatedAt() {
                       color: Theme.of(context)
                           .colorScheme
                           .onSurface
-                          .withOpacity(0.18),
+                          .withValues(alpha: 0.18),
                       child: Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -1967,7 +1967,7 @@ String _formatUpdatedAt() {
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withOpacity(0.6),
+                                    .withValues(alpha: 0.6),
                               ),
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -2008,7 +2008,7 @@ String _formatUpdatedAt() {
                                    color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withOpacity(0.6), ),
+                                    .withValues(alpha: 0.6), ),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Row(
@@ -2114,11 +2114,11 @@ class _MovingBorderPainter extends CustomPainter {
       ..strokeWidth = 1
       ..shader = SweepGradient(
         colors: [
-          color.withOpacity(0.05),
-          color.withOpacity(0.2),
-          color.withOpacity(1),
-          color.withOpacity(0.2),
-          color.withOpacity(0.05),
+          color.withValues(alpha: 0.05),
+          color.withValues(alpha: 0.2),
+          color.withValues(alpha: 1),
+          color.withValues(alpha: 0.2),
+          color.withValues(alpha: 0.05),
         ],
         stops: const [0.0, 0.2, 0.5, 0.8, 1.0],
         transform: GradientRotation(progress * math.pi * 2),

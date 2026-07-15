@@ -82,12 +82,12 @@ class ManageAccountsPage extends StatelessWidget {
                                 color: isActive
                                     ? Theme.of(context).colorScheme.primary
                                     : Theme.of(context).dividerColor
-                                        .withOpacity(0.2),
+                                        .withValues(alpha: 0.2),
                                 width: isActive ? 1 : 0.6,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.04),
+                                  color: Colors.black.withValues(alpha: 0.04),
                                   blurRadius: 12,
                                   offset: const Offset(0, 4),
                                 ),
@@ -256,7 +256,7 @@ class AccountDetailsPage extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 16,
                       offset: const Offset(0, 5),
                     ),
@@ -538,7 +538,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
+                    color: Colors.black.withValues(alpha: 0.05),
                     blurRadius: 16,
                     offset: const Offset(0, 5),
                   ),
@@ -669,7 +669,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
         color: Theme.of(context).cardColor.withAlpha(100),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: Theme.of(context).dividerColor.withOpacity(0.15),
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
         ),
       ),
       child: Column(
@@ -692,7 +692,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
                 decoration: BoxDecoration(
                   color: Theme.of(context).scaffoldBackgroundColor.withAlpha(100),
                   border: Border.all(
-                    color: Theme.of(context).dividerColor.withOpacity(0.15),
+                    color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
                   ),
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -789,7 +789,7 @@ Widget _buildVoucherLogoSection(BuildContext context) {
         color: Theme.of(context).cardColor.withAlpha(100),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: Theme.of(context).dividerColor.withOpacity(0.15),
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
         ),
       ),
       child: Column(
@@ -812,7 +812,7 @@ Widget _buildVoucherLogoSection(BuildContext context) {
                 decoration: BoxDecoration(
                   color: Theme.of(context).scaffoldBackgroundColor.withAlpha(100),
                   border: Border.all(
-                    color: Theme.of(context).dividerColor.withOpacity(0.15),
+                    color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
                   ),
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -935,13 +935,13 @@ Widget _buildVoucherLogoSection(BuildContext context) {
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(
-              color: Theme.of(context).dividerColor.withOpacity(0.3),
+              color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
             ),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide(
-              color: Theme.of(context).dividerColor.withOpacity(0.3),
+              color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
             ),
           ),
           focusedBorder: OutlineInputBorder(
@@ -1166,7 +1166,7 @@ class _InfoCard extends StatelessWidget {
 
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: Theme.of(context).dividerColor.withOpacity(0.15),
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
         ),
       ),
       child: Column(

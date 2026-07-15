@@ -237,7 +237,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
       child: AbsorbPointer(
         absorbing: true,
         child: Container(
-          color: Colors.black.withOpacity(0.45),
+          color: Colors.black.withValues(alpha: 0.45),
           child: Center(
             child: Container(
               width: 320,
@@ -435,7 +435,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
 
       _setBusy(busy: true, text: 'Uploading PDF...', progress: 0.0);
 
-      final ref = FirebaseStorage.instance.ref('scanned_pdfs/$userId/$fileName');
+      final ref = FirebaseStorage.instance.ref('accounts/$_accountId/scanned_pdfs/$userId/$fileName');
       final uploadTask = ref.putFile(
         pdfFile,
         SettableMetadata(contentType: 'application/pdf'),
@@ -461,7 +461,7 @@ class _ScanAndUploadPdfState extends State<ScanAndUploadPdf> {
         'pageCount': imagePaths.length,
         'uploadDate': DateTime.now().toString().split(' ')[0],
         'timestamp': FieldValue.serverTimestamp(),
-        'storageFolder': 'scanned_pdfs/$userId',
+        'storageFolder': 'accounts/$_accountId/scanned_pdfs/$userId',
       });
 
       _setBusy(busy: false, progress: null);
