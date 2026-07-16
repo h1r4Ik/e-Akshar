@@ -30,7 +30,7 @@ class PdfGenerator {
     'bankAc': '9150233955',
     'ifsc': 'KKBK0000827',
   };
-  
+
   static String _numberToWords(int number) {
     if (number == 0) return 'Zero';
 
@@ -117,7 +117,8 @@ class PdfGenerator {
     return words;
   }
 
-  static Map<String, dynamic> _resolvedBranding(Map<String, dynamic> accountBranding) {
+  static Map<String, dynamic> _resolvedBranding(
+      Map<String, dynamic> accountBranding) {
     final Map<String, dynamic> resolved = {};
     _defaultBranding.forEach((key, defaultValue) {
       final value = accountBranding[key];
@@ -133,12 +134,13 @@ class PdfGenerator {
     return resolved;
   }
 
-  static Future<Uint8List?> _loadBrandingLogoBytes(Map<String, dynamic> branding) async {
+  static Future<Uint8List?> _loadBrandingLogoBytes(
+      Map<String, dynamic> branding) async {
     final logoData = branding['logoData'];
     if (logoData is Uint8List && logoData.isNotEmpty) {
       return logoData;
     }
-    
+
     try {
       final data = await rootBundle.load('assets/AksharBill.png');
       return data.buffer.asUint8List();
@@ -183,7 +185,8 @@ class PdfGenerator {
     required BuildContext context, //  ADD CONTEXT
   }) async {
     try {
-      final accountId = Provider.of<AccountProvider>(context, listen: false).activeAccountId;
+      final accountId =
+          Provider.of<AccountProvider>(context, listen: false).activeAccountId;
       final billsCollection = FirebaseFirestore.instance
           .collection('accounts')
           .doc(accountId)
@@ -214,11 +217,14 @@ class PdfGenerator {
 
       //product pages
       // Calculate total quantity across ALL products (not just this page)
-      final double totalQtyAllPages = products.fold(
+      final double totalQtyAllPages = products.where((p) {
+        final qty = double.tryParse(p['qty'] ?? '') ?? 0.0;
+        return qty > 0;
+      }).fold(
         0.0,
         (sum, p) => sum + (double.tryParse(p['qty'] ?? '') ?? 0.0),
       );
-      
+
       final paginatedProducts = _paginateProducts(products, itemsPerPage);
       const int pageSize = 38;
       final int remainder = products.length % pageSize;
@@ -315,10 +321,9 @@ class PdfGenerator {
 
       //  SAVE PDF AND UPLOAD
       final Uint8List bytes = await pdf.save();
-         final safeClientName =
-            clientName.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
-        final fileName = 'Voucher_${safeClientName}_$billNo.pdf';
-     
+      final safeClientName =
+          clientName.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_');
+      final fileName = 'Voucher_${safeClientName}_$billNo.pdf';
 
       File? savedFile;
       String savedPath = '';
@@ -355,12 +360,18 @@ class PdfGenerator {
       try {
         if (savedFile != null) {
           if (savedFile.existsSync()) {
-            FirebaseStorage.instance.ref().child('accounts/$accountId/bills/$fileName').delete().catchError((e) {
+            FirebaseStorage.instance
+                .ref()
+                .child('accounts/$accountId/bills/$fileName')
+                .delete()
+                .catchError((e) {
               debugPrint('No existing file to delete or error deleting: $e');
             });
           }
-            final ref = FirebaseStorage.instance.ref().child('accounts/$accountId/bills/$fileName');
-            await ref.putFile(savedFile);
+          final ref = FirebaseStorage.instance
+              .ref()
+              .child('accounts/$accountId/bills/$fileName');
+          await ref.putFile(savedFile);
           pdfUrl = await ref.getDownloadURL();
           debugPrint(" PDF uploaded to Firebase Storage");
         }
@@ -406,108 +417,117 @@ class PdfGenerator {
 
         if (existingBillId != null) {
           //  EDIT MODE: Update existing
-          await billsCollection
-              .doc(existingBillId)
-              .update(billDataToSave);
+          await billsCollection.doc(existingBillId).update(billDataToSave);
           debugPrint("Voucher updated in Firestore");
-          if(!kDebugMode){ await AppNotificationService.instance.record(
-            kind: AppNotificationKind.updated,
-            title: 'Bill ${billDataToSave['billNo'] ?? existingBillId} updated',
-            body:
-                'Bill ${billDataToSave['billNo'] ?? existingBillId} was updated successfully.',
-            source: 'Sales Voucher',
-            payload: {
-              'module': 'voucher',
-              'entityType': 'Sales voucher',
-              'entityName':
-                  billDataToSave['billNo']?.toString() ?? existingBillId,
-              'identifier':
-                  billDataToSave['billNo']?.toString() ?? existingBillId,
-              'partyName': billDataToSave['clientName']?.toString() ??
-                  billDataToSave['party']?.toString(),
-              'primaryDetail':
-                  '₹${billDataToSave['grandTotal']?.toString() ?? ''}',
-              'secondaryDetail': billDataToSave['date']?.toString() ?? '',
-              'collection': 'bills',
-              'voucherType': 'Sales',
-              'voucherId': existingBillId,
-              'notification': {
-                'compactTitle':
-                    'Bill ${billDataToSave['billNo'] ?? existingBillId} updated',
-                'compactBody':
-                    'Sales voucher • ₹${billDataToSave['grandTotal']?.toString() ?? ''}',
-                'details': {
-                  'billNo':
-                      billDataToSave['billNo']?.toString() ?? existingBillId,
-                  'partyName': billDataToSave['clientName']?.toString() ??
-                      billDataToSave['party']?.toString(),
-                  'date': billDataToSave['date']?.toString() ?? '',
-                  'items': products.length.toString(),
-                  'taxableAmount':
-                      billDataToSave['taxableAmount']?.toString() ?? '0',
-                  'discountAmount':
-                      billDataToSave['discountAmount']?.toString() ?? '0',
-                  'sgstAmount': billDataToSave['sgstAmount']?.toString() ?? '0',
-                  'cgstAmount': billDataToSave['cgstAmount']?.toString() ?? '0',
-                  'igstAmount': billDataToSave['igstAmount']?.toString() ?? '0',
-                  'roundOff': billDataToSave['roundOff']?.toString() ?? '0',
-                  'grandTotal': billDataToSave['grandTotal']?.toString() ?? '0',
+          await AppNotificationService.instance.record(
+              kind: AppNotificationKind.updated,
+              title:
+                  'Bill ${billDataToSave['billNo'] ?? existingBillId} updated',
+              body:
+                  'Bill ${billDataToSave['billNo'] ?? existingBillId} was updated successfully.',
+              source: 'Sales Voucher',
+              payload: {
+                'module': 'voucher',
+                'entityType': 'Sales voucher',
+                'entityName':
+                    billDataToSave['billNo']?.toString() ?? existingBillId,
+                'identifier':
+                    billDataToSave['billNo']?.toString() ?? existingBillId,
+                'partyName': billDataToSave['clientName']?.toString() ??
+                    billDataToSave['party']?.toString(),
+                'primaryDetail':
+                    '₹${billDataToSave['grandTotal']?.toString() ?? ''}',
+                'secondaryDetail': billDataToSave['date']?.toString() ?? '',
+                'collection': 'bills',
+                'voucherType': 'Sales',
+                'voucherId': existingBillId,
+                'notification': {
+                  'compactTitle':
+                      'Bill ${billDataToSave['billNo'] ?? existingBillId} updated',
+                  'compactBody':
+                      'Sales voucher • ₹${billDataToSave['grandTotal']?.toString() ?? ''}',
+                  'details': {
+                    'billNo':
+                        billDataToSave['billNo']?.toString() ?? existingBillId,
+                    'partyName': billDataToSave['clientName']?.toString() ??
+                        billDataToSave['party']?.toString(),
+                    'date': billDataToSave['date']?.toString() ?? '',
+                    'items': products.length.toString(),
+                    'taxableAmount':
+                        billDataToSave['taxableAmount']?.toString() ?? '0',
+                    'discountAmount':
+                        billDataToSave['discountAmount']?.toString() ?? '0',
+                    'sgstAmount':
+                        billDataToSave['sgstAmount']?.toString() ?? '0',
+                    'cgstAmount':
+                        billDataToSave['cgstAmount']?.toString() ?? '0',
+                    'igstAmount':
+                        billDataToSave['igstAmount']?.toString() ?? '0',
+                    'roundOff': billDataToSave['roundOff']?.toString() ?? '0',
+                    'grandTotal':
+                        billDataToSave['grandTotal']?.toString() ?? '0',
+                  },
+                  'products': products,
                 },
-                'products': products,
               },
-            },
-          );}
+            );
+          
         } else {
           //  CREATE MODE: Add new
           billDataToSave['createdAt'] = DateTime.now();
-          final docRef = await billsCollection
-              .add(billDataToSave);
+          final docRef = await billsCollection.add(billDataToSave);
           debugPrint("Voucher created in Firestore");
-          if(!kDebugMode){ await AppNotificationService.instance.record(
-            kind: AppNotificationKind.created,
-            title: 'Bill ${billDataToSave['billNo'] ?? ''} created',
-            body:
-                'Bill ${billDataToSave['billNo'] ?? ''} was created successfully.',
-            source: 'Sales Voucher',
-            payload: {
-              'module': 'voucher',
-              'entityType': 'Sales voucher',
-              'entityName': billDataToSave['billNo']?.toString(),
-              'identifier': billDataToSave['billNo']?.toString(),
-              'partyName': billDataToSave['clientName']?.toString() ??
-                  billDataToSave['party']?.toString(),
-              'primaryDetail':
-                  '₹${billDataToSave['grandTotal']?.toString() ?? ''}',
-              'secondaryDetail': billDataToSave['date']?.toString() ?? '',
-              'collection': 'bills',
-              'voucherType': 'Sales',
-              'voucherId': docRef.id,
-              'notification': {
-                'compactTitle':
-                    'Bill ${billDataToSave['billNo'] ?? ''} created',
-                'compactBody':
-                    'Sales voucher • ₹${billDataToSave['grandTotal']?.toString() ?? ''}',
-                'details': {
-                  'billNo': billDataToSave['billNo']?.toString() ?? '',
-                  'partyName': billDataToSave['clientName']?.toString() ??
-                      billDataToSave['party']?.toString(),
-                  'date': billDataToSave['date']?.toString() ?? '',
-                  'items': products.length.toString(),
-                  'taxableAmount':
-                      billDataToSave['taxableAmount']?.toString() ?? '0',
-                  'discountAmount':
-                      billDataToSave['discountAmount']?.toString() ?? '0',
-                  'sgstAmount': billDataToSave['sgstAmount']?.toString() ?? '0',
-                  'cgstAmount': billDataToSave['cgstAmount']?.toString() ?? '0',
-                  'igstAmount': billDataToSave['igstAmount']?.toString() ?? '0',
-                  'roundOff': billDataToSave['roundOff']?.toString() ?? '0',
-                  'grandTotal': billDataToSave['grandTotal']?.toString() ?? '0',
+          if (!kDebugMode) {
+            await AppNotificationService.instance.record(
+              kind: AppNotificationKind.created,
+              title: 'Bill ${billDataToSave['billNo'] ?? ''} created',
+              body:
+                  'Bill ${billDataToSave['billNo'] ?? ''} was created successfully.',
+              source: 'Sales Voucher',
+              payload: {
+                'module': 'voucher',
+                'entityType': 'Sales voucher',
+                'entityName': billDataToSave['billNo']?.toString(),
+                'identifier': billDataToSave['billNo']?.toString(),
+                'partyName': billDataToSave['clientName']?.toString() ??
+                    billDataToSave['party']?.toString(),
+                'primaryDetail':
+                    '₹${billDataToSave['grandTotal']?.toString() ?? ''}',
+                'secondaryDetail': billDataToSave['date']?.toString() ?? '',
+                'collection': 'bills',
+                'voucherType': 'Sales',
+                'voucherId': docRef.id,
+                'notification': {
+                  'compactTitle':
+                      'Bill ${billDataToSave['billNo'] ?? ''} created',
+                  'compactBody':
+                      'Sales voucher • ₹${billDataToSave['grandTotal']?.toString() ?? ''}',
+                  'details': {
+                    'billNo': billDataToSave['billNo']?.toString() ?? '',
+                    'partyName': billDataToSave['clientName']?.toString() ??
+                        billDataToSave['party']?.toString(),
+                    'date': billDataToSave['date']?.toString() ?? '',
+                    'items': products.length.toString(),
+                    'taxableAmount':
+                        billDataToSave['taxableAmount']?.toString() ?? '0',
+                    'discountAmount':
+                        billDataToSave['discountAmount']?.toString() ?? '0',
+                    'sgstAmount':
+                        billDataToSave['sgstAmount']?.toString() ?? '0',
+                    'cgstAmount':
+                        billDataToSave['cgstAmount']?.toString() ?? '0',
+                    'igstAmount':
+                        billDataToSave['igstAmount']?.toString() ?? '0',
+                    'roundOff': billDataToSave['roundOff']?.toString() ?? '0',
+                    'grandTotal':
+                        billDataToSave['grandTotal']?.toString() ?? '0',
+                  },
+                  'products': products,
                 },
-                'products': products,
               },
-            },
-          );
-        }}
+            );
+          }
+        }
       } catch (e) {
         debugPrint(" Firestore error: $e");
         if (context.mounted) {
@@ -547,7 +567,8 @@ class PdfGenerator {
   }
 
   // ---------- HEADER (TOP STRIP) ----------
-  static pw.Widget _buildHeader(pw.MemoryImage? logoImage, Map<String, dynamic> branding) {
+  static pw.Widget _buildHeader(
+      pw.MemoryImage? logoImage, Map<String, dynamic> branding) {
     return pw.Container(
       decoration: pw.BoxDecoration(
         border: pw.Border.all(width: 1, color: PdfColors.black),
@@ -578,20 +599,20 @@ class PdfGenerator {
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
-                    pw.Text(
-                      'Pranav - 9879929270',
-                      style: pw.TextStyle(
-                        fontSize: 9,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
+                  pw.Text(
+                    'Pranav - 9879929270',
+                    style: pw.TextStyle(
+                      fontSize: 9,
+                      fontWeight: pw.FontWeight.bold,
                     ),
-                    pw.Text(
-                     'Aakash - 9408890989',
-                      style: pw.TextStyle(
-                        fontSize: 9,
-                        fontWeight: pw.FontWeight.bold,
-                      ),
+                  ),
+                  pw.Text(
+                    'Aakash - 9408890989',
+                    style: pw.TextStyle(
+                      fontSize: 9,
+                      fontWeight: pw.FontWeight.bold,
                     ),
+                  ),
                 ],
               ),
             ],
@@ -671,26 +692,27 @@ class PdfGenerator {
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
                   // 1. M/s. Name (Line 1)
-                    pw.Padding(
-                    padding: const pw.EdgeInsets.only( bottom: 2),
-                    child:pw.Row(
-                    children: [
-                      pw.Text('M/s.',
-                          style: pw.TextStyle(
-                              fontSize: 10, fontWeight: pw.FontWeight.bold)),
-                      pw.SizedBox(width: 6),
-                      pw.Expanded(
-                        child: pw.Text(
-                          clientName,
-                          maxLines: 1,
-                          style: pw.TextStyle(
-                              fontSize:
-                                  FontWidget.getNameSize(clientName, 10, 8),
-                              fontWeight: pw.FontWeight.bold),
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.only(bottom: 2),
+                    child: pw.Row(
+                      children: [
+                        pw.Text('M/s.',
+                            style: pw.TextStyle(
+                                fontSize: 10, fontWeight: pw.FontWeight.bold)),
+                        pw.SizedBox(width: 6),
+                        pw.Expanded(
+                          child: pw.Text(
+                            clientName,
+                            maxLines: 1,
+                            style: pw.TextStyle(
+                                fontSize:
+                                    FontWidget.getNameSize(clientName, 10, 8),
+                                fontWeight: pw.FontWeight.bold),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),),
+                      ],
+                    ),
+                  ),
                   pw.Container(height: 0.5, color: PdfColors.black),
                   pw.SizedBox(height: 4),
 
@@ -737,7 +759,6 @@ class PdfGenerator {
                       ),
                     ],
                   ),
-                
                 ],
               ),
             ),
@@ -778,8 +799,7 @@ class PdfGenerator {
                   child: pw.Row(
                     mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                     children: [
-                      pw.Text('Date :',
-                          style: const pw.TextStyle(fontSize: 9)),
+                      pw.Text('Date :', style: const pw.TextStyle(fontSize: 9)),
                       pw.Text(date, style: const pw.TextStyle(fontSize: 9)),
                     ],
                   ),
@@ -841,7 +861,6 @@ class PdfGenerator {
     required double totalQtyAllPages,
     int startingIndex = 0,
     double minHeight = 380,
-    
   }) {
     // 1️⃣ Decide how many rows this page can show
 
@@ -852,15 +871,16 @@ class PdfGenerator {
 
 // how many empty rows needed to fill the page
     final int emptyCount = remainder <= 26 ? 0 : pageSize - remainder;
-
-final String totalQtyDisplay = totalQtyAllPages % 1 == 0
-    ? totalQtyAllPages.toInt().toString()   // shows "120"  (no .0)
-    : totalQtyAllPages.toStringAsFixed(2);  // shows "12.50"
+    final lastRealIndex = products.isEmpty? -1 : products.length - 1; // last index of real products
+    final String totalQtyDisplay = totalQtyAllPages % 1 == 0
+        ? totalQtyAllPages.toInt().toString() // shows "120"  (no .0)
+        : totalQtyAllPages.toStringAsFixed(2); // shows "12.50"
 
     String _formatQty(String? qty) {
-  final double val = double.tryParse(qty ?? '') ?? 0.0;
-  return val.toInt().toString(); // 12.0 → "12", 5.5 → "5" (truncates)
-}
+      final double val = double.tryParse(qty ?? '') ?? 0.0;
+      return val.toInt().toString(); // 12.0 → "12", 5.5 → "5" (truncates)
+    }
+
     final displayProducts = [
       ...products,
       ...List.generate(
@@ -888,7 +908,7 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
                   int index = startingIndex + entry.key + 1;
                   final bool isBlank = product.isEmpty;
                   return pw.Container(
-                    height:15,
+                    height: 15,
                     alignment: pw.Alignment.center,
                     child: isBlank
                         ? pw.SizedBox()
@@ -955,42 +975,63 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
           ),
           // Qty
           pw.Container(
-            width: 40,
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(width: 1, color: PdfColors.black),
-            ),
-            child: pw.Column(
-              children: [
-                _headerCell('Qty.'),
-                ...displayProducts.map((product) {
-                  return pw.Container(
-                   height:15,
+          width: 40,
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(width: 1, color: PdfColors.black),
+          ),
+          child: pw.Column(
+            children: [
+              _headerCell('Qty.'),
+              ...displayProducts.asMap().entries.expand((entry) {
+                final product = entry.value;
+                final bool isBlank = product.isEmpty;
+
+                final row = <pw.Widget>[
+                  pw.Container(
+                    height: 15,
                     alignment: pw.Alignment.center,
                     child: pw.Text(
-                      _formatQty(product['qty']),
+                      product['qty'] ?? '',
                       style: pw.TextStyle(
-                          fontSize: FontWidget.getQtySize(
-                              _formatQty(product['qty']), 9, 8)),
+                        fontSize: FontWidget.getQtySize(product['qty'] ?? '', 9, 8),
+                      ),
+                    ),
+                  ),
+                   ];
+
+                if (entry.key == lastRealIndex) {
+                  row.add(
+                    pw.Container(
+                      margin: const pw.EdgeInsets.symmetric(horizontal: 4,vertical: 4),
+                      height: 15,
+                      alignment: pw.Alignment.center,
+                      decoration: const pw.BoxDecoration(
+                        border: pw.Border(
+                          top: pw.BorderSide(width: 1, color: PdfColors.black),
+                        ),
+                      ),
+                      child: pw.Text(
+                        totalQtyDisplay,
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
                     ),
                   );
-                }),
-                pw.SizedBox(height: 4),
-                pw.Container(
-                  margin: const pw.EdgeInsets.symmetric(horizontal: 4),
-  height: 15,
-  alignment: pw.Alignment.center,
-  decoration: const pw.BoxDecoration(
-    border: pw.Border(top: pw.BorderSide(width: 1, color: PdfColors.black)),
-  ),
-  child: pw.Text(
-    totalQtyDisplay,
-    style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
-  ),
-),
-              ],
-            ),
-          ),
+                }
 
+                if (isBlank) {
+                  return <pw.Widget>[
+                    pw.Container(height: 15),
+                  ];
+                     }
+
+                return row;
+              }),
+            ],
+          ),
+        ),
           // Rate
           pw.Container(
             width: 50,
@@ -1002,7 +1043,7 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
                 _headerCell('Rate'),
                 ...displayProducts.map((product) {
                   return pw.Container(
-                   height:15,
+                    height: 15,
                     alignment: pw.Alignment.center,
                     child: pw.Text(
                       (product['rate'] ?? '').toString(),
@@ -1026,7 +1067,7 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
                   _headerDiscCell('Disc.(%)'),
                   ...displayProducts.map((product) {
                     return pw.Container(
-                     height:15,
+                      height: 15,
                       alignment: pw.Alignment.center,
                       child: pw.Text(
                         (product['discountInt'] ?? '').toString(),
@@ -1053,7 +1094,7 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
                 _headerCell('Amount'),
                 ...displayProducts.map((product) {
                   return pw.Container(
-                   height:15,
+                    height: 15,
                     alignment: pw.Alignment.center,
                     child: pw.Text(
                       product['amount'] ?? '',
@@ -1089,7 +1130,7 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
     required Map<String, dynamic> branding,
   }) {
     return pw.Container(
-      height: billFormat == 2 ? 126 : 148,
+      height: billFormat == 2 ? 130 : 148,
       // decoration: const pw.BoxDecoration(
       //   border: pw.Border(
       //     bottom: pw.BorderSide(width: 1, color: PdfColors.black),
@@ -1147,8 +1188,8 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
                         pw.Expanded(
                           child: pw.Text(
                             convertToWords(grandTotal),
-                            style: const pw.TextStyle(
-                                fontSize: 9, lineSpacing: 2),
+                            style:
+                                const pw.TextStyle(fontSize: 9, lineSpacing: 2),
                           ),
                         ),
                       ],
@@ -1216,7 +1257,8 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
   }
 
   // ---------- TERMS & SIGNATURE ----------
-  static pw.Widget _buildTermsAndSign(pw.MemoryImage? logoImage, Map<String, dynamic> branding) {
+  static pw.Widget _buildTermsAndSign(
+      pw.MemoryImage? logoImage, Map<String, dynamic> branding) {
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       decoration: pw.BoxDecoration(
@@ -1304,7 +1346,7 @@ final String totalQtyDisplay = totalQtyAllPages % 1 == 0
   // ---------- TERMS & SIGNATURE ----------
   static pw.Widget _buildAutoGenNote() {
     return pw.Container(
-      padding: const pw.EdgeInsets.only(left: 6, right: 6, bottom: 8, top:4),
+      padding: const pw.EdgeInsets.only(left: 6, right: 6, bottom: 8, top: 4),
 
       child: pw.Center(
         child: pw.Text(

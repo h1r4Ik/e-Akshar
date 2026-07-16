@@ -872,7 +872,7 @@ _demoController = TextEditingController();
 
   Future<void> _generateBill() async {
     final formState = _formKey.currentState;
-    debugPrint('🚀 generateBill() STARTED');
+    debugPrint(' generateBill() STARTED');
 
     debugPrint('Form state: $formState');
 
@@ -975,6 +975,9 @@ _demoController = TextEditingController();
               : 'Voucher created successfully!',
           type: SnackBarType.success,
         );
+      }
+      if (isEditMode) {
+        Navigator.of(context).pop(); // Close the edit screen
       }
 
       //  CLEAR FORM AFTER SUCCESSFUL GENERATION
@@ -3639,8 +3642,12 @@ final int emptyRows =
                                                   Text(
                                                     'Party : ',
                                                     style:
-                                                        TextStyle(fontSize: isMobile ? 9 : 13),
-                                                  ),
+                                                        TextStyle(fontSize: FontWidget
+                                                              .getPartyNameSize(
+                                                                 _partyController.text,
+                                                                  isMobile?9:13,
+                                                                  11)),),
+                                                
                                                   Expanded(
                                                     child: _partyAutocomplete(),
                                                   ),
@@ -3759,7 +3766,7 @@ final int emptyRows =
                                         ]
                                  ),
                                   SizedBox(
-                                    height: isMobile? 230: 700,
+                                    height: isMobile? _selectedFormat == 2? 260: 230:700,
                                     child: SingleChildScrollView( child:
                                    Row(
                                   
@@ -4077,7 +4084,7 @@ final int emptyRows =
                                 SizedBox(height: isMobile ? 4: 20),
                                 if (_selectedFormat == 2)
                                   SizedBox(
-                                    height: isMobile? 130: 160,
+                                    height: isMobile? 100: 160,
                                     child: Row(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
@@ -4102,31 +4109,35 @@ final int emptyRows =
                                                 Text(
                                                   _accountBank,
                                                   style: TextStyle(
-                                                    fontSize: 15,
+                                                    fontSize: isMobile ? 8 : 15,
                                                     fontWeight: FontWeight.bold,
                                                   ),
                                                 ),
-                                                SizedBox(height: 4),
+                                                SizedBox(height: 2),
                                                 Text(
                                                   'A/C No. : ${_accountBankAc}',
-                                                  style: const TextStyle(
-                                                      fontSize: 13),
+                                                  style: TextStyle(
+                                                      fontSize: isMobile ? 7 : 13),
                                                 ),
                                                 SizedBox(height: 2),
                                                 Text(
                                                   'IFSC Code : ${_accountIfsc}',
-                                                  style: const TextStyle(
-                                                      fontSize: 13),
+                                                  style:  TextStyle(
+                                                      fontSize: isMobile ? 7 : 13),
                                                 ),
-                                                const SizedBox(height: 4),
+                                                const Spacer(),
                                                 Container(
-                                                  height: isMobile ? 80 : 50,
+                                                  height: isMobile ? 35 : 80,
                                                   decoration: BoxDecoration(
                                                     border: Border.all(
-                                                        width: 1,
+                                                        width: isMobile? 0.5 : 1,
                                                         color: Colors.black),
                                                   ),
-                                                  padding: const EdgeInsets
+                                                  padding: isMobile? const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 4,
+                                                      vertical: 2):
+                                                  const EdgeInsets
                                                       .symmetric(
                                                       horizontal: 12,
                                                       vertical: 3),
@@ -4137,13 +4148,13 @@ final int emptyRows =
                                                     children: [
                                                       Text(
                                                         'Rupees: ',
-                                                        style: const TextStyle(
-                                                            fontSize: 15,
+                                                        style: TextStyle(
+                                                            fontSize: isMobile ? 8 : 15,
                                                             fontWeight:
                                                                 FontWeight
                                                                     .bold),
                                                       ),
-                                                      SizedBox(width: 10),
+                                                      SizedBox(width: 5),
                                                       Expanded(
                                                         child: Text(
                                                           convertToWords(
@@ -4154,8 +4165,8 @@ final int emptyRows =
                                                                   : _grandTotalController
                                                                       .text),
                                                           style:
-                                                              const TextStyle(
-                                                                  fontSize: 13),
+                                                              TextStyle(
+                                                                   fontSize: isMobile ? 7 : 15,),
                                                           overflow: TextOverflow
                                                               .visible,
                                                         ),
@@ -4212,13 +4223,13 @@ final int emptyRows =
                                                               color:
                                                                   Colors.grey),
                                                       children: [
-                                                        const Padding(
+                                                         Padding(
                                                           padding:
-                                                              EdgeInsets.all(4),
+                                                              EdgeInsets.all(2),
                                                           child: Text(
-                                                            'G.Total',
+                                                            'G.TOTAL',
                                                             style: TextStyle(
-                                                              fontSize: 15,
+                                                              fontSize: isMobile? 9 : 15,
                                                               fontWeight:
                                                                   FontWeight
                                                                       .bold,
@@ -4229,7 +4240,7 @@ final int emptyRows =
                                                         Padding(
                                                           padding:
                                                               const EdgeInsets
-                                                                  .all(4),
+                                                                  .all(2),
                                                           child: TextField(
                                                             controller:
                                                                 _grandTotalController,
@@ -4238,8 +4249,9 @@ final int emptyRows =
                                                                     .getFooterSize(
                                                                         _grandTotalController
                                                                             .text,
-                                                                        13,
-                                                                        8)),
+                                                                        10,
+                                                                        7),
+                                                                        color: Colors.black),
                                                             readOnly: false,
                                                             decoration:
                                                                 const InputDecoration(
@@ -4293,7 +4305,7 @@ final int emptyRows =
                                                 Text(
                                                   _accountBank,
                                                   style: TextStyle(
-                                                    fontSize: isMobile? 10: 15,
+                                                    fontSize: isMobile ? 8 : 15,
                                                     fontWeight: FontWeight.bold,
                                                   ),
                                                 ),
@@ -4301,20 +4313,20 @@ final int emptyRows =
                                                 Text(
                                                   'A/C No. : ${_accountBankAc}',
                                                   style: TextStyle(
-                                                      fontSize: isMobile? 7: 15,),
+                                                      fontSize: isMobile? 7: 13,),
                                                 ),
                                                 SizedBox(height: 2),
                                                 Text(
                                                   'IFSC Code : ${_accountIfsc}',
                                                   style: TextStyle(
-                                                      fontSize: isMobile? 7: 15),
+                                                      fontSize: isMobile? 7: 13),
                                                 ),
                                                 Spacer(),
                                                 Container(
-                                                  height: 50,
+                                                  height: isMobile? 35: 50,
                                                   decoration: BoxDecoration(
                                                     border: Border.all(
-                                                        width: 1,
+                                                        width: isMobile? 0.5 : 1,
                                                         color: Colors.black),
                                                   ),
                                                   padding:isMobile? const EdgeInsets
@@ -4332,7 +4344,7 @@ final int emptyRows =
                                                       Text(
                                                         'Rupees: ',
                                                         style: TextStyle(
-                                                           fontSize: isMobile? 10: 15,
+                                                           fontSize: isMobile? 7: 15,
                                                             fontWeight:
                                                                 FontWeight
                                                                     .bold),
@@ -4349,7 +4361,7 @@ final int emptyRows =
                                                                       .text),
                                                           style:
                                                               TextStyle(
-                                                                  fontSize: isMobile? 8: 15),
+                                                                  fontSize: isMobile? 6: 15),
                                                           overflow: TextOverflow
                                                               .visible,
                                                         ),
@@ -4412,22 +4424,22 @@ final int emptyRows =
                                                       children: [
                                                          Padding(
                                                           padding:
-                                                              EdgeInsets.all(isMobile? 2: 4),
+                                                              EdgeInsets.all(2),
                                                           child: Text(
-                                                            'G.Total',
+                                                            'G.TOTAL',
                                                             style: TextStyle(
-                                                              fontSize: isMobile? 9: 13,
+                                                              fontSize: isMobile? 9 : 15,
                                                               fontWeight:
                                                                   FontWeight
                                                                       .bold,
-                                                                      color: Colors.black,
+                                                              color: Colors.black,
                                                             ),
                                                           ),
                                                         ),
                                                         Padding(
                                                           padding:
-                                                              EdgeInsets
-                                                                  .all(isMobile? 2: 4),
+                                                              const EdgeInsets
+                                                                  .all(2),
                                                           child: TextField(
                                                             controller:
                                                                 _grandTotalController,
@@ -4436,8 +4448,9 @@ final int emptyRows =
                                                                     .getFooterSize(
                                                                         _grandTotalController
                                                                             .text,
-                                                                        isMobile? 8: 12,
-                                                                        isMobile? 8: 12)),
+                                                                        10,
+                                                                        7),
+                                                                        color: Colors.black),
                                                             readOnly: false,
                                                             decoration:
                                                                 const InputDecoration(

@@ -144,6 +144,13 @@ class FontWidget{
   return minFont;
 }
 
+  static double getPartyNameSize(String text, double maxFont, double minFont) {
+  if (text.length <= 7) return maxFont;
+  if (text.length <= 12) return maxFont - 1;
+  if (text.length <= 17) return maxFont - 2;
+  if (text.length <= 22) return maxFont - 3;
+  return minFont;
+}
   static double getProductDescriptSize(String text, double maxFont, double minFont) {
   if (text.length <= 40) return maxFont;
   if (text.length <= 45) return maxFont - 1;
