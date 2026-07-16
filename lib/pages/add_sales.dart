@@ -1,5 +1,6 @@
 import 'dart:ffi';
 
+import 'package:e_akshar/pages/voucher_desktop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +10,7 @@ import 'package:e_akshar/widget/widget_support.dart';
 
 import 'package:e_akshar/widget/snackbar.dart';
 import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'dart:convert';
@@ -915,6 +917,8 @@ _demoController = TextEditingController();
     final productList = nonEmptyProducts.map((p) => p.toMap()).toList();
     setState(() => _isGeneratingPdf = true);
 
+    final isMobile = MediaQuery.of(context).size.width <= 700;
+
     try {
       await PdfGenerator.generateAndOpenPdf(
         accountBranding: {
@@ -976,9 +980,11 @@ _demoController = TextEditingController();
           type: SnackBarType.success,
         );
       }
-      if (isEditMode) {
+      if (isEditMode && mounted && isMobile) {
         Navigator.of(context).pop(); // Close the edit screen
       }
+
+      
 
       //  CLEAR FORM AFTER SUCCESSFUL GENERATION
       if (!isEditMode) {
@@ -1255,18 +1261,37 @@ _demoController = TextEditingController();
       FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'bmp', 'gif'],
+        withData: true, // Required on desktop: path may be null, bytes are always available
       );
 
-      if (result != null && result.files.single.path != null) {
-        final filePath = result.files.single.path!;
-        final fileExtension = filePath.split('.').last.toLowerCase();
-        _selectedPdf = File(filePath);
+      if (result != null && result.files.isNotEmpty) {
+        final pickedFile = result.files.single;
+        final fileName = pickedFile.name;
+        final fileExtension = fileName.split('.').last.toLowerCase();
+
+        // On desktop the path can be null (sandboxed) — fall back to bytes written to a temp file
+        File resolvedFile;
+        if (pickedFile.path != null) {
+          resolvedFile = File(pickedFile.path!);
+        } else if (pickedFile.bytes != null) {
+          debugPrint('⚠️ path is null on desktop — writing bytes to temp file');
+          final tempDir = await getTemporaryDirectory();
+          final tempFile = File('${tempDir.path}/$fileName');
+          await tempFile.writeAsBytes(pickedFile.bytes!);
+          resolvedFile = tempFile;
+        } else {
+          debugPrint('❌ FilePicker returned no path and no bytes');
+          setState(() => _isProcessingPdf = false);
+          return;
+        }
+
+        _selectedPdf = resolvedFile;
 
         //  FIX: Properly dispose before clearing
         for (final p in products) {
           p.dispose();
         }
-        products.clear();
+        products.clear(); 
 
         debugPrint('🧹 Cleared existing products');
         debugPrint('📄 File type: $fileExtension');
@@ -1943,6 +1968,9 @@ Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
 
     document.dispose();
 
+    // FIX: Normalize line endings (Windows PDFs use \r\n which can confuse Gemini)
+    pdfText = pdfText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+
     debugPrint('📝 Total extracted text length: ${pdfText.length} chars');
     debugPrint(
         '📝 First 500 chars: ${pdfText.substring(0, pdfText.length > 500 ? 500 : pdfText.length)}');
@@ -1962,6 +1990,13 @@ Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
       } catch (e) {
         debugPrint('OCR fallback error: $e');
       }
+    }
+
+    // FIX: Truncate oversized text to avoid Gemini 400 / token-limit errors on large desktop PDFs
+    const int maxPdfChars = 30000;
+    if (pdfText.length > maxPdfChars) {
+      debugPrint('⚠️ PDF text too long (${pdfText.length} chars) — truncating to $maxPdfChars');
+      pdfText = pdfText.substring(0, maxPdfChars);
     }
 
     Map<String, dynamic>? aiResult;
@@ -1995,7 +2030,7 @@ $pdfText'''
               }
             ],
           }),
-        );
+        ).timeout(const Duration(seconds: 90)); // FIX: Desktop HTTP has no default timeout — must set explicitly
 
         debugPrint('📡 API Response status: ${response.statusCode}');
 
@@ -2099,7 +2134,6 @@ $pdfText'''
 
         //  VALIDATE products before returning
         final List<Map<String, String>> validProducts = [];
-        final pdfTextLower = pdfText.toLowerCase();
         String? firstDiscountInt;
 
         bool allDiscountsSame = true;
@@ -2125,67 +2159,33 @@ $pdfText'''
 
         for (var p in jsonProducts) {
           final description = (p['description'] ?? '').toString().trim();
-          // Convert to string first to safely handle both numeric and string values from Gemini
+
+          // FIX: Only HARD filter is empty/too-short description.
+          // Rate/qty issues are recoverable — don't silently drop valid products.
+          if (description.isEmpty || description.length < 2) {
+            debugPrint('⏭️ Skipping product with empty description');
+            continue;
+          }
+
+          // Safely parse qty — keep raw string if numeric, fall back to '1'
           final qtyRaw = (p['qty'] ?? '').toString().trim();
-          // Keep the raw numeric representation if it is a valid int/double, otherwise default to '0'
-          final qty = double.tryParse(qtyRaw) != null ? qtyRaw : '';
-          final rate = (p['rate'] ?? '0').toString().trim();
+          final qtyNum = double.tryParse(qtyRaw);
+          // FIX: If not parseable (e.g. "5 Nos", ""), default to '1' not ''
+          final String qty = qtyNum != null ? qtyRaw : (qtyRaw.isNotEmpty ? qtyRaw : '1');
+
+          // Safely parse rate — strip common currency symbols before parsing
+          final rateRaw = (p['rate'] ?? '0').toString().trim()
+              .replaceAll(RegExp(r'[₹\$€£,]'), '') // strip currency symbols
+              .trim();
+          final rateNum2 = double.tryParse(rateRaw);
+          // FIX: If not parseable, keep raw string (user can correct), don't drop the product
+          final String rate = rateNum2 != null ? rateRaw : (rateRaw.isNotEmpty ? rateRaw : '0');
+
           final discountInt = (p['discountInt'] ?? '0').toString().trim();
 
-          // Check if product is valid (non-empty description and non-zero values)
-          if (description.isEmpty ||
-              description.length < 2 ||
-              qty == '0' ||
-              qty.isEmpty ||
-              rate == '0' ||
-              rate.isEmpty) {
-            debugPrint(
-                ' Skipping invalid product: $description, qty: $qty, rate: $rate');
-            continue;
-          }
+          debugPrint('🔍 Product: $description | qty: $qty | rate: $rate');
 
-          //  RELAXED CHECK: Check if key parts of description exist in PDF text
-          // Normalize by removing special characters for comparison
-          final normalizedDesc = description
-              .replaceAll(RegExp(r'[^\w\s]'), '') // Remove special chars
-              .toLowerCase();
-          final normalizedPdf = pdfTextLower.replaceAll(RegExp(r'[^\w\s]'), '');
-
-          if (!normalizedPdf.contains(normalizedDesc)) {
-            //  Try checking if any significant word from description exists
-            final words =
-                normalizedDesc.split(' ').where((w) => w.length > 2).toList();
-            bool foundWord = false;
-            for (final word in words) {
-              if (normalizedPdf.contains(word)) {
-                foundWord = true;
-                break;
-              }
-            }
-
-            if (!foundWord && description.length > 5) {
-              debugPrint(
-                  '⚠️ Partial match for: $description (accepting anyway)');
-            }
-          }
-
-          // Additional check: ensure rate and qty are numeric and reasonable
-          try {
-            final qtyNum = double.parse(qty);
-            final rateNum = double.parse(rate);
-
-            if (qtyNum <= 0 || rateNum <= 0) {
-              debugPrint(
-                  ' Skipping product with zero/negative values: $description');
-              continue;
-            }
-          } catch (e) {
-            debugPrint(
-                ' Skipping product with non-numeric values: $description');
-            continue;
-          }
-
-          // Product is valid, add it
+          // Product is valid — add it (even if rate/qty defaulted, user can fix in UI)
           validProducts.add({
             'description': description,
             'hsn': (p['hsn'] ?? '').toString(),

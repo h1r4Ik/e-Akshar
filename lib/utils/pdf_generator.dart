@@ -881,10 +881,15 @@ class PdfGenerator {
       return val.toInt().toString(); // 12.0 → "12", 5.5 → "5" (truncates)
     }
 
+    // FIX: When emptyCount == 0, the totalQty widget is injected after the last product row
+    // but NO other column has a matching extra row — causing the Qty column to overflow.
+    // Force at least 1 empty row so every column stays in sync with the totalQty slot.
+    final int safeEmptyCount = (emptyCount == 0 && products.isNotEmpty) ? 1 : emptyCount;
+
     final displayProducts = [
       ...products,
       ...List.generate(
-        emptyCount,
+        safeEmptyCount,
         (_) => <String, String>{},
       ),
     ];
