@@ -12,10 +12,10 @@ class JumpingDotsLoader extends StatefulWidget {
   const JumpingDotsLoader({
     super.key,
     this.primaryColor = const Color(0xFF006fc0),
-    this.secondaryColor = const Color.fromARGB(255, 141, 222, 251),
+    this.secondaryColor = const Color.fromARGB(255, 203, 203, 203),
     this.dotSize = 12,
     this.spacing = 8,
-    this.duration = const Duration(milliseconds: 900),
+    this.duration = const Duration(milliseconds: 1000),
   });
 
   @override
@@ -44,8 +44,10 @@ class _JumpingDotsLoaderState extends State<JumpingDotsLoader>
   Widget build(BuildContext context) {
     final dots = [
       widget.primaryColor,
-      widget.secondaryColor,
       widget.primaryColor,
+      widget.primaryColor,
+      widget.secondaryColor,
+      widget.secondaryColor,
     ];
 
     return AnimatedBuilder(
@@ -54,27 +56,29 @@ class _JumpingDotsLoaderState extends State<JumpingDotsLoader>
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: List.generate(dots.length, (index) {
-            final phase = (_curve.value * math.pi * 2) + (index * math.pi / 3);
-            final offsetY = -math.sin(phase) * (widget.dotSize * 0.5);
-            final scale = 0.82 + (math.sin(phase + math.pi / 2) + 1) * 0.09;
+           double t = (_controller.value + index * 0.16) % 1.0;
+           double wave = Curves.easeInOut.transform(
+  (1 - (2 * (t - 0.5).abs())).clamp(0.0, 1.0),
+);
 
+double scale = 0.82 + wave * 0.45;
+double opacity = 0.45 + wave * 0.55;
             return Padding(
-              padding: EdgeInsets.symmetric(horizontal: widget.spacing / 2),
-              child: Transform.translate(
-                offset: Offset(0, offsetY),
-                child: Transform.scale(
-                  scale: scale,
-                  child: Container(
-                    width: widget.dotSize,
-                    height: widget.dotSize,
-                    decoration: BoxDecoration(
-                      color: dots[index],
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ),
-            );
+  padding: EdgeInsets.symmetric(horizontal: widget.spacing / 2),
+  child: Transform.scale(
+    scale: scale,
+    child: Opacity(
+      opacity: opacity,
+      child: Container(
+        width: widget.dotSize,
+        height: widget.dotSize,
+        decoration: BoxDecoration(
+          color: dots[index],
+          shape: BoxShape.circle,
+        ),
+      ),
+    ),
+  ),);
           }),
         );
       },

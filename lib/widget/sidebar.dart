@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 import 'package:e_akshar/utils/highlight_shortcut.dart';
 import 'package:e_akshar/providers/nav_provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
-import 'package:e_akshar/providers/theme_provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 

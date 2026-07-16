@@ -9,6 +9,7 @@ import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
 import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
@@ -671,6 +672,12 @@ class _AddDebitNoteState extends State<AddDebitNote> {
       if (!isEditMode) {
         _clearForm();
       }
+
+      final isMobile = MediaQuery.of(context).size.width <= 600;
+
+        if(isEditMode && mounted && isMobile){
+          Navigator.of(context).pop(); // Close the form after editing
+        }
     } catch (e) {
       if (mounted) {
         setState(() => _isGeneratingPdf = false);
@@ -753,11 +760,14 @@ class _AddDebitNoteState extends State<AddDebitNote> {
   Widget build(BuildContext context) {
     return Scaffold(
      
-      body: Form(
+      body:Stack(
+        children: [
+      
+       Form(
         key: _formKey,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: Column(
+          child:Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -1068,8 +1078,18 @@ class _AddDebitNoteState extends State<AddDebitNote> {
             ],
           ),
         ),
+        
       ),
-       bottomNavigationBar: SafeArea(
+        if (_isGeneratingPdf)
+          
+            Container(
+              color: Colors.black.withValues(alpha: 0.80),
+              child: const Center(child: JumpingDotsLoader()),
+            ),
+        ]),
+       bottomNavigationBar: 
+       !_isGeneratingPdf?
+       SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child:ClipRRect(
@@ -1121,7 +1141,8 @@ class _AddDebitNoteState extends State<AddDebitNote> {
                   ),
                 ),
               ),
-            ),
+            ):
+            const SizedBox.shrink(),
       
     );
   }

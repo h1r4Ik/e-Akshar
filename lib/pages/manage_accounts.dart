@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/nav_provider.dart';
 import 'dart:io' as Platform ;
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
 
 class ManageAccountsPage extends StatelessWidget {
   final bool entryFlow;
@@ -33,7 +34,7 @@ class ManageAccountsPage extends StatelessWidget {
             label: const Text('Add Account'),
           ),
           body: accountProvider.isLoading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: JumpingDotsLoader())
               : accounts.isEmpty
                   ? _EmptyAccountsState(
                       entryFlow: entryFlow,
@@ -57,8 +58,8 @@ class ManageAccountsPage extends StatelessWidget {
                           borderRadius: BorderRadius.circular(18),
                           onTap: () async {
                             await accountProvider.setActiveAccount(accountId);
-                            
-                           
+                          
+                            const Center(child: JumpingDotsLoader(),);
 
                             Navigator.pushReplacement(
                               context,
@@ -726,7 +727,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: JumpingDotsLoader(),
                         )
                       : Icon(
                           Icons.upload_file,
@@ -846,7 +847,7 @@ Widget _buildVoucherLogoSection(BuildContext context) {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: JumpingDotsLoader(),
                         )
                       : Icon(
                           Icons.upload_file,

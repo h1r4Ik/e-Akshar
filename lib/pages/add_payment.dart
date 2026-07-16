@@ -12,6 +12,8 @@ import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
+
 import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
@@ -877,6 +879,12 @@ String _formatUpdatedAt() {
         if (!isEditMode) {
           _clearForm();
         }
+
+        final isMobile = MediaQuery.of(context).size.width <= 600;
+
+        if(isEditMode && mounted && isMobile){
+          Navigator.of(context).pop(); // Close the form after editing
+        }
       }
     } catch (e) {
       debugPrint(' Error: $e');
@@ -994,7 +1002,8 @@ String _formatUpdatedAt() {
 	              children: [
 	                SingleChildScrollView(
 	                  padding: const EdgeInsets.only(bottom: 96),
-	                  child: Container(
+	                  child: 
+                    Container(
 	                    margin: isMobile? const EdgeInsets.only(
 	                        top:20,left: 10, right: 10, bottom: 16):
 	                        const EdgeInsets.only(
@@ -1798,33 +1807,14 @@ String _formatUpdatedAt() {
 	                    ),
 	                  ),
 	                ),
+                    if (_isGeneratingPdf)
+          
+            Container(
+              color: Colors.black.withValues(alpha: 0.80),
+              child: const Center(child: JumpingDotsLoader()),
+            ),
 
-	                if (_isUploadingScreenshot || _isGeneratingPdf)
-                    Container(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.18),
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ShimmerSkeleton.rect(
-                              width: 220,
-                              height: 14,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            const SizedBox(height: 12),
-                            ShimmerSkeleton.rect(
-                              width: 160,
-                              height: 10,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-	             
+	              
 	              //   Positioned(
 	              //     right: 10,
 	              //     top: 10,
@@ -1941,7 +1931,9 @@ String _formatUpdatedAt() {
               //   ),
               ],
             ),
-            bottomNavigationBar: SafeArea(
+            bottomNavigationBar:
+            !_isGeneratingPdf?
+             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: ClipRRect(
@@ -2037,7 +2029,8 @@ String _formatUpdatedAt() {
                       
                     ),
                   ),
-                ),
+                ):
+                const SizedBox.shrink(),
               ),
             ),
           ),);

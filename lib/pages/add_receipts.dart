@@ -10,6 +10,8 @@ import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:dropdown_search/dropdown_search.dart';
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
+
 import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
@@ -900,6 +902,7 @@ String _accountGstin = '';
         accountId: _accountId,
       );
 
+
       // Save PDF URL to Firestore
       await _accountCollection('receipts')
           .doc(receiptDocId)
@@ -910,6 +913,7 @@ String _accountGstin = '';
 
       if (mounted) {
         setState(() => _isGeneratingPdf = false);
+
         CustomSnackBar.show(
           context,
           message: isEditMode
@@ -921,6 +925,11 @@ String _accountGstin = '';
         //  CLEAR FORM AFTER SUCCESSFUL SAVE
         if (!isEditMode) {
           _clearForm();
+        }
+      final isMobile = MediaQuery.of(context).size.width <= 600;
+
+        if(isEditMode && mounted && isMobile){
+          Navigator.of(context).pop(); // Close the form after editing
         }
       }
     } catch (e) {
@@ -1012,7 +1021,9 @@ String _accountGstin = '';
             body: Stack(
               children: [
                 SingleChildScrollView(
-                  child: Container(
+                  child: 
+                
+                  Container(
                    margin: isMobile? const EdgeInsets.only(
                         left: 10, right: 10):
                         const EdgeInsets.only(
@@ -1785,9 +1796,18 @@ String _accountGstin = '';
                     ),
                   ),
                 ),
+
+                 if (_isGeneratingPdf)
+          
+            Container(
+              color: Colors.black.withValues(alpha: 0.80),
+              child: const Center(child: JumpingDotsLoader()),
+            ),
               ],
             ),
-             bottomNavigationBar: SafeArea(
+             bottomNavigationBar:
+             !_isGeneratingPdf?
+              SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child:ClipRRect(
@@ -1812,17 +1832,7 @@ String _accountGstin = '';
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              if (_isGeneratingPdf)
-                                SizedBox(
-                                  width: 100,
-                                  height: 20,
-                                  child: JumpingDots(
-                                    color: Theme.of(context).colorScheme.onSurface,
-                                    numberOfDots: 3,
-                                    innerPadding: 0.7,
-                                  ),
-                                )
-                              else
+                              
                                 Text(
                                   'Generate',
                                   style: TextStyle(
@@ -1839,7 +1849,8 @@ String _accountGstin = '';
                   ),
                 ),
               ),
-            ),
+            ):
+            const SizedBox.shrink(),
       
           ),
         ),

@@ -11,6 +11,8 @@ import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:intl/intl.dart'; // For date formatting
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
+
 import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
@@ -38,6 +40,7 @@ class _PurchaseVoucherScreenState extends State<PurchaseVoucherScreen> {
   File? _selectedFile;
   String? _previewPath;
   bool _isUploading = false;
+  bool _isGenerating = false;
   bool _showPreview = false;
   List<Map<String, dynamic>> ledgers = [];
   String selectedLedgerId = '';
@@ -195,6 +198,7 @@ Future<void> _loadAndEditPurchase() async {
   }
 
   Future<void> _pickPdf() async {
+      setState(() => _isUploading = true);
     FilePickerResult? result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf'],
@@ -210,7 +214,7 @@ Future<void> _loadAndEditPurchase() async {
       await _selectedFile!.copy(_previewPath!);
       
       setState(() => _showPreview = true);
-  setState(() => _isUploading = true);
+  setState(() => _isUploading = false);
 
     }
   }
@@ -225,6 +229,7 @@ Future<void> _savePurchase() async {
     );
     return;
   }
+    setState(() => _isGenerating = true);
 
 
   try {
@@ -277,6 +282,8 @@ Future<void> _savePurchase() async {
         },
       );} 
       if (mounted) {
+    setState(() => _isGenerating = false);
+
           CustomSnackBar.show(
                                   context,
                                   message: 'Purchase Voucher Updated Successfully',
@@ -305,6 +312,8 @@ Future<void> _savePurchase() async {
         },
       );}
       if (mounted) {
+           setState(() => _isGenerating = false);
+
             CustomSnackBar.show(
                                   context,
                                   message: 'Purchase Voucher Saved Successfully',
@@ -320,7 +329,9 @@ Future<void> _savePurchase() async {
       setState(() {
         _isEditing = false;
         _purchaseId = null;
+        _isGenerating = false;
         voucherNoController.clear();
+        
         dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
         supplierNameController.clear();
         amountController.clear();
@@ -333,11 +344,18 @@ Future<void> _savePurchase() async {
         parentFolder = '';
       });
 
+      final isMobile = MediaQuery.of(context).size.width <= 600;
+
+        if(_isEditing && mounted && isMobile){
+          Navigator.of(context).pop(); // Close the form after editing
+        }
       // Prepare next voucher number for a new entry
       await _getNextVoucherNumber();
     }
   }} catch (e) {
     if (mounted) {
+    setState(() => _isGenerating = false);
+
           CustomSnackBar.show(
                                   context,
                                   message: 'Error: $e',
@@ -379,7 +397,8 @@ Future<void> _savePurchase() async {
       body: Stack(
         children: [
           SingleChildScrollView(
-            child: Container(
+            child: 
+            Container(
                    margin: isMobile? const EdgeInsets.only(
                         top: 20, left: 10, right: 10,):
                         const EdgeInsets.only(
@@ -807,10 +826,11 @@ Future<void> _savePurchase() async {
 	          ),
           ),
 
-          if (_isUploading)
+          if (_isUploading | _isGenerating)
+          
             Container(
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.26),
-              child: const Center(child: CircularProgressIndicator()),
+              color: Colors.black.withValues(alpha: 0.80),
+              child: const Center(child: JumpingDotsLoader()),
             ),
         ],
       ),
@@ -863,7 +883,7 @@ Future<void> _savePurchase() async {
                         Expanded(flex:2,child:
                         GestureDetector(
                           onTap: () {
-                          
+                            
                             _savePurchase();
                           },
                          child: Container(

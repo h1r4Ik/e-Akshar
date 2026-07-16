@@ -1,12 +1,12 @@
 import 'dart:ffi';
 
-import 'package:e_akshar/pages/voucher_desktop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/utils/pdf_generator.dart';
 import 'package:e_akshar/widget/widget_support.dart';
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
 
 import 'package:e_akshar/widget/snackbar.dart';
 import 'dart:io';
@@ -16,15 +16,12 @@ import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dart:math' as math;
-import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/widget/shimmer_skeleton.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:e_akshar/widget/jumping_dots_loader.dart';
 
 
 
@@ -183,7 +180,6 @@ class _AddBillsState extends State<AddBills> {
   final _lrNoController = TextEditingController();
   final _dateController = TextEditingController();
   final _partyController = TextEditingController();
-  final _billFormatController = TextEditingController();
 
   final _clientNameController = TextEditingController();
   final _clientGstinController = TextEditingController();
@@ -192,7 +188,6 @@ class _AddBillsState extends State<AddBills> {
   final _clientPinController = TextEditingController();
   final _clientStateController = TextEditingController();
   final _clientCPSController = TextEditingController();
-
 
   final _discountAllController = TextEditingController(text: '0');
   final _discountedAmountController = TextEditingController();
@@ -217,14 +212,21 @@ class _AddBillsState extends State<AddBills> {
     return _accountRef.collection(collectionName);
   }
 
+  late final VoidCallback _syncLedgerAutocompleteListener;
+  late final VoidCallback _syncPartyAutocompleteListener;
+
   void _handleAccountSwitch(String accountId) {
     if (_accountId == accountId) return;
     setState(() {
       _accountId = accountId;
       _ledgers = [];
       _isLoadingClients = true;
+      _autocompleteController?.removeListener(_syncLedgerAutocompleteListener);
       _autocompleteController?.dispose();
       _autocompleteController = null;
+      _partyAutocompleteController?.removeListener(_syncPartyAutocompleteListener);
+      _partyAutocompleteController?.dispose();
+      _partyAutocompleteController = null;
       _selectedParentFolder = 'Uncategorized';
       logoData = null;
       voucherLogoImage = null;
@@ -449,6 +451,18 @@ class _AddBillsState extends State<AddBills> {
   @override
   void initState() {
     super.initState();
+    _syncLedgerAutocompleteListener = () {
+      final controller = _autocompleteController;
+      if (controller != null && _clientNameController.text != controller.text) {
+        _clientNameController.text = controller.text;
+      }
+    };
+    _syncPartyAutocompleteListener = () {
+      final controller = _partyAutocompleteController;
+      if (controller != null && _partyController.text != controller.text) {
+        _partyController.text = controller.text;
+      }
+    };
     _loadBranding(_accountId);
 
     // Default date
@@ -990,6 +1004,8 @@ _demoController = TextEditingController();
       if (!isEditMode) {
         _clearForm();
       }
+
+     
     } catch (e) {
       if (mounted) {
         debugPrint('Bill error: $e'); // For logs
@@ -1035,21 +1051,17 @@ _demoController = TextEditingController();
       displayStringForOption: (o) => (o['name'] ?? '').toString(),
       fieldViewBuilder:
           (context, textEditingController, focusNode, onFieldSubmitted) {
-        //  Store reference to the autocomplete controller
-        _autocompleteController = textEditingController;
+        if (_autocompleteController != textEditingController) {
+          _autocompleteController?.removeListener(_syncLedgerAutocompleteListener);
+          _autocompleteController = textEditingController;
+          _autocompleteController?.addListener(_syncLedgerAutocompleteListener);
+        }
 
         //  In edit mode, pre-fill the autocomplete field ONCE only
         if (isEditMode && !_ledgerAutocompletePrefilled && _clientNameController.text.isNotEmpty) {
           _ledgerAutocompletePrefilled = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) textEditingController.text = _clientNameController.text;
-          });
-        }
-
-        //  Sync changes back to main controller — add listener only once
-        if (!textEditingController.hasListeners) {
-          textEditingController.addListener(() {
-            _clientNameController.text = textEditingController.text;
           });
         }
 
@@ -1106,10 +1118,7 @@ _demoController = TextEditingController();
       return Center(
         child: Padding(
           padding: EdgeInsets.all(8),
-          child: JumpingDots(
-            color: const Color.fromARGB(145, 158, 158, 158),
-            numberOfDots: 4,
-          ),
+          child: JumpingDotsLoader()
         ),
       );
     }
@@ -1125,21 +1134,17 @@ _demoController = TextEditingController();
       displayStringForOption: (o) => (o['name'] ?? '').toString(),
       fieldViewBuilder:
           (context, textEditingController, focusNode, onFieldSubmitted) {
-        //  Store reference to the party autocomplete controller
-        _partyAutocompleteController = textEditingController;
+        if (_partyAutocompleteController != textEditingController) {
+          _partyAutocompleteController?.removeListener(_syncPartyAutocompleteListener);
+          _partyAutocompleteController = textEditingController;
+          _partyAutocompleteController?.addListener(_syncPartyAutocompleteListener);
+        }
 
         //  In edit mode, pre-fill the autocomplete field ONCE only
         if (isEditMode && !_partyAutocompletePrefilled && _partyController.text.isNotEmpty) {
           _partyAutocompletePrefilled = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) textEditingController.text = _partyController.text;
-          });
-        }
-
-        //  Sync changes back to main controller — add listener only once
-        if (!textEditingController.hasListeners) {
-          textEditingController.addListener(() {
-            _partyController.text = textEditingController.text;
           });
         }
 
@@ -1222,35 +1227,6 @@ _demoController = TextEditingController();
     super.dispose();
   }
 
-  // Show dialog to select between local or Firebase PDFs
-  Future<void> _importFromPdf() async {
-    if (_isProcessingPdf) return;
-
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Import'),
-        content: const Text('Choose source:'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _importFromLocalFile();
-            },
-            child: const Text('Local File'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _importFromFirebase();
-            },
-            child: const Text('Cloud Storage'),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Import PDF/Image from local device (supports PDF, JPG, PNG, etc.)
   Future<void> _importFromLocalFile() async {
     if (_isProcessingPdf) return;
@@ -1267,11 +1243,16 @@ _demoController = TextEditingController();
       if (result != null && result.files.isNotEmpty) {
         final pickedFile = result.files.single;
         final fileName = pickedFile.name;
-        final fileExtension = fileName.split('.').last.toLowerCase();
+        final fileExtension = (pickedFile.extension?.isNotEmpty == true
+          ? pickedFile.extension!
+          : fileName.contains('.')
+              ? fileName.split('.').last
+              : '')
+            .toLowerCase();
 
         // On desktop the path can be null (sandboxed) — fall back to bytes written to a temp file
         File resolvedFile;
-        if (pickedFile.path != null) {
+        if (pickedFile.path?.trim().isNotEmpty == true) {
           resolvedFile = File(pickedFile.path!);
         } else if (pickedFile.bytes != null) {
           debugPrint('⚠️ path is null on desktop — writing bytes to temp file');
@@ -1321,7 +1302,7 @@ _demoController = TextEditingController();
           _setupProductListeners(emptyProduct);
 
           setState(() => _isProcessingPdf = false);
- 
+
           CustomSnackBar.show(
             context,
             message: 'No Products Found in PDF',
@@ -1379,215 +1360,6 @@ _demoController = TextEditingController();
 
       CustomSnackBar.show(context,
           message: 'Import failed: ${e.toString()}', type: SnackBarType.error);
-    }
-  }
-
-  /// Import PDF from Firebase Cloud
-  Future<void> _importFromFirebase() async {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Loading Firebase PDFs...'),
-        content: SizedBox(
-          height: 100,
-          child: Center(
-            child: JumpingDots(
-              color: Color.fromARGB(145, 92, 92, 92),
-              numberOfDots: 4,
-            ),
-          ),
-        ),
-      ),
-    );
-
-    try {
-      // Fetch all scanned PDFs from Firestore
-      final snapshot = await _accountCollection('scanned_pdfs')
-          .where('userId', isEqualTo: 'JxUwZWP2H6RsA64wQvxQPEpvW423')
-          .orderBy('timestamp', descending: true)
-          .get();
-
-      if (!mounted) return;
-      Navigator.pop(context); // Close loading dialog
-
-      if (snapshot.docs.isEmpty) {
-        CustomSnackBar.show(
-          context,
-          message: 'No scanned PDFs available in Firebase',
-          type: SnackBarType.warning,
-        );
-        return;
-      }
-
-      // Show list of available PDFs
-      if (!mounted) return;
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Select Scanned PDF'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: snapshot.docs.length,
-              itemBuilder: (context, index) {
-                final doc = snapshot.docs[index];
-                final data = doc.data();
-                final uploadDate = data['uploadDate'] ?? 'Unknown';
-                final pageCount = data['pageCount'] ?? 0;
-
-                return ListTile(
-                  leading: const Icon(Icons.description),
-                  title: Text('PDF - $uploadDate'),
-                  subtitle: Text('$pageCount page(s)'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _processPdfFromFirebase(
-                      data['storageFolder'],
-                      data['filePrefix'],
-                      data['pageCount'],
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-          ],
-        ),
-      );
-    } catch (e) {
-      if (mounted) Navigator.pop(context);
-      debugPrint(' Firebase error: $e');
-      CustomSnackBar.show(
-        context,
-        message: 'Error fetching PDFs: $e',
-        type: SnackBarType.error,
-      );
-    }
-  }
-
-  /// Process PDF from Firebase by downloading and converting to PDF
-  Future<void> _processPdfFromFirebase(
-    String storageFolder,
-    String filePrefix,
-    int pageCount,
-  ) async {
-    if (!mounted) return;
-    setState(() => _isProcessingPdf = true);
-
-    try {
-      // Download PDF directly from Firebase Storage
-      final tempDir = Directory.systemTemp;
-      final tempPdfDir = Directory('${tempDir.path}/temp_pdf_scan');
-      if (!tempPdfDir.existsSync()) {
-        tempPdfDir.createSync(recursive: true);
-      }
-
-      // Download the uploaded PDF file
-      final fileName = '$filePrefix.pdf';
-      final storageRef =
-          FirebaseStorage.instance.ref().child('$storageFolder/$fileName');
-
-      final bytes = await storageRef.getData();
-
-      // Save downloaded PDF locally
-      _selectedPdf = File(
-          '${tempPdfDir.path}/downloaded_${DateTime.now().millisecondsSinceEpoch}.pdf');
-      await _selectedPdf!.writeAsBytes(bytes ?? []);
-
-      debugPrint(' Downloaded PDF from Firebase: $fileName');
-
-      //  FIX: Properly dispose before clearing
-      for (final p in products) {
-        p.dispose();
-      }
-      products.clear();
-
-      debugPrint('🧹 Cleared existing products');
-
-      // Extract data from file (now handles both PDF and scanned PDFs with OCR)
-      final extraction = await _extractProductsFromPdf(_selectedPdf!);
-      final extractedProductsList =
-          extraction['products'] as List<dynamic>? ?? [];
-      final discountPercent = extraction['discountInt'] as String? ?? '0' ;
-      final discountAllPercent = extraction['discount'] as String? ?? '0' ;
-
-      //  Convert List<dynamic> to List<Map<String, String>>
-      final List<Map<String, String>> extractedProducts = extractedProductsList
-          .map(
-              (item) => Map<String, String>.from(item as Map<dynamic, dynamic>))
-          .toList();
-
-      debugPrint('📦 Extracted ${extractedProducts.length} products');
-      debugPrint('💰 Extracted discount: $discountPercent%');
-
-      if (extractedProducts.isEmpty) {
-        final emptyProduct = Product();
-        products.add(emptyProduct);
-        _setupProductListeners(emptyProduct);
-
-        setState(() => _isProcessingPdf = false);
-        CustomSnackBar.show(
-          context,
-          message: 'No products found in PDF',
-          type: SnackBarType.warning,
-        );
-        return;
-      }
-
-      // Populate form
-      for (final productData in extractedProducts) {
-        final product = Product();
-        product.descriptionController.text = productData['description'] ?? '';
-        product.hsnController.text = productData['hsn'] ?? '';
-        product.qtyController.text = productData['qty'] ?? '';
-        product.boxController.text = productData['box'] ?? '';
-        product.rateController.text = productData['rate'] ?? '0';
-         product.discountIntController.text = productData['discountInt']?? '0';
-        product.amountController.text = productData['amount'] ?? '0';
-
-        products.add(product);
-        _setupProductListeners(product);
-        _calculateAmount(product);
-      }
-
-      // Add empty row at end
-      if (products.isEmpty ||
-          products.last.descriptionController.text.isNotEmpty) {
-        final emptyProduct = Product();
-        products.add(emptyProduct);
-        _setupProductListeners(emptyProduct);
-      }
-
-      // Apply discount from PDF
-
-
-      debugPrint(' Total products after import: ${products.length}');
-
-      setState(() => _isProcessingPdf = false);
-
-      if (mounted) {
-        Future.delayed(const Duration(milliseconds: 2000), () {});
-      }
-
-      // Cleanup temp files
-      await tempPdfDir.delete(recursive: true);
-    } catch (e, stackTrace) {
-      debugPrint(' Firebase PDF processing error: $e');
-      debugPrint(' Stack trace: $stackTrace');
-
-      setState(() => _isProcessingPdf = false);
-
-      CustomSnackBar.show(
-        context,
-        message: 'Error processing PDF: $e',
-        type: SnackBarType.error,
-      );
     }
   }
 
@@ -1820,7 +1592,7 @@ _demoController = TextEditingController();
       final geminiText = await _callGeminiForText(
         'Extract all readable text from this document image. Preserve line breaks and reading order. Return text only.',
         inlineData: imageBytes,
-        mimeType: 'image/png',
+        mimeType: _mimeTypeForExtension(imageFile.path),
       );
       if (geminiText.isNotEmpty) {
         debugPrint('✅ Gemini OCR successful: ${geminiText.length} chars');
@@ -1845,6 +1617,25 @@ _demoController = TextEditingController();
 
     debugPrint('❌ All OCR methods failed');
     return '';
+  }
+
+  String _mimeTypeForExtension(String path) {
+    final extension = path.contains('.') ? path.split('.').last.toLowerCase() : '';
+    switch (extension) {
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      case 'png':
+        return 'image/png';
+      case 'bmp':
+        return 'image/bmp';
+      case 'gif':
+        return 'image/gif';
+      case 'webp':
+        return 'image/webp';
+      default:
+        return 'image/png';
+    }
   }
 
   Future<String> _ocrWithGeminiPdf(File pdfFile) async {
@@ -3265,6 +3056,13 @@ final int emptyRows =
          
             body: Stack(
               children: [
+                   _isGeneratingPdf? 
+          SizedBox(
+            height: MediaQuery.of(context).size.height * 0.8,
+            child:
+            
+          const Center(child: JumpingDotsLoader())):
+         
                 Form(
                   key: _formKey,
                   child: SingleChildScrollView(
@@ -4485,6 +4283,7 @@ final int emptyRows =
                         ),
                       ],
                     ),
+
                   ),
                 ),
               //   Positioned(
@@ -4685,9 +4484,16 @@ final int emptyRows =
               //       ),
               //     ),
               //   ),
+                  if (_isProcessingPdf|_isGeneratingPdf)
+          
+            Container(
+              color: Colors.black.withValues(alpha: 0.80),
+              child: const Center(child: JumpingDotsLoader()),
+            ),
                ],
             ),
-              bottomNavigationBar: 
+              bottomNavigationBar:
+              !_isGeneratingPdf?
               SafeArea(
                 
               child: Padding(
@@ -4717,8 +4523,8 @@ final int emptyRows =
                               ),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: 
-                            !_isProcessingPdf? Text(
+                            child:
+                             Text(
                               'Import',
                               style: TextStyle(
                                 fontSize: 15,
@@ -4728,15 +4534,6 @@ final int emptyRows =
                               ),
                               textAlign: TextAlign.center,
                             
-                            ): SizedBox(
-                              height: 20,
-                              child: JumpingDotsLoader(
-                                primaryColor: Theme.of(context).colorScheme.primary,
-                                secondaryColor: Theme.of(context).colorScheme.secondary,
-                                dotSize: 10,
-                                spacing: 8,
-                                duration: const Duration(milliseconds: 900),
-                              ),
                             ),
                          
                           
@@ -4747,7 +4544,7 @@ final int emptyRows =
                         Expanded(flex:1,child:
                     
                          GestureDetector(
-                          onTap: _generateBill,
+                          onTap:_isProcessingPdf? null: _generateBill,
                           child: 
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -4766,16 +4563,7 @@ final int emptyRows =
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: 
-                            _isGeneratingPdf? SizedBox(
-                              height: 20,
-                              child: JumpingDotsLoader(
-                                primaryColor: Theme.of(context).colorScheme.primary,
-                                secondaryColor: Theme.of(context).colorScheme.secondary,
-                                dotSize: 10,
-                                spacing: 8,
-                                duration: const Duration(milliseconds: 900),
-                              ),
-                            ):
+                            
                           Text(
                               'Generate',
                               style: TextStyle(
@@ -4872,7 +4660,8 @@ final int emptyRows =
                   ),
                 ),
               ),
-            ),
+            ):
+            const SizedBox.shrink(),
          
           ),
         ),

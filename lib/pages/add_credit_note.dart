@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:jumping_dot/jumping_dot.dart';
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
 import 'package:e_akshar/utils/debit_credit_note_pdf_service.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
@@ -668,6 +669,12 @@ class _AddCreditNoteState extends State<AddCreditNote> {
       if (!isEditMode) {
         _clearForm();
       }
+
+      final isMobile = MediaQuery.of(context).size.width <= 600;
+
+        if(isEditMode && mounted && isMobile){
+          Navigator.of(context).pop(); // Close the form after editing
+        }
     } catch (e) {
       if (mounted) {
         setState(() => _isGeneratingPdf = false);
@@ -750,11 +757,19 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   Widget build(BuildContext context) {
     return Scaffold(
      
-      body: Form(
+      body:Stack(
+        children: [
+       Form(
         key: _formKey,
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: Column(
+          child: 
+          _isGeneratingPdf?
+          SizedBox(
+            height: MediaQuery.of(context).size.height * 0.8,
+            child:
+          const Center(child: JumpingDotsLoader())):
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -1067,7 +1082,17 @@ class _AddCreditNoteState extends State<AddCreditNote> {
           ),
         ),
       ),
-       bottomNavigationBar: SafeArea(
+       if (_isGeneratingPdf)
+          
+            Container(
+              color: Colors.black.withValues(alpha: 0.80),
+              child: const Center(child: JumpingDotsLoader()),
+            ),
+            ],
+    ),
+       bottomNavigationBar: 
+       !_isGeneratingPdf?
+       SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child:ClipRRect(
@@ -1092,18 +1117,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              if (_isGeneratingPdf)
-                                SizedBox(
-                                  width: 100,
-                                  height: 20,
-                                  child: JumpingDots(
-                                    color: Theme.of(context).colorScheme.onSurface,
-                                    numberOfDots: 3,
-                                    innerPadding: 0.7,
-                                  ),
-                                )
-                              else
-                                Text(
+                             Text(
                                   'Generate',
                                   style: TextStyle(
                                     fontSize: 15,
@@ -1119,7 +1133,8 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                   ),
                 ),
               ),
-            ),
+            ):
+            const SizedBox.shrink(),
       
     );
   }

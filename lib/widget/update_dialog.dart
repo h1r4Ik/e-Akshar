@@ -79,12 +79,12 @@ class _UpdateDialogState extends State<UpdateDialog> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color:theme.colorScheme.secondary.withOpacity(0.1),
+                      color:theme.colorScheme.secondary.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
                       Icons.downloading_sharp,
-                      color: theme.iconTheme.color?.withOpacity(0.9),
+                      color: theme.iconTheme.color?.withValues(alpha: 0.9),
                       size: 24,
                     ),
                   ),
@@ -97,14 +97,14 @@ class _UpdateDialogState extends State<UpdateDialog> {
                           'Update available',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
-                            color: theme.colorScheme.onSurface.withOpacity(0.9)
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.9)
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'A new version is ready to install.',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface.withOpacity(0.7),
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                           ),
                         ),
                       ],
@@ -119,7 +119,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceVariant.withOpacity(0.4),
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -132,7 +132,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                             'Current',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurface
-                                  .withOpacity(0.6),
+                                  .withValues(alpha: 0.6),
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -181,7 +181,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                       ? null // Indeterminate at start
                       : _downloadProgress,
                   color: theme.colorScheme.primary,
-                  backgroundColor: theme.colorScheme.secondary.withOpacity(0.2),
+                  backgroundColor: theme.colorScheme.secondary.withValues(alpha: 0.2),
                   minHeight: 6,
                   borderRadius: BorderRadius.circular(999),
                 ),
@@ -193,7 +193,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                       'Downloading update…',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurface
-                            .withOpacity(0.7),
+                            .withValues(alpha: 0.7),
                       ),
                     ),
                     Text(
