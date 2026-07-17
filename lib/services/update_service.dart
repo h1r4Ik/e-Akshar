@@ -17,9 +17,9 @@ class UpdateService {
   // Generate one at: https://github.com/settings/tokens
   // Scopes needed: repo (full control of private repositories)
   static String get githubToken {
-    final token = envVars['GITHUB_API'] ?? '';
+    final token = envVars['UPDATE_API'] ?? '';
     if (token.isEmpty) {
-      debugPrint('⚠️ WARNING: GITHUB_API token not found in .env file');
+      debugPrint('⚠️ WARNING: UPDATE_API token not found in .env file');
     }
     return token;
   }

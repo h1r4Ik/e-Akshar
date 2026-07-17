@@ -479,7 +479,7 @@ Future<void> _savePurchase() async {
                           readOnly: false,
                            decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                            suffixIcon: Icon(Iconsax.calendar, size: 20, color: Theme.of(context).iconTheme.color),
+                            suffixIcon: Icon(Iconsax.calendar_2, size: 20, color: Theme.of(context).iconTheme.color),
                             border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
                             ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
                             filled: true,

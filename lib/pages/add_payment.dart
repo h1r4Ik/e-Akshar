@@ -1069,7 +1069,7 @@ String _formatUpdatedAt() {
                                   controller: _dateController,
                                   label: 'Date',
                                   readOnly: false,
-                                  suffixIcon: Icon(Iconsax.calendar,color: Theme.of(context).iconTheme.color,size: 22,),
+                                  suffixIcon: Icon(Iconsax.calendar_2,color: Theme.of(context).iconTheme.color,size: 22,),
                                   onTap: _selectDate,
                                   validator: (v) =>
                                       v?.isEmpty ?? true ? 'Select date' : null,

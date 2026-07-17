@@ -47,7 +47,7 @@ jobs:
           GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
           GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
           VISION_API_KEY_1: ${{ secrets.VISION_API_KEY_1 }}
-          GITHUB_API: ${{ secrets.UPDATE_API }}
+          UPDATE_API: ${{ secrets.UPDATE_API }}
         run: |
           if [[ -z "${GEMINI_API_KEY_1:-}${GEMINI_API_KEY_2:-}${GEMINI_API_KEY_3:-}${GEMINI_API_KEY_4:-}${GEMINI_API_KEY_5:-}${GEMINI_API_KEY_6:-}${VISION_API_KEY_1:-}" ]]; then
             echo "Missing API secrets for build. Add at least one Gemini or Vision key in GitHub Secrets."
@@ -62,7 +62,7 @@ jobs:
           GEMINI_API_KEY_5=${GEMINI_API_KEY_5}
           GEMINI_API_KEY_6=${GEMINI_API_KEY_6}
           VISION_API_KEY_1=${VISION_API_KEY_1}
-          GITHUB_API=${GITHUB_API}
+          UPDATE_API=${UPDATE_API}
           EOF
 
           echo "Created .env from GitHub Secrets"
@@ -137,7 +137,7 @@ jobs:
           GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
           GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
           VISION_API_KEY_1: ${{ secrets.VISION_API_KEY_1 }}
-          GITHUB_API: ${{ secrets.UPDATE_API }}
+          UPDATE_API: ${{ secrets.UPDATE_API }}
         run: |
           if [[ -z "${GEMINI_API_KEY_1:-}${GEMINI_API_KEY_2:-}${GEMINI_API_KEY_3:-}${GEMINI_API_KEY_4:-}${GEMINI_API_KEY_5:-}${GEMINI_API_KEY_6:-}${VISION_API_KEY_1:-}" ]]; then
             echo "Missing API secrets for build. Add at least one Gemini or Vision key in GitHub Secrets."
@@ -152,7 +152,7 @@ jobs:
           GEMINI_API_KEY_5=${GEMINI_API_KEY_5}
           GEMINI_API_KEY_6=${GEMINI_API_KEY_6}
           VISION_API_KEY_1=${VISION_API_KEY_1}
-          GITHUB_API=${GITHUB_API}
+          UPDATE_API=${UPDATE_API}
           EOF
 
           echo "Created .env from GitHub Secrets"

@@ -1090,7 +1090,7 @@ String _accountGstin = '';
                                   controller: _dateController,
                                   label: '',
                                   readOnly: false,
-                                  suffixIcon: Icon(Iconsax.calendar, size: 22, color: Theme.of(context).iconTheme.color),
+                                  suffixIcon: Icon(Iconsax.calendar_2, size: 22, color: Theme.of(context).iconTheme.color),
                                   onTap: _selectDate,
                                   validator: (v) =>
                                       v?.isEmpty ?? true ? 'Select date' : null,

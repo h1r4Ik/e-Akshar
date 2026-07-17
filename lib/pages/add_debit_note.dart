@@ -841,7 +841,7 @@ class _AddDebitNoteState extends State<AddDebitNote> {
                    style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
                       decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                          suffixIcon: IconButton(onPressed: _selectDate, icon:  Icon(Iconsax.calendar,color: Theme.of(context).iconTheme.color,)),
+                          suffixIcon: IconButton(onPressed: _selectDate, icon:  Icon(Iconsax.calendar_2,color: Theme.of(context).iconTheme.color,)),
                             border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
                             ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
                             filled: true,

@@ -7,7 +7,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/utils/pdf_generator.dart';
 import 'package:e_akshar/widget/widget_support.dart';
 import 'package:e_akshar/widget/jumping_dots_loader.dart';
-
+import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
@@ -1069,6 +1069,7 @@ _demoController = TextEditingController();
           controller:
               textEditingController, //  Always use the autocomplete controller
           focusNode: focusNode,
+          cursorColor: Colors.black,
           readOnly: false, //  MUST be false to allow typing
           style: TextStyle(
               fontSize:
@@ -1152,6 +1153,7 @@ _demoController = TextEditingController();
           controller: textEditingController,
           focusNode: focusNode,
           readOnly: false,
+          cursorColor: Colors.black,
           style: TextStyle(
               fontSize:
                   FontWidget.getNameSize(_clientNameController.text,isMobile?8:12, 9)),
@@ -2624,6 +2626,8 @@ Widget _headerCell(String text) {
               if (isDiscount)
                 TextField(
                   controller: controller,
+          cursorColor: Colors.black,
+
                   style:TextStyle(fontSize: isMobile?7:12),
                   readOnly: false,
                   decoration: const InputDecoration(
@@ -2640,6 +2644,8 @@ Widget _headerCell(String text) {
           padding: const EdgeInsets.all(2),
           child: TextField(
             controller: controller,
+          cursorColor: Colors.black,
+
             style: TextStyle(
                 fontSize: FontWidget.getFooterSize(controller.text, isMobile?8:12, isMobile?8:12)),
             readOnly: false,
@@ -2679,6 +2685,8 @@ Widget _headerCell(String text) {
                     Expanded(
                       child: TextField(
                         controller: percentController,
+          cursorColor: Colors.black,
+
                         textAlign: TextAlign.right,
                         style:  TextStyle(fontSize: isMobile?8:12),
                         decoration: const InputDecoration(
@@ -2705,6 +2713,8 @@ Widget _headerCell(String text) {
                 flex: 2,
                 child: TextField(
                   controller: amountController,
+          cursorColor: Colors.black,
+
                   style: TextStyle(
                       fontSize: FontWidget.getFooterSize(
                           amountController.text, isMobile?8:12, isMobile?8:12)),
@@ -3140,6 +3150,8 @@ final int emptyRows =
                                                     child: TextField(
                                                       controller:
                                                           _clientAdressController,
+          cursorColor: Colors.black,
+                                                      
                                                       maxLines:
                                                           1, //  Allows unlimited lines
                                                       minLines:
@@ -3180,6 +3192,8 @@ final int emptyRows =
                                                     child: TextField(
                                                       controller:
                                                           _clientCPSController,
+          cursorColor: Colors.black,
+                                                      
                                                       maxLines: 1,
                                                       minLines: 1,
                                                       expands: false,
@@ -3225,6 +3239,7 @@ final int emptyRows =
                                                     child: TextField(
                                                       controller:
                                                           _clientGstinController,
+                                                      cursorColor: Colors.black,
                                                       style: TextStyle(
                                                           fontSize: isMobile ? 8 : 13),
                                                       readOnly: true,
@@ -3285,6 +3300,7 @@ final int emptyRows =
                                                     child: TextField(
                                                       controller:
                                                           _billNoController,
+                                                      cursorColor: Colors.black,
                                                       style: TextStyle(
                                                           fontSize: isMobile?9:13),
                                                       readOnly: false,
@@ -3330,6 +3346,8 @@ final int emptyRows =
                                                     child: TextField(
                                                       controller:
                                                           _dateController,
+          cursorColor: Colors.black,
+
                                                       style: TextStyle(
                                                           fontSize: isMobile?9:13),
                                                       readOnly:
@@ -3354,7 +3372,7 @@ final int emptyRows =
                                                       EdgeInsets.only(
                                                           left: 4),
                                                       child: Icon(
-                                                        Icons.calendar_today,
+                                                        Iconsax.calendar_2,
                                                         size: 14,
                                                         color: Color.fromARGB(
                                                             255, 63, 63, 63),
@@ -3393,6 +3411,8 @@ final int emptyRows =
                                                     child: TextField(
                                                       controller:
                                                           _lrNoController,
+          cursorColor: Colors.black,
+
                                                       style: TextStyle(
                                                           fontSize: FontWidget
                                                               .getLRSize(
@@ -3622,6 +3642,8 @@ final int emptyRows =
                                                   child: TextField(
                                                     controller: product
                                                         .descriptionController,
+          cursorColor: Colors.black,
+
                                                     style: TextStyle(
                                                         fontSize: FontWidget
                                                             .getProductDescriptSize(
@@ -3666,6 +3688,8 @@ final int emptyRows =
                                                 child: TextField(
                                                   controller:
                                                       product.hsnController,
+          cursorColor: Colors.black,
+
                                                   style: TextStyle(
                                                       fontSize:
                                                           FontWidget.getHSNSize(
@@ -3712,6 +3736,8 @@ final int emptyRows =
                                                 child: TextField(
                                                   controller:
                                                       product.qtyController,
+          cursorColor: Colors.black,
+
                                                   style: TextStyle(
                                                       fontSize:
                                                           FontWidget.getQtySize(
@@ -3757,6 +3783,8 @@ final int emptyRows =
                                                 child: TextField(
                                                   controller:
                                                       product.rateController,
+          cursorColor: Colors.black,
+
                                                   style: TextStyle(
                                                       fontSize: FontWidget
                                                           .getRateSize(
@@ -3802,6 +3830,8 @@ final int emptyRows =
                                                   child: TextField(
                                                     controller: product.
                                                         discountIntController,
+          cursorColor: Colors.black,
+
                                                     style: TextStyle(
                                                         fontSize: FontWidget
                                                             .getRateSize(
@@ -3848,6 +3878,8 @@ final int emptyRows =
                                                 child: TextField(
                                                   controller:
                                                       product.amountController,
+          cursorColor: Colors.black,
+
                                                   style: TextStyle(
                                                       fontSize: FontWidget
                                                           .getAmountSize(
@@ -4042,6 +4074,8 @@ final int emptyRows =
                                                           child: TextField(
                                                             controller:
                                                                 _grandTotalController,
+          cursorColor: Colors.black,
+
                                                             style: TextStyle(
                                                                 fontSize: FontWidget
                                                                     .getFooterSize(
@@ -4241,6 +4275,8 @@ final int emptyRows =
                                                           child: TextField(
                                                             controller:
                                                                 _grandTotalController,
+          cursorColor: Colors.black,
+
                                                             style: TextStyle(
                                                                 fontSize: FontWidget
                                                                     .getFooterSize(
