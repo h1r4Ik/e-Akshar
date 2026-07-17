@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/widget/jumping_dots_loader.dart';
 import 'package:e_akshar/utils/debit_credit_note_pdf_service.dart';
 import 'package:provider/provider.dart';

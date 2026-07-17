@@ -54,6 +54,19 @@ jobs:
             exit 1
           fi
 
+          cat > .env <<EOF
+          GEMINI_API_KEY_1=${GEMINI_API_KEY_1}
+          GEMINI_API_KEY_2=${GEMINI_API_KEY_2}
+          GEMINI_API_KEY_3=${GEMINI_API_KEY_3}
+          GEMINI_API_KEY_4=${GEMINI_API_KEY_4}
+          GEMINI_API_KEY_5=${GEMINI_API_KEY_5}
+          GEMINI_API_KEY_6=${GEMINI_API_KEY_6}
+          VISION_API_KEY_1=${VISION_API_KEY_1}
+          GITHUB_API=${GITHUB_API}
+          EOF
+
+          echo "Created .env from GitHub Secrets"
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -130,6 +143,19 @@ jobs:
             echo "Missing API secrets for build. Add at least one Gemini or Vision key in GitHub Secrets."
             exit 1
           fi
+
+          cat > .env <<EOF
+          GEMINI_API_KEY_1=${GEMINI_API_KEY_1}
+          GEMINI_API_KEY_2=${GEMINI_API_KEY_2}
+          GEMINI_API_KEY_3=${GEMINI_API_KEY_3}
+          GEMINI_API_KEY_4=${GEMINI_API_KEY_4}
+          GEMINI_API_KEY_5=${GEMINI_API_KEY_5}
+          GEMINI_API_KEY_6=${GEMINI_API_KEY_6}
+          VISION_API_KEY_1=${VISION_API_KEY_1}
+          GITHUB_API=${GITHUB_API}
+          EOF
+
+          echo "Created .env from GitHub Secrets"
 
       - name: Install Flutter
         uses: subosito/flutter-action@v2

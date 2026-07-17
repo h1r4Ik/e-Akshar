@@ -2,7 +2,6 @@ import 'package:e_akshar/pages/manage_accounts.dart';
 import 'package:e_akshar/widget/jumping_dots_loader.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:math';
 import 'dart:async';
