@@ -5,13 +5,12 @@ on:
     branches:
       - master
   workflow_dispatch:
-     
 
 permissions:
   contents: write
 
-
 jobs:
+  # 1. Prepare calculates the version and creates the empty Release immediately
   prepare:
     runs-on: ubuntu-latest
     outputs:
@@ -30,6 +29,41 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "tag=v$VERSION" >> $GITHUB_OUTPUT
 
+      - name: Create tag if missing
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const tag = '${{ steps.app_version.outputs.tag }}';
+            const sha = context.sha;
+
+            try {
+              await github.rest.git.getRef({
+                owner,
+                repo,
+                ref: `tags/${tag}`
+              });
+            } catch (error) {
+              await github.rest.git.createRef({
+                owner,
+                repo,
+                ref: `refs/tags/${tag}`,
+                sha
+              });
+            }
+
+      - name: Create Empty GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.app_version.outputs.tag }}
+          name: Release ${{ steps.app_version.outputs.tag }}
+          generate_release_notes: true
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # 2. Build Android and upload DIRECTLY to the Release (Bypassing Artifacts)
   build-android:
     runs-on: ubuntu-latest
     needs: prepare
@@ -66,8 +100,6 @@ jobs:
           UPDATE_API=${UPDATE_API}
           EOF
 
-          echo "Created .env from GitHub Secrets"
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -92,14 +124,12 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "Android signing secrets are missing. Release builds must use the same keystore as the installed app to support the in-app update service."
+            echo "Android signing secrets are missing."
             exit 1
           fi
-
           mkdir -p android
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
           printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=../upload-keystore.jks\n" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" > android/key.properties
-          echo "Configured Android release signing from secrets"
 
       - name: Accept Android SDK licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
@@ -107,19 +137,21 @@ jobs:
       - name: Build Android APK
         run: flutter build apk --release
 
-
       - name: Prepare APK
         shell: bash
         run: |
           mkdir -p release-assets
           cp build/app/outputs/flutter-apk/app-release.apk "release-assets/e-akshar-${{ needs.prepare.outputs.version }}.apk"
 
-      - name: Upload Android artifact
-        uses: actions/upload-artifact@v4
+      - name: Upload APK directly to GitHub Release (NO ARTIFACTS USED)
+        uses: softprops/action-gh-release@v2
         with:
-          name: android-apk
-          path: release-assets/*.apk
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          files: release-assets/*.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # 3. Build Windows and upload DIRECTLY to the Release (Bypassing Artifacts)
   build-windows:
     runs-on: windows-latest
     needs: prepare
@@ -141,10 +173,9 @@ jobs:
           UPDATE_API: ${{ secrets.UPDATE_API }}
         run: |
           if [[ -z "${GEMINI_API_KEY_1:-}${GEMINI_API_KEY_2:-}${GEMINI_API_KEY_3:-}${GEMINI_API_KEY_4:-}${GEMINI_API_KEY_5:-}${GEMINI_API_KEY_6:-}${VISION_API_KEY_1:-}" ]]; then
-            echo "Missing API secrets for build. Add at least one Gemini or Vision key in GitHub Secrets."
+            echo "Missing API secrets for build."
             exit 1
           fi
-
           cat > .env <<EOF
           GEMINI_API_KEY_1=${GEMINI_API_KEY_1}
           GEMINI_API_KEY_2=${GEMINI_API_KEY_2}
@@ -155,8 +186,6 @@ jobs:
           VISION_API_KEY_1=${VISION_API_KEY_1}
           UPDATE_API=${UPDATE_API}
           EOF
-
-          echo "Created .env from GitHub Secrets"
 
       - name: Install Flutter
         uses: subosito/flutter-action@v2
@@ -169,7 +198,6 @@ jobs:
 
       - name: Get dependencies
         run: flutter pub get
-        
 
       - name: Build Windows
         run: flutter build windows --release
@@ -187,69 +215,10 @@ jobs:
           mkdir -p release-assets
           cp installer/e_akshar_setup.exe release-assets/e-akshar-windows-${{ needs.prepare.outputs.version }}.exe
 
-      - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-build
-          path: release-assets/*.exe
-
-  release:
-    runs-on: ubuntu-latest
-    needs:
-      - prepare
-      - build-windows
-      - build-android
-
-    steps:
-   
-      - name: Download Windows artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: windows-build
-          path: release-assets
-
-      - name: Download Android artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: android-apk
-          path: release-assets
-
-      - name: Create tag if missing
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const tag = '${{ needs.prepare.outputs.tag }}';
-            const sha = context.sha;
-
-            try {
-              await github.rest.git.getRef({
-                owner,
-                repo,
-                ref: `tags/${tag}`
-              });
-              core.info(`Tag ${tag} already exists`);
-            } catch (error) {
-              await github.rest.git.createRef({
-                owner,
-                repo,
-                ref: `refs/tags/${tag}`,
-                sha
-              });
-              core.info(`Created tag ${tag}`);
-            }
-
-      - name: Create or Update GitHub Release
+      - name: Upload EXE directly to GitHub Release (NO ARTIFACTS USED)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          name: Release ${{ needs.prepare.outputs.tag }}
-          generate_release_notes: true
-          make_latest: true
-          files: |
-            release-assets/*.exe
-            release-assets/*.apk
+          files: release-assets/*.exe
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
