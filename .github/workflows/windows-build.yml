@@ -4,21 +4,12 @@ on:
   push:
     branches:
       - master
-  workflow_dispatch:
 
 permissions:
   contents: write
 
 
 jobs:
-  cleanup:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Remove old artifacts
-        uses: c-hive/gha-remove-artifacts@v1
-        with:
-          age: '0 days'          # I set this to 0 to wipe EVERYTHING old immediately since you are out of space
-          skip-recent: 1         # Keeps ONLY the 1 most recent artifact
 
   prepare:
     runs-on: ubuntu-latest
