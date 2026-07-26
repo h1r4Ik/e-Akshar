@@ -17,6 +17,7 @@ import 'package:e_akshar/pages/vouchers.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
 import 'package:e_akshar/services/connectivity_service.dart';
+import 'package:e_akshar/services/update_service.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'package:local_notifier/local_notifier.dart';
@@ -94,6 +95,13 @@ class AppNotificationService {
     'e-Akshar Activity',
     description: 'Voucher, ledger, and business activity notifications.',
     importance: Importance.high,
+  );
+  static const AndroidNotificationChannel _updateChannel =
+      AndroidNotificationChannel(
+    'e_akshar_update_channel',
+    'App Updates',
+    description: 'Notifications for e-Akshar app update downloads and status.',
+    importance: Importance.low,
   );
 
   final FlutterLocalNotificationsPlugin _plugin =
@@ -546,6 +554,21 @@ Future<void> _saveDeviceToken(String? token) async {
 
     if (data == null) return;
 
+    final action = data['action']?.toString();
+    if (action == 'install_update') {
+      final filePath = data['filePath']?.toString();
+      if (filePath != null && filePath.isNotEmpty) {
+        try {
+          await UpdateService.installUpdate(filePath);
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('Failed to install update from notification tap: $e');
+          }
+        }
+        return;
+      }
+    }
+
     final payloadAccountId = data['accountId']?.toString();
     if (payloadAccountId != null && payloadAccountId.isNotEmpty) {
       try {
@@ -956,9 +979,141 @@ Future<void> initializeSystemNotifications() async {
           AndroidFlutterLocalNotificationsPlugin>();
 
   await androidImplementation?.createNotificationChannel(_channel);
+  await androidImplementation?.createNotificationChannel(_updateChannel);
 
   _isSystemReady = true;
-}  Future<void> _sendPushToDevices(AppNotificationItem item) async {
+}
+
+  int _lastNotifiedPercent = -1;
+
+  Future<void> showUpdateProgressNotification({
+    required int percent,
+    required String version,
+    int received = 0,
+    int total = 0,
+  }) async {
+    await initializeSystemNotifications();
+
+    if (Platform.isWindows) {
+      if (percent == 0 || percent == 100 || (percent - _lastNotifiedPercent).abs() >= 20) {
+        _lastNotifiedPercent = percent;
+        final notification = LocalNotification(
+          title: 'Downloading Update (v$version)',
+          body: '$percent% completed',
+        );
+        await notification.show();
+      }
+      return;
+    }
+
+    final bodyText = total > 0
+        ? '$percent% (${(received / (1024 * 1024)).toStringAsFixed(1)} MB / ${(total / (1024 * 1024)).toStringAsFixed(1)} MB)'
+        : 'Downloading update... $percent%';
+
+    final androidDetails = AndroidNotificationDetails(
+      'e_akshar_update_channel',
+      'App Updates',
+      channelDescription:
+          'Notifications for e-Akshar app update downloads and status.',
+      importance: Importance.low,
+      priority: Priority.low,
+      showProgress: true,
+      maxProgress: 100,
+      progress: percent,
+      ongoing: true,
+      onlyAlertOnce: true,
+    );
+
+    final details = NotificationDetails(android: androidDetails);
+
+    await _plugin.show(
+      999111,
+      'Downloading Update (v$version)',
+      bodyText,
+      details,
+    );
+  }
+
+  Future<void> showUpdateCompletedNotification({
+    required String version,
+    required String filePath,
+  }) async {
+    await initializeSystemNotifications();
+    _lastNotifiedPercent = -1;
+
+    if (Platform.isWindows) {
+      final notification = LocalNotification(
+        title: 'Update Downloaded',
+        body: 'e-Akshar v$version download complete. Preparing to install...',
+      );
+      notification.onClick = () {
+        onNotificationTap?.call(
+          jsonEncode({'action': 'install_update', 'filePath': filePath}),
+        );
+      };
+      await notification.show();
+      return;
+    }
+
+    await _plugin.cancel(999111);
+
+    const androidDetails = AndroidNotificationDetails(
+      'e_akshar_activity',
+      'e-Akshar Activity',
+      channelDescription:
+          'Voucher, ledger, and business activity notifications.',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      autoCancel: true,
+    );
+
+    const details = NotificationDetails(android: androidDetails);
+
+    await _plugin.show(
+      999112,
+      'Update Ready to Install',
+      'e-Akshar v$version downloaded successfully. Tap to install now.',
+      details,
+      payload: jsonEncode({'action': 'install_update', 'filePath': filePath}),
+    );
+  }
+
+  Future<void> showUpdateFailedNotification({
+    required String version,
+  }) async {
+    await initializeSystemNotifications();
+    _lastNotifiedPercent = -1;
+
+    if (Platform.isWindows) {
+      final notification = LocalNotification(
+        title: 'Update Failed',
+        body: 'Failed to download update v$version.',
+      );
+      await notification.show();
+      return;
+    }
+
+    await _plugin.cancel(999111);
+
+    const androidDetails = AndroidNotificationDetails(
+      'e_akshar_activity',
+      'e-Akshar Activity',
+      channelDescription:
+          'Voucher, ledger, and business activity notifications.',
+      importance: Importance.high,
+      priority: Priority.high,
+    );
+
+    const details = NotificationDetails(android: androidDetails);
+
+    await _plugin.show(
+      999113,
+      'Update Download Failed',
+      'Failed to download update v$version. Please try again.',
+      details,
+    );
+  }  Future<void> _sendPushToDevices(AppNotificationItem item) async {
     final payload = <String, dynamic>{
       'id': item.id,
       'title': item.title,

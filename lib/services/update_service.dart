@@ -7,8 +7,87 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/main.dart';
+import 'package:e_akshar/services/app_notification_service.dart';
 
 class UpdateService {
+  // Global download state notifiers
+  static final ValueNotifier<bool> isDownloading = ValueNotifier<bool>(false);
+  static final ValueNotifier<double> downloadProgress = ValueNotifier<double>(0.0);
+  static final ValueNotifier<String?> downloadStatus = ValueNotifier<String?>(null);
+  static String? downloadedFilePath;
+  static UpdateInfo? currentUpdateInfo;
+
+  static int _lastReportedPercent = -1;
+
+  /// Starts downloading the update in the background and displays system status notifications
+  static Future<void> startUpdateInBackground(UpdateInfo updateInfo) async {
+    if (isDownloading.value) {
+      debugPrint('⚠️ Update download is already running in background.');
+      return;
+    }
+
+    isDownloading.value = true;
+    downloadProgress.value = 0.0;
+    downloadStatus.value = 'Starting download...';
+    currentUpdateInfo = updateInfo;
+    _lastReportedPercent = -1;
+
+    // Trigger initial notification
+    await AppNotificationService.instance.showUpdateProgressNotification(
+      percent: 0,
+      version: updateInfo.latestVersion,
+    );
+
+    try {
+      final filePath = await downloadUpdate(
+        updateInfo.downloadUrl,
+        (received, total) {
+          final progress = total > 0 ? (received / total) : 0.0;
+          final percent = (progress * 100).clamp(0, 100).toInt();
+
+          downloadProgress.value = progress;
+          downloadStatus.value = 'Downloading update... $percent%';
+
+          if (percent != _lastReportedPercent) {
+            _lastReportedPercent = percent;
+            AppNotificationService.instance.showUpdateProgressNotification(
+              percent: percent,
+              version: updateInfo.latestVersion,
+              received: received,
+              total: total,
+            );
+          }
+        },
+      );
+
+      if (filePath == null) {
+        throw Exception('Downloaded file path is null.');
+      }
+
+      downloadedFilePath = filePath;
+      downloadProgress.value = 1.0;
+      downloadStatus.value = 'Download complete!';
+      isDownloading.value = false;
+
+      // Show completed system notification
+      await AppNotificationService.instance.showUpdateCompletedNotification(
+        version: updateInfo.latestVersion,
+        filePath: filePath,
+      );
+
+      // Trigger installation
+      await installUpdate(filePath);
+    } catch (e) {
+      debugPrint('❌ Background update download failed: $e');
+      isDownloading.value = false;
+      downloadProgress.value = 0.0;
+      downloadStatus.value = 'Download failed';
+      await AppNotificationService.instance.showUpdateFailedNotification(
+        version: updateInfo.latestVersion,
+      );
+    }
+  }
+
   // Replace with your GitHub repo owner and name
   static const String githubOwner = 'hardikm1410';
   static const String githubRepo = 'e-Akshar';
