@@ -2,7 +2,7 @@ name: e_akshar
 description: "A project for efficient data management of an small business enterprise"
 publish_to: 'none'
 
-version: 2.5.23+220
+version: 2.5.24+221
 
 
 
@@ -57,6 +57,7 @@ dependencies:
   connectivity_plus: ^4.0.1
   timezone: ^0.9.4
   local_notifier: ^0.1.6
+  hugeicons: ^1.1.7
 
 
 dev_dependencies:

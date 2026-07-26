@@ -4520,8 +4520,7 @@ final int emptyRows =
               //       ),
               //     ),
               //   ),
-                  if (_isProcessingPdf|_isGeneratingPdf)
-          
+              
             Container(
               color: Colors.black.withValues(alpha: 0.80),
               child: const Center(child: JumpingDotsLoader()),

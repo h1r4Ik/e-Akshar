@@ -185,6 +185,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                     TextField(
                       controller: passwordController,
                       obscureText: true,
+                      
                       style: TextStyle(
                           color: Theme.of(context).textTheme.labelSmall!.color),
                       decoration: InputDecoration(
