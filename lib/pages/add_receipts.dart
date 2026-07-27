@@ -1155,19 +1155,7 @@ String _accountGstin = '';
                           const SizedBox(height: 16),
 
                           //  ledger AUTOCOMPLETE (Auto-fetch details)
-                            _isLoadingClients
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8.0),
-                                    child: ShimmerSkeleton.rect(
-                                      height: 14,
-                                      borderRadius:
-                                          BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                )
-                              :   SizedBox(child:
+    SizedBox(child:
                             Column(
                               children: [
                                 Align(
@@ -1464,18 +1452,7 @@ String _accountGstin = '';
 
                           const SizedBox(height: 16),
 
-                          //  PENDING BILLS DROPDOWN
-                          if (_isLoadingBills)
-                            Center(
-                                child: JumpingDots(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withValues(alpha: 0.4),
-                              numberOfDots: 4,
-                              innerPadding: 4,
-                            ))
-                          else ...[
+               ...[
                             if(_pendingBills.isNotEmpty)
                             SizedBox(
                               child: Column(
@@ -1797,7 +1774,7 @@ String _accountGstin = '';
                   ),
                 ),
 
-                 if (_isGeneratingPdf)
+                 if (_isGeneratingPdf | _isLoadingBills | _isLoadingClients )
           
             Container(
               color: Colors.black.withValues(alpha: 0.80),

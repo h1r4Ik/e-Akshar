@@ -1031,8 +1031,7 @@ class _AddBillsState extends State<AddBills> {
               if (!isMobile)
                 SizedBox(
                   width: 160,
-                  child: ShimmerSkeleton.rect(height: 12),
-                ),
+                )
             ],
           ),
         ),
@@ -2927,7 +2926,7 @@ $pdfText'''
                 SizedBox(
                     width: isMobile ? 300 : 500,
                     height: isMobile ? 20 : 40,
-                    child: Placeholder()),
+                    child: const SizedBox.shrink()),
             ],
           ),
           SizedBox(height: isMobile ? 6 : 8),
@@ -3031,7 +3030,7 @@ $pdfText'''
                       SizedBox(
                           width: isMobile ? 100 : 150,
                           height: isMobile ? 30 : 40,
-                          child: Placeholder()),
+                          child:  const SizedBox.shrink()),
                   ],
                 ),
               ),

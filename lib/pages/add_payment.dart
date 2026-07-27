@@ -1129,19 +1129,7 @@ String _formatUpdatedAt() {
                           const SizedBox(height: 16),
 
                           //  ledger AUTOCOMPLETE (Auto-fetch details)
-                          _isLoadingClients
-                              ? Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8.0),
-                                    child: ShimmerSkeleton.rect(
-                                      height: 14,
-                                      borderRadius:
-                                          BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                )
-                              : SizedBox(child:
+                        SizedBox(child:
                             Column(
                               children: [
                                 Align(
@@ -1439,27 +1427,7 @@ String _formatUpdatedAt() {
                           const SizedBox(height: 16),
 
                           //  PENDING BILLS DROPDOWN
-                          if (_isLoadingBills)
-                            Column(
-                              children: [
-                                ShimmerSkeleton.rect(
-                                  height: 12,
-                                  margin: const EdgeInsets.symmetric(
-                                      vertical: 6, horizontal: 0),
-                                ),
-                                ShimmerSkeleton.rect(
-                                  height: 12,
-                                  margin: const EdgeInsets.symmetric(
-                                      vertical: 6, horizontal: 0),
-                                ),
-                                ShimmerSkeleton.rect(
-                                  height: 12,
-                                  margin: const EdgeInsets.symmetric(
-                                      vertical: 6, horizontal: 0),
-                                ),
-                              ],
-                            )
-                          else ...[
+                           ...[
                             if( _pendingBills.isNotEmpty)
                             SizedBox(
                               child: Column(
@@ -1807,7 +1775,7 @@ String _formatUpdatedAt() {
 	                    ),
 	                  ),
 	                ),
-                    if (_isGeneratingPdf)
+                    if (_isGeneratingPdf | _isLoadingBills | _isLoadingBills)
           
             Container(
               color: Colors.black.withValues(alpha: 0.80),

@@ -122,7 +122,7 @@ class AppNotificationService {
   bool _isMessagingReady = false;
   bool _hasHydratedRemoteNotifications = false;
   bool _ttsReady = false;
-  bool _speechEnabled = true;
+  bool _speechEnabled = false;
   StreamSubscription<bool>? _connectivitySubscription;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _firestoreSubscription;
 
@@ -164,34 +164,9 @@ class AppNotificationService {
 
   Future<void> _speakIfEnabled(String text) async {
     final speakText = text.trim();
-    if (speakText.isEmpty || !_ttsReady || !_speechEnabled) return;
+    if (speakText.isEmpty || !_ttsReady || _speechEnabled) return;
     await _tts.awaitSpeakCompletion(true);
     await _tts.speak(speakText);
-  }
-
-  /// Public helper to test text-to-speech from UI.
-  Future<void> speakTest({String? text}) async {
-    try {
-      await _initTts();
-      final prefs = await SharedPreferences.getInstance();
-      final enabled = prefs.getBool('speech_notifications_enabled') ?? true;
-      if (!enabled) {
-        if (kDebugMode) debugPrint('Speech notifications disabled');
-        return;
-      }
-
-      final speakText = (text?.trim().isNotEmpty ?? false)
-          ? text!.trim()
-          : 'This is a test spoken notification from e Akshar.';
-
-      if (_ttsReady) {
-        await _speakIfEnabled(speakText);
-      } else {
-        if (kDebugMode) debugPrint('TTS not ready');
-      }
-    } catch (e) {
-      if (kDebugMode) debugPrint('speakTest error: $e');
-    }
   }
 
 Future<void> initializeMessaging() async {
@@ -289,10 +264,7 @@ Future<void> _saveDeviceToken(String? token) async {
         .take(_maxItems)
         .toList();
 
-    // Prevent spam of old messages on app start
-    if (DateTime.now().difference(item.createdAt).inMinutes <= 2) {
-      await _showSystemNotification(item);
-    }
+  
 
     // Speak aloud for receipt creation notifications
     try {
@@ -787,10 +759,7 @@ Future<void> _saveDeviceToken(String? token) async {
           ...notifications.value
         ].take(_maxItems).toList();
         
-        // Prevent spam of old messages on app start
-        if (DateTime.now().difference(item.createdAt).inMinutes <= 2) {
-          await _showSystemNotification(item);
-        }
+       
       }; onError: (error) {
         if (kDebugMode) {
           debugPrint('Firestore listener error: $error');
@@ -1000,7 +969,7 @@ Future<void> initializeSystemNotifications() async {
         final notification = LocalNotification(
           title: 'Downloading Update (v$version)',
           body: '$percent% completed',
-        );
+        );  
         await notification.show();
       }
       return;

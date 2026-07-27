@@ -232,14 +232,7 @@ class _MultipleLedgerScreenState extends State<MultipleLedgerScreen> {
               .doc(selectedLedgerId)
               .snapshots(),
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return Center(
-                  child: JumpingDots(
-                color: Colors.grey,
-                numberOfDots: 4,
-                innerPadding: 4,
-              ));
-            }
+           
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
             }
@@ -640,15 +633,7 @@ border: isMobile?  Border():Border(
                               .orderBy('name', descending: false)
                               .snapshots(),
                           builder: (context, snapshot) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return Center(
-                                  child: JumpingDots(
-                                color: Colors.grey,
-                                numberOfDots: 4,
-                                innerPadding: 4,
-                              ));
-                            }
+                           
 
                             if (!snapshot.hasData ||
                                 snapshot.data!.docs.isEmpty) {
@@ -1074,15 +1059,7 @@ border: isMobile?  Border():Border(
                                 arrayContains: selectedGroupName)
                             .snapshots(),
                         builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return Center(
-                                child: JumpingDots(
-                              color: Colors.grey,
-                              numberOfDots: 4,
-                              innerPadding: 4,
-                            ));
-                          }
+                         
 
                           if (!snapshot.hasData ||
                               snapshot.data!.docs.isEmpty) {

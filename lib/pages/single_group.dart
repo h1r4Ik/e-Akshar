@@ -146,14 +146,7 @@ class _SingleGroupState extends State<SingleGroup> {
               .doc(selectedGroupId)
               .snapshots(),
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return Center(
-                  child: JumpingDots(
-                color: Colors.grey,
-                numberOfDots: 4,
-                innerPadding: 4,
-              ));
-            }
+           
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
             }
@@ -692,15 +685,7 @@ class _SingleGroupState extends State<SingleGroup> {
                             child: StreamBuilder<QuerySnapshot>(
                           stream: _groupsStream,
                           builder: (context, snapshot) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return Center(
-                                  child: JumpingDots(
-                                color: Colors.grey,
-                                numberOfDots: 4,
-                                innerPadding: 4,
-                              ));
-                            }
+                           
 
                             if (!snapshot.hasData ||
                                 snapshot.data!.docs.isEmpty) {
@@ -862,9 +847,13 @@ class _SingleGroupState extends State<SingleGroup> {
                   flex: 3,
                   child: _buildRightPaneContent(),
                 ),
+                
             ],
+            
           ),
+          
         ),
+         
         if (selectedGroupId != null || rightPaneMode == RightPaneMode.add)
           Positioned(
             top: 10,

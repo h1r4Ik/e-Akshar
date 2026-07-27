@@ -178,14 +178,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
               .doc(selectedGroupId)
               .snapshots(),
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return Center(
-                  child: JumpingDots(
-                color: Colors.grey,
-                numberOfDots: 4,
-                innerPadding: 4,
-              ));
-            }
+           
             if (!snapshot.hasData || !snapshot.data!.exists) {
               return _emptyState();
             }
@@ -232,15 +225,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                                   isEqualTo: group['name'] ?? '')
                               .snapshots(),
                           builder: (context, snapshot) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return Center(
-                                  child: JumpingDots(
-                                color: Colors.grey,
-                                numberOfDots: 4,
-                                innerPadding: 4,
-                              ));
-                            }
+                           
 
                             if (!snapshot.hasData ||
                                 snapshot.data!.docs.isEmpty) {
@@ -789,15 +774,7 @@ class _MultipleGroupState extends State<MultipleGroup> {
                               .orderBy('name', descending: false)
                               .snapshots(),
                           builder: (context, snapshot) {
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting) {
-                              return Center(
-                                  child: JumpingDots(
-                                color: Colors.grey,
-                                numberOfDots: 4,
-                                innerPadding: 4,
-                              ));
-                            }
+                            
 
                             if (!snapshot.hasData ||
                                 snapshot.data!.docs.isEmpty) {

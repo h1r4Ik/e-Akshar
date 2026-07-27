@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/settings.dart';
 import 'package:e_akshar/providers/account_provider.dart';
+import 'package:flutter/foundation.dart';
 
 class Profile extends StatefulWidget {
   final VoidCallback? onTap;
@@ -384,17 +385,9 @@ Widget _buildFooter(context) {
             fontWeight: FontWeight.bold,
             color: Theme.of(context).primaryColor),
       ),
-      const SizedBox(height:5),
-
-      // const SizedBox(height: 5),
-      //  Text('Made With ❤️',
-      //     style: TextStyle(
-      //       color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,
-      //       fontSize: 12,
-      //     )),
-      // const SizedBox(height: 5),
+      const SizedBox(height:5), 
       
-      Text('App Version: v2.5.26', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
+      Text('App Version: v2.5.27', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
       const SizedBox(height: 3),
       Text(
           'Copyright 2025 | Terms & Conditions',

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:e_akshar/utils/responsive_utils.dart';
 import 'dart:ui';
-import 'package:loading_animation_widget/loading_animation_widget.dart' ;
 
 class CustomSnackBar {
   static void show(
@@ -194,31 +193,6 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                   ),
                   child: Row(
                     children: [
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0.0, end: 1.0),
-                        duration: const Duration(milliseconds: 300),
-                        builder: (context, value, child) {
-                          return Transform.scale(
-                            scale: value,
-                            child: Container(
-                              padding: const EdgeInsets.all(6),
-                              decoration: BoxDecoration(
-                                color: adaptiveOnSurface.withValues(alpha: 0.14),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: adaptiveOnSurface.withValues(alpha: 0.16),
-                                ),
-                              ),
-                              child: Icon(
-                                _getIcon(),
-                                color: adaptiveOnSurface,
-                                size: isMobile ? 25 : 22,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 16),
                       Expanded(
                         child: Text(
                           widget.message,
@@ -269,19 +243,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                             ),
                           ),
                         ),
-                      if (widget.actionLabel == null && widget.action == null)
-
-                      GestureDetector(
-                        onTap: () {
-                          _controller.reverse().then((_) {
-                            widget.onDismiss();
-                          });
-                        },
-                        child: LoadingAnimationWidget.dotsTriangle(
-                          color: adaptiveOnSurface,
-                          size: isMobile ? 20 : 18,
-                        ),
-                      ),
+                  
                     ],
                   ),
                 ),

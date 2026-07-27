@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/main.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
+import 'package:e_akshar/services/connectivity_service.dart';
 
 class UpdateService {
   // Global download state notifiers
@@ -22,7 +23,7 @@ class UpdateService {
   /// Starts downloading the update in the background and displays system status notifications
   static Future<void> startUpdateInBackground(UpdateInfo updateInfo) async {
     if (isDownloading.value) {
-      debugPrint('⚠️ Update download is already running in background.');
+      debugPrint('Update download is already running in background.');
       return;
     }
 
@@ -78,7 +79,7 @@ class UpdateService {
       // Trigger installation
       await installUpdate(filePath);
     } catch (e) {
-      debugPrint('❌ Background update download failed: $e');
+      debugPrint('Background update download failed: $e');
       isDownloading.value = false;
       downloadProgress.value = 0.0;
       downloadStatus.value = 'Download failed';
@@ -92,13 +93,13 @@ class UpdateService {
   static const String githubOwner = 'hardikm1410';
   static const String githubRepo = 'e-Akshar';
 
-  // ⚠️ IMPORTANT: GitHub Personal Access Token loaded from .env file
+  // IMPORTANT: GitHub Personal Access Token loaded from .env file
   // Generate one at: https://github.com/settings/tokens
   // Scopes needed: repo (full control of private repositories)
   static String get githubToken {
     final token = envVars['UPDATE_API'] ?? '';
     if (token.isEmpty) {
-      debugPrint('⚠️ WARNING: UPDATE_API token not found in .env file');
+      debugPrint('WARNING: UPDATE_API token not found in .env file');
     }
     return token;
   }
@@ -112,23 +113,24 @@ class UpdateService {
   static Future<UpdateInfo?> checkForUpdates() async {
     try {
       final token = githubToken;
-      
-      if (token.isEmpty) {
-        debugPrint('❌ GitHub token is empty - update check skipped');
-        return null;
-      }
-
-      debugPrint('🔐 GitHub token loaded');
-      final urlWithCacheBust =
-          Uri.parse('$_githubApiUrl?t=${DateTime.now().millisecondsSinceEpoch}');
-      debugPrint('🌐 Checking URL: $urlWithCacheBust');
-
-      final response = await http.get(urlWithCacheBust, headers: {
-        'Authorization': 'token $token',
+      final headers = <String, String>{
         'Accept': 'application/vnd.github.v3+json',
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache',
-      }).timeout(const Duration(seconds: 10));
+      };
+
+      if (token.isNotEmpty) {
+        headers['Authorization'] = 'token $token';
+        debugPrint('GitHub token present');
+      } else {
+        debugPrint('No GitHub token found - performing unauthenticated public update check');
+      }
+
+      final urlWithCacheBust =
+          Uri.parse('$_githubApiUrl?t=${DateTime.now().millisecondsSinceEpoch}');
+      debugPrint('Checking URL: $urlWithCacheBust');
+
+      final response = await http.get(urlWithCacheBust, headers: headers).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
@@ -136,29 +138,29 @@ class UpdateService {
         final latestVersion =
             tagName.replaceFirst('v', '').replaceFirst('V', '');
 
-        debugPrint('🔍 GitHub tag_name: "$tagName"');
-        debugPrint('🔍 Parsed latest version: "$latestVersion"');
+        debugPrint('GitHub tag_name: "$tagName"');
+        debugPrint('Parsed latest version: "$latestVersion"');
         debugPrint(
-            '📊 Full release data: tag=$tagName, isDraft=${json['draft']}, isPrerelease=${json['prerelease']}');
+            'Full release data: tag=$tagName, isDraft=${json['draft']}, isPrerelease=${json['prerelease']}');
 
         if (latestVersion.isEmpty) {
-          debugPrint('⚠️ Latest version is empty!');
+          debugPrint('Latest version is empty!');
           return null;
         }
 
         final currentVersion = await _getCurrentAppVersion();
-        debugPrint('🔍 Current app version: "$currentVersion"');
+        debugPrint('Current app version: "$currentVersion"');
         debugPrint(
-            '📊 Version comparison: GitHub="$latestVersion" vs App="$currentVersion"');
+            'Version comparison: GitHub="$latestVersion" vs App="$currentVersion"');
 
         final isNewer = _isNewerVersion(latestVersion, currentVersion);
-        debugPrint('🔍 Is newer? $isNewer');
+        debugPrint('Is newer? $isNewer');
 
         if (isNewer) {
           // Find the correct asset for current platform
           final downloadUrl = _getDownloadUrl(json);
           if (downloadUrl == null) {
-            debugPrint('⚠️ No download URL found for platform');
+            debugPrint('No download URL found for platform');
             return null;
           }
 
@@ -170,24 +172,16 @@ class UpdateService {
             releaseNotes: json['body'] ?? 'New version available',
           );
         } else {
-          debugPrint('ℹ️ No update needed: $latestVersion <= $currentVersion');
+          debugPrint('No update needed: $latestVersion <= $currentVersion');
         }
       } else if (response.statusCode == 404) {
         debugPrint('❌ GitHub API error 404 - Repository or releases not found');
-        debugPrint('🌐 URL: https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest');
-        debugPrint('📝 Check that:');
-        debugPrint('   1. Repository exists at github.com/$githubOwner/$githubRepo');
-        debugPrint('   2. Repository is not private (or token has access)');
-        debugPrint('   3. At least one release has been published');
-        debugPrint('📡 Response: ${response.body}');
+        debugPrint('URL: https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest');
       } else if (response.statusCode == 401) {
         debugPrint('❌ GitHub API error 401 - Invalid or expired token');
-        debugPrint('📡 Response: ${response.body}');
-        debugPrint('🔑 Token present: ${token.isNotEmpty}');
-        debugPrint('🔑 Token length: ${token.length}');
       } else {
         debugPrint('⚠️ GitHub API error: ${response.statusCode}');
-        debugPrint('📡 Response: ${response.body}');
+        debugPrint('Response: ${response.body}');
       }
       return null;
     } catch (e) {
@@ -200,12 +194,20 @@ class UpdateService {
   /// Compares version strings (e.g., "2.1.11" vs "2.1.12")
   static bool _isNewerVersion(String latest, String current) {
     try {
-      // Clean versions - remove any leading 'v' or 'V'
-      final cleanLatest = latest.replaceFirst(RegExp(r'^[vV]'), '').trim();
-      final cleanCurrent = current.replaceFirst(RegExp(r'^[vV]'), '').trim();
+      // Clean versions - remove any leading 'v' or 'V' and strip build numbers (+222)
+      final cleanLatest = latest
+          .replaceFirst(RegExp(r'^[vV]'), '')
+          .split('+')
+          .first
+          .trim();
+      final cleanCurrent = current
+          .replaceFirst(RegExp(r'^[vV]'), '')
+          .split('+')
+          .first
+          .trim();
 
       debugPrint(
-          '📊 Version strings: latest="$cleanLatest" current="$cleanCurrent"');
+          'Version strings: latest="$cleanLatest" current="$cleanCurrent"');
 
       // Split by dots and parse
       final latestParts = cleanLatest.split('.').map((p) {
@@ -226,8 +228,8 @@ class UpdateService {
         }
       }).toList();
 
-      debugPrint('📊 Latest parts: $latestParts');
-      debugPrint('📊 Current parts: $currentParts');
+      debugPrint('Latest parts: $latestParts');
+      debugPrint('Current parts: $currentParts');
 
       // Pad with zeros if needed
       while (latestParts.length < 3) {
@@ -267,40 +269,37 @@ class UpdateService {
     try {
       final assets = releaseJson['assets'] as List<dynamic>?;
       if (assets == null || assets.isEmpty) {
-        debugPrint('⚠️ No assets found in release');
+        debugPrint('No assets found in release');
         return null;
       }
 
-      debugPrint('📦 Found ${assets.length} assets:');
+      debugPrint('Found ${assets.length} assets:');
       for (var asset in assets) {
         debugPrint('  - ${asset['name']}');
       }
 
-      String? downloadUrl;
+      dynamic matchedAsset;
       if (Platform.isAndroid) {
-        debugPrint('🤖 Looking for Android APK...');
+        debugPrint('Looking for Android APK...');
         try {
-          final apkAsset = assets.firstWhere(
+          matchedAsset = assets.firstWhere(
               (a) => a['name'].toString().toLowerCase().endsWith('.apk'));
-          downloadUrl = apkAsset['url'];
-          debugPrint('✅ Found APK: ${apkAsset['name']} (asset_id=${apkAsset['id']})');
+          debugPrint('✅ Found APK: ${matchedAsset['name']} (asset_id=${matchedAsset['id']})');
         } catch (e) {
           debugPrint(
               '⚠️ No APK found. Available assets: ${assets.map((a) => a['name']).toList()}');
         }
       } else if (Platform.isWindows) {
-        debugPrint('🪟 Looking for Windows installer (ZIP or EXE)...');
+        debugPrint('Looking for Windows installer (ZIP or EXE)...');
         try {
-          // Look for ZIP or EXE installer asset
-          final winAsset = assets.firstWhere((a) {
+          matchedAsset = assets.firstWhere((a) {
             final name = a['name'].toString().toLowerCase();
             return name.endsWith('.exe') ||
                 name.endsWith('.zip') ||
                 name.contains('windows') ||
                 name.contains('setup');
           });
-          downloadUrl = winAsset['url'];
-          debugPrint('✅ Found Windows asset: ${winAsset['name']} (asset_id=${winAsset['id']})');
+          debugPrint('✅ Found Windows asset: ${matchedAsset['name']} (asset_id=${matchedAsset['id']})');
         } catch (e) {
           debugPrint(
               '⚠️ No Windows ZIP or EXE found. Available assets: ${assets.map((a) => a['name']).toList()}');
@@ -309,6 +308,20 @@ class UpdateService {
         debugPrint('⚠️ Unsupported platform: ${Platform.operatingSystem}');
       }
 
+      if (matchedAsset == null) return null;
+
+      final token = githubToken;
+      // For private repositories (where token is present), we MUST use GitHub API asset URL ('url')
+      // because browser_download_url requires a logged-in browser session and returns 404 for unauthenticated requests.
+      final String downloadUrl;
+      if (token.isNotEmpty && matchedAsset['url'] != null) {
+        downloadUrl = matchedAsset['url'].toString();
+      } else {
+        downloadUrl = matchedAsset['browser_download_url']?.toString() ??
+            matchedAsset['url']?.toString() ??
+            '';
+      }
+      debugPrint('🔗Selected Download URL: $downloadUrl');
       return downloadUrl;
     } catch (e) {
       debugPrint('❌ Failed to extract download URL: $e');
@@ -316,101 +329,165 @@ class UpdateService {
     }
   }
 
-  /// Downloads the file with progress callback
+  /// Downloads the file with progress callback, automatic network drop recovery & range resume
   static Future<String?> downloadUpdate(
     String downloadUrl,
-    Function(int received, int total) onProgress,
-  ) async {
-    http.Client? client;
-    try {
-      final dir = await getApplicationDocumentsDirectory();
-      final fileName = downloadUrl.split('/').last;
-      final filePath = '${dir.path}/$fileName';
-      final file = File(filePath);
+    Function(int received, int total) onProgress, {
+    String? fallbackUrl,
+    int maxNetworkRetries = 10,
+  }) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final fileName = downloadUrl.split('/').last;
+    final filePath = '${dir.path}/$fileName';
+    final file = File(filePath);
 
-      final request = http.Request('GET', Uri.parse(downloadUrl))
-        ..headers['Authorization'] = 'token $githubToken'
-        ..headers['Accept'] = 'application/octet-stream'
-        ..headers['X-GitHub-Api-Version'] = '2022-11-28'
-        ..followRedirects = false;
+    int attempt = 0;
+    int knownTotalBytes = 0;
 
-      client = http.Client();
-      var response = await client.send(request);
+    while (attempt < maxNetworkRetries) {
+      attempt++;
+      http.Client? client;
+      try {
+        final isApiUrl = downloadUrl.contains('api.github.com');
+        final existingBytes = await file.exists() ? await file.length() : 0;
 
-      // Handle redirect manually to avoid leaking the Authorization header to AWS S3,
-      // which causes S3 to return a 400/403 error.
-      if (response.statusCode >= 300 && response.statusCode < 400) {
-        final redirectUrl = response.headers['location'];
-        if (redirectUrl != null) {
-          debugPrint('🔄 Manual redirect to S3 URL: $redirectUrl');
-          final redirectRequest = http.Request('GET', Uri.parse(redirectUrl))
-            ..followRedirects = true;
-          response = await client.send(redirectRequest);
+        final request = http.Request('GET', Uri.parse(downloadUrl))
+          ..followRedirects = !isApiUrl;
+
+        final token = githubToken;
+        if (isApiUrl && token.isNotEmpty) {
+          request.headers['Authorization'] = 'token $token';
+          request.headers['Accept'] = 'application/octet-stream';
+          request.headers['X-GitHub-Api-Version'] = '2022-11-28';
+        }
+
+        if (existingBytes > 0 && !isApiUrl) {
+          request.headers['Range'] = 'bytes=$existingBytes-';
+          debugPrint(
+              '🔄 Resuming download from byte $existingBytes (Attempt $attempt/$maxNetworkRetries)...');
+        }
+
+        client = http.Client();
+        var response = await client.send(request);
+
+        // Handle redirect manually for API URLs to avoid leaking Authorization header to AWS S3
+        if (isApiUrl && response.statusCode >= 300 && response.statusCode < 400) {
+          final redirectUrl = response.headers['location'];
+          if (redirectUrl != null) {
+            debugPrint('🔄 Manual redirect to S3 URL: $redirectUrl');
+            final redirectRequest = http.Request('GET', Uri.parse(redirectUrl))
+              ..followRedirects = true;
+
+            if (existingBytes > 0) {
+              redirectRequest.headers['Range'] = 'bytes=$existingBytes-';
+            }
+
+            response = await client.send(redirectRequest);
+          }
+        }
+
+        final isPartial = response.statusCode == 206;
+        final isSuccess = response.statusCode == 200 || isPartial;
+
+        if (!isSuccess) {
+          if (fallbackUrl != null && fallbackUrl != downloadUrl) {
+            debugPrint(
+                '⚠️ Download failed with HTTP ${response.statusCode}. Retrying with fallback URL: $fallbackUrl');
+            client.close();
+            return downloadUpdate(fallbackUrl, onProgress,
+                maxNetworkRetries: maxNetworkRetries);
+          }
+          throw Exception(
+              'Download failed with HTTP ${response.statusCode} for $downloadUrl');
+        }
+
+        final contentType = response.headers['content-type'] ?? '';
+        if (contentType.contains('application/json') ||
+            contentType.contains('text/html')) {
+          throw Exception('Unexpected content type for update file: $contentType');
+        }
+
+        final responseLength = response.contentLength ?? 0;
+        if (isPartial) {
+          knownTotalBytes = existingBytes + responseLength;
+        } else {
+          knownTotalBytes = responseLength;
+        }
+
+        final startOffset = isPartial ? existingBytes : 0;
+        var currentBytes = startOffset;
+
+        final sink =
+            file.openWrite(mode: isPartial ? FileMode.append : FileMode.write);
+
+        await response.stream.listen(
+          (chunk) {
+            currentBytes += chunk.length;
+            onProgress(currentBytes, knownTotalBytes);
+            sink.add(chunk);
+          },
+        ).asFuture();
+
+        await sink.close();
+        client.close();
+
+        final fileSize = await file.length();
+        if (fileSize < 1024 * 100) {
+          throw Exception(
+              'Downloaded file is too small to be a valid installer: ${fileSize}B');
+        }
+
+        final raf = await file.open(mode: FileMode.read);
+        final signature = await raf.read(4);
+        await raf.close();
+
+        final isZipContainer = signature.length >= 4 &&
+            signature[0] == 0x50 &&
+            signature[1] == 0x4B &&
+            signature[2] == 0x03 &&
+            signature[3] == 0x04;
+
+        final isExeHeader = signature.length >= 2 &&
+            signature[0] == 0x4D &&
+            signature[1] == 0x5A;
+
+        if (!isZipContainer && !isExeHeader) {
+          throw Exception(
+              'Downloaded file is not a valid APK, ZIP, or EXE installer');
+        }
+
+        debugPrint('✅ Downloaded successfully to: $filePath ($fileSize bytes)');
+        return filePath;
+      } catch (e) {
+        client?.close();
+        debugPrint(
+            '⚠️ Network glitch/error during download attempt $attempt/$maxNetworkRetries: $e');
+
+        if (attempt >= maxNetworkRetries) {
+          if (kDebugMode) print('All $maxNetworkRetries download attempts failed.');
+          return null;
+        }
+
+        // Network drop waiting window: pause 3s before retry
+        debugPrint(
+            '⏳ Network drop detected. Pausing 3s waiting window before resuming download...');
+        await Future.delayed(const Duration(seconds: 3));
+
+        // If offline, wait for network reconnection
+        if (!ConnectivityService.instance.currentStatus) {
+          debugPrint('📡 Device is offline. Waiting for network reconnection stream...');
+          try {
+            await ConnectivityService.instance.connectionStream
+                .firstWhere((online) => online)
+                .timeout(const Duration(seconds: 45));
+            debugPrint('📡 Network reconnected! Resuming update download...');
+          } catch (_) {
+            debugPrint('⏰ Timeout waiting for network reconnection.');
+          }
         }
       }
-
-      if (response.statusCode != 200) {
-        throw Exception(
-            'Download failed with HTTP ${response.statusCode} for $downloadUrl');
-      }
-
-      final contentType = response.headers['content-type'] ?? '';
-      if (contentType.contains('application/json') ||
-          contentType.contains('text/html')) {
-        throw Exception('Unexpected content type for update file: $contentType');
-      }
-
-      final contentLength = response.contentLength ?? 0;
-      var received = 0;
-
-      final sink = file.openWrite();
-
-      await response.stream.listen(
-        (chunk) {
-          received += chunk.length;
-          onProgress(received, contentLength);
-          sink.add(chunk);
-        },
-      ).asFuture();
-
-      await sink.close();
-      client.close();
-      client = null;
-
-      final fileSize = await file.length();
-      if (fileSize < 1024 * 100) {
-        throw Exception('Downloaded file is too small to be a valid installer: ${fileSize}B');
-      }
-
-      final raf = await file.open(mode: FileMode.read);
-      final signature = await raf.read(4);
-      await raf.close();
-
-      final isZipContainer =
-          signature.length >= 4 &&
-          signature[0] == 0x50 &&
-          signature[1] == 0x4B &&
-          signature[2] == 0x03 &&
-          signature[3] == 0x04;
-
-      final isExeHeader =
-          signature.length >= 2 &&
-          signature[0] == 0x4D &&
-          signature[1] == 0x5A; // 'MZ' signature for Windows PE executable/installer
-
-      if (!isZipContainer && !isExeHeader) {
-        throw Exception('Downloaded file is not a valid APK, ZIP, or EXE installer');
-      }
-
-      debugPrint('✅ Downloaded to: $filePath');
-      debugPrint('📦 Downloaded file size: $fileSize bytes');
-      return filePath;
-    } catch (e) {
-      if (kDebugMode) print('Download failed: $e');
-      return null;
-    } finally {
-      client?.close();
     }
+    return null;
   }
 
   /// Installs the downloaded update

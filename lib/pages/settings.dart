@@ -1,3 +1,4 @@
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,7 +68,7 @@ class _SettingsState extends State<SettingsScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => const Center(
-        child: CircularProgressIndicator(),
+        child: JumpingDotsLoader(),
       ),
     );
 

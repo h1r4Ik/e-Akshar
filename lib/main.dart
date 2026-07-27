@@ -210,8 +210,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   }
 
   /// Show update dialog with option to download
-  void _showUpdateDialog(UpdateInfo updateInfo) {
-    final dialogContext = _navigatorKey.currentContext;
+  Future<void> _showUpdateDialog(UpdateInfo updateInfo) async {
+    BuildContext? dialogContext = _navigatorKey.currentContext;
+    int retries = 0;
+    while (dialogContext == null && retries < 10) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      dialogContext = _navigatorKey.currentContext;
+      retries++;
+    }
     if (dialogContext == null || !mounted) return;
 
     showDialog(

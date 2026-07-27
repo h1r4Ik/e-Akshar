@@ -501,21 +501,7 @@ Future<void> _savePurchase() async {
                   ),
                   const SizedBox(height: 16),
 
-                  // Supplier (Ledger Autocomplete like paste.txt)
-                  if(isLoadingLedgers)
-                               Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8.0),
-                                    child: ShimmerSkeleton.rect(
-                                      height: 14,
-                                      borderRadius:
-                                          BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                )
-                              
-                  else
+                
                     SizedBox(
                       child: Column(
                         children: [
@@ -826,7 +812,7 @@ Future<void> _savePurchase() async {
 	          ),
           ),
 
-          if (_isUploading | _isGenerating)
+          if (_isUploading | _isGenerating | isLoadingLedgers)
           
             Container(
               color: Colors.black.withValues(alpha: 0.80),
