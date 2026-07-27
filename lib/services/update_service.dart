@@ -119,11 +119,15 @@ class UpdateService {
       }
 
       debugPrint('🔐 GitHub token loaded');
-      debugPrint('🌐 Checking URL: https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest');
-      
-      final response = await http.get(Uri.parse(_githubApiUrl), headers: {
+      final urlWithCacheBust =
+          Uri.parse('$_githubApiUrl?t=${DateTime.now().millisecondsSinceEpoch}');
+      debugPrint('🌐 Checking URL: $urlWithCacheBust');
+
+      final response = await http.get(urlWithCacheBust, headers: {
         'Authorization': 'token $token',
         'Accept': 'application/vnd.github.v3+json',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
       }).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
@@ -287,11 +291,13 @@ class UpdateService {
       } else if (Platform.isWindows) {
         debugPrint('🪟 Looking for Windows installer (ZIP or EXE)...');
         try {
-          // Look for ZIP or EXE file containing "windows" in the name
+          // Look for ZIP or EXE installer asset
           final winAsset = assets.firstWhere((a) {
             final name = a['name'].toString().toLowerCase();
-            return name.contains('windows') &&
-                (name.endsWith('.zip') || name.endsWith('.exe'));
+            return name.endsWith('.exe') ||
+                name.endsWith('.zip') ||
+                name.contains('windows') ||
+                name.contains('setup');
           });
           downloadUrl = winAsset['url'];
           debugPrint('✅ Found Windows asset: ${winAsset['name']} (asset_id=${winAsset['id']})');
@@ -351,7 +357,7 @@ class UpdateService {
       final contentType = response.headers['content-type'] ?? '';
       if (contentType.contains('application/json') ||
           contentType.contains('text/html')) {
-        throw Exception('Unexpected content type for APK: $contentType');
+        throw Exception('Unexpected content type for update file: $contentType');
       }
 
       final contentLength = response.contentLength ?? 0;
@@ -373,25 +379,31 @@ class UpdateService {
 
       final fileSize = await file.length();
       if (fileSize < 1024 * 100) {
-        throw Exception('Downloaded file is too small to be a valid APK: ${fileSize}B');
+        throw Exception('Downloaded file is too small to be a valid installer: ${fileSize}B');
       }
 
       final raf = await file.open(mode: FileMode.read);
       final signature = await raf.read(4);
       await raf.close();
+
       final isZipContainer =
-          signature.length == 4 &&
+          signature.length >= 4 &&
           signature[0] == 0x50 &&
           signature[1] == 0x4B &&
           signature[2] == 0x03 &&
           signature[3] == 0x04;
 
-      if (!isZipContainer) {
-        throw Exception('Downloaded file is not a valid APK/ZIP container');
+      final isExeHeader =
+          signature.length >= 2 &&
+          signature[0] == 0x4D &&
+          signature[1] == 0x5A; // 'MZ' signature for Windows PE executable/installer
+
+      if (!isZipContainer && !isExeHeader) {
+        throw Exception('Downloaded file is not a valid APK, ZIP, or EXE installer');
       }
 
       debugPrint('✅ Downloaded to: $filePath');
-      debugPrint('📦 APK size: $fileSize bytes');
+      debugPrint('📦 Downloaded file size: $fileSize bytes');
       return filePath;
     } catch (e) {
       if (kDebugMode) print('Download failed: $e');
@@ -403,7 +415,7 @@ class UpdateService {
 
   /// Installs the downloaded update
   /// - Android: Opens the APK with the system installer
-  /// - Windows: Extracts ZIP and launches the new app, then closes old one
+  /// - Windows: Launches setup EXE / extracts ZIP, then closes current app
   static Future<void> installUpdate(String filePath) async {
     try {
       if (Platform.isAndroid) {
@@ -486,9 +498,25 @@ class UpdateService {
             throw Exception('Executable not found in extracted files');
           }
         } else {
-          // Direct EXE execution
-          debugPrint('🚀 Launching EXE: $filePath');
-          await Process.run(filePath, [], runInShell: true);
+          // Direct EXE execution (Inno Setup installer)
+          debugPrint('🚀 Launching setup EXE installer silently: $filePath');
+
+          try {
+            // Launch Inno Setup installer silently in background without wizard popups
+            await Process.start(
+              filePath,
+              ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'],
+              runInShell: true,
+            );
+            debugPrint('✅ Silent installer process started');
+          } catch (e) {
+            debugPrint('⚠️ Process.start failed, falling back to OpenFile: $e');
+            await OpenFile.open(filePath);
+          }
+
+          // Give setup installer time to start before closing current app process
+          await Future.delayed(const Duration(milliseconds: 1500));
+          debugPrint('👋 Closing old app process so installer can replace files silently...');
           exit(0);
         }
       }
