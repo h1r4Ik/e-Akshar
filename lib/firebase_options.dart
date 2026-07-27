@@ -3,6 +3,7 @@
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Default [FirebaseOptions] for use with your Firebase apps.
 ///
@@ -46,32 +47,32 @@ class DefaultFirebaseOptions {
     }
   }
 
-  static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCqT7wi6oLnnGi-ANEHpIHxY1mRNvQiOF0',
-    appId: '1:377662505912:web:93b619f13767dc388e454d',
-    messagingSenderId: '377662505912',
+  static  FirebaseOptions web = FirebaseOptions(
+    apiKey: dotenv.get('FIREBASE_WEB_API_KEY'),
+    appId: dotenv.get('FIREBASE_WINDOWS_APP_ID'),
+    messagingSenderId: dotenv.get('FIREBASE_MESSAGING_SENDER_ID'),
     projectId: 'e-akshar',
     authDomain: 'e-akshar.firebaseapp.com',
     storageBucket: 'e-akshar.firebasestorage.app',
-    measurementId: 'G-NH14BRPCMD',
+    measurementId: dotenv.get('FIREBASE_WEB_MEASUREMENT_ID'),
   );
 
-  static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyATpD3_nUMWYsO3KfiOUhS1lxftSFaDUO4',
-    appId: '1:377662505912:android:8cfb5dfcd778b5f28e454d',
-    messagingSenderId: '377662505912',
+  static  FirebaseOptions android = FirebaseOptions(
+    apiKey: dotenv.get('FIREBASE_ANDROID_API_KEY'),
+    appId: dotenv.get('FIREBASE_ANDROID_APP_ID'),
+    messagingSenderId: dotenv.get('FIREBASE_MESSAGING_SENDER_ID'),
     projectId: 'e-akshar',
     storageBucket: 'e-akshar.firebasestorage.app',
   );
 
-  static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyCqT7wi6oLnnGi-ANEHpIHxY1mRNvQiOF0',
-    appId: '1:377662505912:web:880aecbefe3ca09f8e454d',
-    messagingSenderId: '377662505912',
+  static FirebaseOptions windows = FirebaseOptions(
+    apiKey: dotenv.get('FIREBASE_WINDOWS_API_KEY'),
+    appId: dotenv.get('FIREBASE_WINDOWS_APP_ID'),
+    messagingSenderId: dotenv.get('FIREBASE_MESSAGING_SENDER_ID'),
     projectId: 'e-akshar',
     authDomain: 'e-akshar.firebaseapp.com',
     storageBucket: 'e-akshar.firebasestorage.app',
-    measurementId: 'G-5B4D22HMTM',
+    measurementId: dotenv.get('FIREBASE_MEASUREMENT_ID'),
   );
 
 }

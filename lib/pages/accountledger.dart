@@ -2672,7 +2672,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                     child: Row(
                       children: [
                         Text(
-                          "$party ($billRef)",
+                          "$party",
                           style: Theme.of(context)
                               .textTheme
                               .bodyLarge

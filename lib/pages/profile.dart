@@ -387,7 +387,7 @@ Widget _buildFooter(context) {
       ),
       const SizedBox(height:5), 
       
-      Text('App Version: v2.5.27', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
+      Text('App Version: v2.5.28', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
       const SizedBox(height: 3),
       Text(
           'Copyright 2025 | Terms & Conditions',
