@@ -177,10 +177,6 @@ class _UpdateDialogState extends State<UpdateDialog> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          TextButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            child: Text(isDownloading ? 'Run in background' : 'Later'),
-                          ),
                           if (!isDownloading) ...[
                             const SizedBox(width: 8),
                             FilledButton.icon(

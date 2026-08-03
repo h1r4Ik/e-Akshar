@@ -135,13 +135,13 @@ jobs:
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Build Android APK
-        run: flutter build apk --release
+        run: flutter build apk --split-per-abi --release
 
       - name: Prepare APK
         shell: bash
         run: |
           mkdir -p release-assets
-          cp build/app/outputs/flutter-apk/app-release.apk "release-assets/e-akshar-${{ needs.prepare.outputs.version }}.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "release-assets/e-akshar-${{ needs.prepare.outputs.version }}.apk"
 
       - name: Upload APK directly to GitHub Release (NO ARTIFACTS USED)
         uses: softprops/action-gh-release@v2

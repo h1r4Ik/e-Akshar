@@ -37,6 +37,7 @@ class _AccountBookState extends State<AccountBook> {
   final _firestore = FirebaseFirestore.instance;
   String _ledgerSearchQuery = '';
   String _selectedGroupFilter = 'All';
+  bool _sortBalance = true;
   bool _sortAscending = false;
   bool _sortDescending = true;
   Offset _tapPosition = Offset.zero;
@@ -75,8 +76,8 @@ class _AccountBookState extends State<AccountBook> {
 
   final List<String> _groupFilters = [
     'All',
-    'Sundry Creditors',
-    'Sundry Debtors',
+    'Creditors',
+    'Debtors',
   ];
 
   @override
@@ -358,12 +359,22 @@ class _AccountBookState extends State<AccountBook> {
                 dynamicGroupFilters.add(parentFolder);
               }
             }
+
             final groupFilters = dynamicGroupFilters.toList()
               ..sort((a, b) {
                 if (a == 'All') return -1;
                 if (b == 'All') return 1;
                 return a.toLowerCase().compareTo(b.toLowerCase());
               });
+            
+            final displayFilters = groupFilters.map((filter) {
+              if (filter == 'All') return 'All';
+              if (filter.contains('Sundry')) {
+                return filter.replaceAll('Sundry', '').trim();
+              }
+              return filter[0].toUpperCase() + filter.substring(1);
+            }).toList();
+            
 
             if (!groupFilters.contains(_selectedGroupFilter)) {
               _selectedGroupFilter = 'All';
@@ -437,124 +448,180 @@ class _AccountBookState extends State<AccountBook> {
                         decoration: BoxDecoration(
                           color: Colors.transparent,
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            ...groupFilters.map((group) {
-                              final isSelected = _selectedGroupFilter == group;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: GestureDetector(
-                                  onTap: () {
-                                    setState(() {
-                                      _selectedGroupFilter = group;
-                                    });
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 13, vertical: 6),
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).cardColor,
-                                      border: Border.all(
-                                        color: isSelected
-                                            ? Theme.of(context)
-                                                .colorScheme
-                                                .onSurface
-                                            : const Color.fromARGB(
-                                                255, 67, 67, 67),
-                                        width: 1,
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      group,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w500,
-                                        color: isSelected
-                                            ? Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.color
-                                            : Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.color
-                                                ?.withAlpha(160),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 0, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).cardColor,
-                                border: Border.all(
-                                  color: const Color.fromARGB(255, 67, 67, 67),
-                                  width: 1,
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  GestureDetector(
-                                    onTap: () {
-                                      setState(() {
-                                        _sortAscending = !_sortAscending;
-                                        _sortDescending = false;
-                                      });
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 5),
-                                      decoration: BoxDecoration(
-                                        border: Border(
-                                            right: BorderSide(
-                                                color: const Color.fromARGB(
-                                                    255, 67, 67, 67),
-                                                width: 1)),
-                                      ),
-                                      child: Icon(Icons.arrow_upward,
-                                          size: 14,
-                                          color: Theme.of(context)
-                                              .iconTheme
-                                              .color
-                                              ?.withAlpha(_sortAscending
-                                                  ? 255
-                                                  : _sortDescending
-                                                      ? 100
-                                                      : 100)),
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: () {
-                                      setState(() {
-                                        _sortDescending = !_sortDescending;
-                                        _sortAscending = false;
-                                      });
-                                    },
-                                    child: Container(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 20),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.start,
+                              children: [
+                                ...groupFilters.map((group) {
+                                  final isSelected =
+                                      _selectedGroupFilter == group;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: GestureDetector(
+                                      onTap: () {
+                                        setState(() {
+                                          _selectedGroupFilter = group;
+                                        });
+                                      },
+                                      child: Container(
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 5),
-                                        child: Icon(Icons.arrow_downward,
-                                            size: 14,
-                                            color: Theme.of(context)
-                                                .iconTheme
-                                                .color
-                                                ?.withAlpha(_sortDescending
-                                                    ? 255
-                                                    : _sortAscending
-                                                        ? 100
-                                                        : 100))),
+                                            horizontal: 13, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: Theme.of(context).cardColor,
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface
+                                                : const Color.fromARGB(
+                                                    255, 67, 67, 67),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                        displayFilters[groupFilters.indexOf(group)],
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: isSelected
+                                                ? Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall
+                                                    ?.color
+                                                : Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall
+                                                    ?.color
+                                                    ?.withAlpha(160),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 0, vertical: 7),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context).cardColor,
+                                    border: Border.all(
+                                      color:
+                                          const Color.fromARGB(255, 67, 67, 67),
+                                      width: 1,
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
-                                ],
-                              ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceEvenly,
+                                    children: [
+                                      GestureDetector(
+                                        onTap: () {
+                                          setState(() {
+                                            if (_sortBalance) {
+                                              _sortAscending = false;
+                                              _sortDescending = true;
+                                            } else {
+                                              _sortAscending = true;
+                                              _sortDescending = false;
+                                            }
+                                            _sortBalance = !_sortBalance;
+                                          });
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 5),
+                                          decoration: BoxDecoration(
+                                            border: Border(
+                                                right: BorderSide(
+                                                    color: const Color.fromARGB(
+                                                        255, 67, 67, 67),
+                                                    width: 1)),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(Icons.arrow_upward,
+                                                  size: 14,
+                                                  color: Theme.of(context)
+                                                      .iconTheme
+                                                      .color
+                                                      ?.withAlpha(_sortAscending
+                                                          ? 255
+                                                          : _sortDescending
+                                                              ? 100
+                                                              : 100)),
+                                              if (_sortAscending)
+                                                const SizedBox(width: 4),
+                                              if (_sortAscending)
+                                                Text(
+                                                  'Balance',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(fontSize: 14),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      GestureDetector(
+                                        onTap: () {
+                                          setState(() {
+                                            if (_sortBalance) {
+                                              _sortAscending = false;
+                                              _sortDescending = true;
+                                            } else {
+                                              _sortAscending = true;
+                                              _sortDescending = false;
+                                            }
+                                            _sortBalance = !_sortBalance;
+                                             
+                                          });
+                                        },
+                                        child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8),
+                                            child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Icon(Icons.arrow_downward,
+                                                      size: 14,
+                                                      color: Theme.of(context)
+                                                          .iconTheme
+                                                          .color
+                                                          ?.withAlpha(
+                                                              _sortDescending
+                                                                  ? 255
+                                                                  : _sortAscending
+                                                                      ? 100
+                                                                      : 100)),
+                                                  if (_sortDescending)
+                                                    const SizedBox(width: 4),
+                                                  if (_sortDescending)
+                                                    Text(
+                                                      'Balance',
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .bodySmall
+                                                          ?.copyWith(
+                                                              fontSize: 14),
+                                                    ),
+                                                ])),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -672,7 +739,7 @@ class _AccountBookState extends State<AccountBook> {
           isCredit: isCredit,
           lastTransactionDate:
               latestDate != DateTime.fromMillisecondsSinceEpoch(0)
-                  ? DateFormat('dd/MM, hh:mm a').format(latestDate.toLocal())
+                  ? DateFormat('dd MMM, hh:mm a').format(latestDate.toLocal())
                   : 'No transactions');
 
       return {
@@ -688,6 +755,7 @@ class _AccountBookState extends State<AccountBook> {
   Widget _buildLedgerDetailsCard(Map<String, dynamic> ledger) {
     final name = ledger['name'] ?? 'Unknown';
     final city = ledger['city'] ?? '';
+    final cityDisplay = city.toString().toLowerCase().capitalize()?? '';
     final contact = ledger['contact'] ?? '';
     final openingBalance = (ledger['openingBalance'] ?? 0.0).toDouble();
     final safeId = ledger['docId']?.toString() ?? '';
@@ -863,7 +931,7 @@ class _AccountBookState extends State<AccountBook> {
                                                     ? '+'
                                                     : '-';
                                             return Text(
-                                              'Last Updated: ${lastTransaction.lastTransactionDate}',
+                                              'Updated on ${lastTransaction.lastTransactionDate}',
                                               style: Theme.of(context)
                                                   .textTheme
                                                   .bodyLarge
@@ -891,12 +959,13 @@ class _AccountBookState extends State<AccountBook> {
                                   lastTransactionDate: 'No transactions');
                           final sign = lastTransaction.isCredit ? '+' : '-';
                           return Text(
-                            '$sign ${formatter.format(lastTransaction.amount)}',
+                            'Last: $sign ${formatter.format(lastTransaction.amount)}',
                             style: Theme.of(context)
                                 .textTheme
                                 .titleMedium
                                 ?.copyWith(
                                   fontSize: 14,
+                                  fontFamily: 'mono',
                                   color: lastTransaction.isCredit
                                       ? Colors.green
                                       : Colors.red,
@@ -951,5 +1020,15 @@ class _AccountBookState extends State<AccountBook> {
       default:
         return true;
     }
+  }
+}
+
+extension StringExtensions on String {
+  
+  String capitalize() {
+    if (this.isEmpty || this.length == 1) {
+    return this;
+  }
+    return "${this[0].toUpperCase()}${this.substring(1)}";
   }
 }

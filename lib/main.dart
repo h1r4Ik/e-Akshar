@@ -47,16 +47,47 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await dotenv.load(fileName: ".env");
-  envVars = dotenv.env; // Store the environment variables in the global map
-  await cleanupOldTempPdfs();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  if (!kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)) {
-    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  try {
+     await Future.wait([
+      Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).timeout(const Duration(seconds: 3)),
+      dotenv.load(fileName: ".env").timeout(const Duration(seconds: 3)),
+      cleanupOldTempPdfs().timeout(const Duration(seconds: 3)),
+      AppNotificationService.instance.initialize().timeout(const Duration(seconds: 3)),
+      SharedPreferences.getInstance().timeout(const Duration(seconds: 3))
+
+    ]).timeout(const Duration(seconds: 7));
+
+ 
+
+  } catch (e) {
+    // If any of the above fail or timeout, we log it and CONTINUE.
+    // This prevents the "infinite splash screen" hang.
+    debugPrint("⚠️ Startup Initialization Error: $e");
   }
-  await AppNotificationService.instance.initialize();
-  
-  // Custom ErrorWidget builder for release mode to avoid grey screen
+
+  envVars = dotenv.env ?? {};
+
+  if (!kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)) {
+        try {
+          FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+        } catch (e) {
+          debugPrint("Firebase Messaging init failed: $e");
+        }
+      }
+
+  bool isLoggedIn = false;
+  bool hasSeenOnboarding =false;
+
+  try {
+        final prefs = await SharedPreferences.getInstance().timeout(const Duration(seconds: 2));
+        isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+        hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
+      } catch (e) {
+        debugPrint("Error loading preferences: $e");
+      }
+
+
+   // Custom ErrorWidget builder for release mode to avoid grey screen
   ErrorWidget.builder = (FlutterErrorDetails details) {
     bool inDebug = false;
     assert(() {
@@ -83,10 +114,7 @@ void main() async {
     );
   };
 
-  // Load the environment file
-  SharedPreferences prefs = await SharedPreferences.getInstance();
-  bool isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
-  bool hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
+
   runApp(
     MyApp(
       isLoggedIn: isLoggedIn,
@@ -453,7 +481,7 @@ void _startPauseTimer() {
             ),
             darkTheme: ThemeData(
               brightness: Brightness.dark,
-              scaffoldBackgroundColor: const Color.fromARGB(255, 13, 13, 13),
+              scaffoldBackgroundColor: const Color.fromARGB(255, 16, 16, 16),
               secondaryHeaderColor: Color.fromRGBO(121, 121, 121, 1),
               primaryColor: Color(0xFF006fc0),
               primaryColorDark:  Color.fromARGB(83, 0, 68, 116),
@@ -507,7 +535,7 @@ void _startPauseTimer() {
                 bodyLarge: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w400,
-                    color: Color.fromRGBO(106, 106, 106, 1),
+                    color: Color.fromRGBO(126, 126, 126, 1),
                     fontFamily: 'Roboto'),
                 bodyMedium: TextStyle(
                     fontSize: 14,

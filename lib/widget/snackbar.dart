@@ -81,8 +81,9 @@ class _AnimatedSnackBar extends StatefulWidget {
 }
 
 class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late AnimationController _controller;
+  late AnimationController _progressController;
   late Animation<Offset> _slideAnimation;
   late Animation<double> _fadeAnimation;
 
@@ -91,6 +92,11 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
     super.initState();
     _controller = AnimationController(
       duration: const Duration(milliseconds: 400),
+      vsync: this,
+    );
+
+    _progressController = AnimationController(
+      duration: widget.duration,
       vsync: this,
     );
 
@@ -111,6 +117,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
     ));
 
     _controller.forward();
+    _progressController.forward();
 
     // Auto dismiss animation
     Future.delayed(widget.duration - const Duration(milliseconds: 400), () {
@@ -125,6 +132,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
   @override
   void dispose() {
     _controller.dispose();
+    _progressController.dispose();
     super.dispose();
   }
 
@@ -175,75 +183,103 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
               }
             },
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(isMobile ? 10 : 16),
+              borderRadius: BorderRadius.circular(isMobile ? 40 : 16),
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                 child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: isMobile ? 10 : 15,
-                    vertical: isMobile ? 15 : 12,
-                  ),
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: bg.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(isMobile ? 10 : 16),
+                    borderRadius: BorderRadius.circular(isMobile ? 40 : 16),
                     border: Border.all(
                       color: adaptiveOnSurface.withValues(alpha: 0.12),
                       width: 1,
                     ),
                   ),
-                  child: Row(
+                  child: Stack(
                     children: [
-                      Expanded(
-                        child: Text(
-                          widget.message,
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: adaptiveOnSurface,
-                            fontSize: isMobile ? 15 : 16,
-                            shadows: [
-                              Shadow(
-                                  color: Colors.black.withValues(alpha: 0.6),
-                                  blurRadius: 3),
-                              Shadow(
-                                  color: Colors.white.withValues(alpha: 0.6),
-                                  blurRadius: 2),
-                            ],
-                          ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isMobile ? 15 : 18,
+                          vertical: isMobile ? 20 : 20,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                widget.message,
+                                style:
+                                    Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: adaptiveOnSurface,
+                                  fontSize:  16,
+                                  shadows: [
+                                    Shadow(
+                                        color: Colors.black.withValues(alpha: 0.6),
+                                        blurRadius: 3),
+                                    Shadow(
+                                        color: Colors.white.withValues(alpha: 0.6),
+                                        blurRadius: 2),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (widget.type == SnackBarType.warning &&
+                                widget.message == 'PDF saved to Downloads')
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Icon(
+                                  Iconsax.eye,
+                                  color: adaptiveOnSurface,
+                                  size: 22,
+                                ),
+                              ),
+                            if (widget.actionLabel != null && widget.action != null)
+                              GestureDetector(
+                                onTap: widget.action,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: adaptiveOnSurface.withValues(alpha: 0.3),
+                                    borderRadius: BorderRadius.circular(30),
+                                    border: Border.all(
+                                      color: adaptiveOnSurface.withValues(alpha: 0.16),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    widget.actionLabel!,
+                                    style: TextStyle(
+                                      color: adaptiveOnSurface,
+                                      fontSize: 14,
+                                      fontFamily: 'Roboto',
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      if (widget.type == SnackBarType.warning &&
-                          widget.message == 'PDF saved to Downloads')
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: Icon(
-                            Iconsax.eye,
-                            color: adaptiveOnSurface,
-                            size: 22,
-                          ),
-                        ),
-                      if (widget.actionLabel != null && widget.action != null)
-                        GestureDetector(
-                          onTap: widget.action,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: adaptiveOnSurface.withValues(alpha: 0.3),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: adaptiveOnSurface.withValues(alpha: 0.16),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: AnimatedBuilder(
+                          animation: _progressController,
+                          builder: (context, child) {
+                            return FractionallySizedBox(
+                              alignment: Alignment.centerLeft,
+                              widthFactor: _progressController.value,
+                              child: Container(
+                                height: 2,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(1),
+                                                                color: Theme.of(context).colorScheme.secondary,
+                                ),
+
                               ),
-                            ),
-                            child: Text(
-                              widget.actionLabel!,
-                              style: TextStyle(
-                                color: adaptiveOnSurface,
-                                fontSize: 14,
-                                fontFamily: 'Roboto',
-                              ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
-                  
+                      ),
                     ],
                   ),
                 ),

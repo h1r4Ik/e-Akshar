@@ -967,7 +967,7 @@ Future<void> initializeSystemNotifications() async {
       if (percent == 0 || percent == 100 || (percent - _lastNotifiedPercent).abs() >= 20) {
         _lastNotifiedPercent = percent;
         final notification = LocalNotification(
-          title: 'Downloading Update (v$version)',
+          title: 'Downloading Update',
           body: '$percent% completed',
         );  
         await notification.show();
@@ -997,7 +997,7 @@ Future<void> initializeSystemNotifications() async {
 
     await _plugin.show(
       999111,
-      'Downloading Update (v$version)',
+      'Downloading Update',
       bodyText,
       details,
     );

@@ -3113,11 +3113,7 @@ $pdfText'''
             backgroundColor: Theme.of(context).scaffoldBackgroundColor,
             body: Stack(
               children: [
-                _isGeneratingPdf
-                    ? SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.8,
-                        child: const Center(child: JumpingDotsLoader()))
-                    : Form(
+                 Form(
                         key: _formKey,
                         child: SingleChildScrollView(
                           padding: isMobile

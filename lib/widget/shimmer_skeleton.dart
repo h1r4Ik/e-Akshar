@@ -45,7 +45,7 @@ class _ShimmerSkeletonState extends State<ShimmerSkeleton>
   Widget build(BuildContext context) {
     final base = widget.baseColor ?? Theme.of(context).cardColor;
     final highlight = widget.highlightColor ??
-        Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.1);
+        Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
 
     return AnimatedBuilder(
       animation: _ctrl,

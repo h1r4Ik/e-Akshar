@@ -108,6 +108,10 @@ class UpdateService {
   static const String _githubApiUrl =
       'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
 
+  // Public Gist fallback URL (Raw JSON endpoint) for unauthenticated / token-expired clients
+  static const String _fallbackGistUrl =
+      'https://gist.githubusercontent.com/hardikm1410/raw/version.json';
+
   /// Fetches the latest release info from GitHub
   /// Returns null if no update is available or an error occurs
   static Future<UpdateInfo?> checkForUpdates() async {
@@ -121,16 +125,18 @@ class UpdateService {
 
       if (token.isNotEmpty) {
         headers['Authorization'] = 'token $token';
-        debugPrint('GitHub token present');
+        debugPrint('🔐 GitHub token present');
       } else {
-        debugPrint('No GitHub token found - performing unauthenticated public update check');
+        debugPrint('ℹ️ No GitHub token found - performing unauthenticated public update check');
       }
 
       final urlWithCacheBust =
           Uri.parse('$_githubApiUrl?t=${DateTime.now().millisecondsSinceEpoch}');
-      debugPrint('Checking URL: $urlWithCacheBust');
+      debugPrint('🌐 Checking URL: $urlWithCacheBust');
 
-      final response = await http.get(urlWithCacheBust, headers: headers).timeout(const Duration(seconds: 10));
+      final response = await http
+          .get(urlWithCacheBust, headers: headers)
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
@@ -138,29 +144,24 @@ class UpdateService {
         final latestVersion =
             tagName.replaceFirst('v', '').replaceFirst('V', '');
 
-        debugPrint('GitHub tag_name: "$tagName"');
-        debugPrint('Parsed latest version: "$latestVersion"');
-        debugPrint(
-            'Full release data: tag=$tagName, isDraft=${json['draft']}, isPrerelease=${json['prerelease']}');
+        debugPrint('🔍 GitHub tag_name: "$tagName"');
+        debugPrint('🔍 Parsed latest version: "$latestVersion"');
 
         if (latestVersion.isEmpty) {
-          debugPrint('Latest version is empty!');
+          debugPrint('⚠️ Latest version is empty!');
           return null;
         }
 
         final currentVersion = await _getCurrentAppVersion();
-        debugPrint('Current app version: "$currentVersion"');
-        debugPrint(
-            'Version comparison: GitHub="$latestVersion" vs App="$currentVersion"');
+        debugPrint('🔍 Current app version: "$currentVersion"');
 
         final isNewer = _isNewerVersion(latestVersion, currentVersion);
-        debugPrint('Is newer? $isNewer');
+        debugPrint('🔍 Is newer? $isNewer');
 
         if (isNewer) {
-          // Find the correct asset for current platform
           final downloadUrl = _getDownloadUrl(json);
           if (downloadUrl == null) {
-            debugPrint('No download URL found for platform');
+            debugPrint('⚠️ No download URL found for platform');
             return null;
           }
 
@@ -172,21 +173,69 @@ class UpdateService {
             releaseNotes: json['body'] ?? 'New version available',
           );
         } else {
-          debugPrint('No update needed: $latestVersion <= $currentVersion');
+          debugPrint('ℹ️ No update needed: $latestVersion <= $currentVersion');
         }
-      } else if (response.statusCode == 404) {
-        debugPrint('❌ GitHub API error 404 - Repository or releases not found');
-        debugPrint('URL: https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest');
-      } else if (response.statusCode == 401) {
-        debugPrint('❌ GitHub API error 401 - Invalid or expired token');
+      } else if (response.statusCode == 401 || response.statusCode == 404) {
+        debugPrint('⚠️ Primary GitHub API failed (${response.statusCode}). Attempting public Gist fallback...');
+        return await _checkGistFallback();
       } else {
         debugPrint('⚠️ GitHub API error: ${response.statusCode}');
-        debugPrint('Response: ${response.body}');
+        return await _checkGistFallback();
       }
       return null;
     } catch (e) {
-      debugPrint('❌ Update check failed: $e');
-      if (kDebugMode) print('Failed to check updates: $e');
+      debugPrint('❌ Primary update check failed: $e. Attempting public Gist fallback...');
+      return await _checkGistFallback();
+    }
+  }
+
+  /// Fallback update check using public raw Gist JSON
+  static Future<UpdateInfo?> _checkGistFallback() async {
+    try {
+      final url = Uri.parse('$_fallbackGistUrl?t=${DateTime.now().millisecondsSinceEpoch}');
+      debugPrint('🌐 Checking Fallback Gist URL: $url');
+
+      final response = await http.get(url, headers: {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+      }).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body) as Map<String, dynamic>;
+        final latestVersion = (json['version'] ?? '')
+            .toString()
+            .replaceFirst('v', '')
+            .replaceFirst('V', '')
+            .trim();
+
+        if (latestVersion.isEmpty) return null;
+
+        final currentVersion = await _getCurrentAppVersion();
+        final isNewer = _isNewerVersion(latestVersion, currentVersion);
+
+        if (isNewer) {
+          final downloadUrl = Platform.isWindows
+              ? json['windows_url']?.toString()
+              : json['android_url']?.toString();
+
+          if (downloadUrl == null || downloadUrl.isEmpty) {
+            debugPrint('⚠️ Fallback Gist missing download URL for current platform');
+            return null;
+          }
+
+          debugPrint('✅ Update available via Gist: $latestVersion > $currentVersion');
+          return UpdateInfo(
+            currentVersion: currentVersion,
+            latestVersion: latestVersion,
+            downloadUrl: downloadUrl,
+            releaseNotes: json['release_notes'] ?? 'New version available',
+          );
+        }
+      } else {
+        debugPrint('❌ Fallback Gist request failed: ${response.statusCode}');
+      }
+    } catch (e) {
+      debugPrint('❌ Fallback Gist update check failed: $e');
     }
     return null;
   }

@@ -81,7 +81,7 @@ class _SettingsState extends State<SettingsScreen> {
       if (updateInfo != null) {
         showDialog(
           context: context,
-          barrierDismissible: false,
+          barrierDismissible: true,
           builder: (context) => UpdateDialog(updateInfo: updateInfo),
         );
       } else {
