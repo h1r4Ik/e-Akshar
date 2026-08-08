@@ -106,7 +106,7 @@ class AppNotificationService {
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  FirebaseMessaging get _messaging => FirebaseMessaging.instance;
   final FlutterTts _tts = FlutterTts();
 
   final ValueNotifier<List<AppNotificationItem>> notifications =

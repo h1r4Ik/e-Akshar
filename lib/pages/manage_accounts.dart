@@ -76,7 +76,7 @@ class ManageAccountsPage extends StatelessWidget {
                             );
 
                             // 2. Delay execution for 10 seconds
-                            await Future.delayed(const Duration(seconds: 5));
+                            await Future.delayed(const Duration(seconds: 3));
 
                             // 3. Ensure the context is still valid/mounted before navigating
                             if (context.mounted) {

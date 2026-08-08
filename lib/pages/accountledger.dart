@@ -2384,7 +2384,7 @@ class _AccountLedgerState extends State<AccountLedger> {
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     items: [
       PopupMenuItem<String>(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         enabled: false,
         child: Row(
           mainAxisSize: MainAxisSize.min,

@@ -251,7 +251,7 @@ class PdfGenerator {
         pdf.addPage(
           pw.MultiPage(
             pageFormat: PdfPageFormat.a4,
-            margin: pw.EdgeInsets.all(8),
+            margin: pw.EdgeInsets.all(15),
             header: (context) => pw.Column(
               children: [
                 _buildHeader(logoImage, branding),

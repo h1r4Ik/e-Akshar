@@ -48,24 +48,31 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-     await Future.wait([
-      Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).timeout(const Duration(seconds: 3)),
-      dotenv.load(fileName: ".env").timeout(const Duration(seconds: 3)),
-      cleanupOldTempPdfs().timeout(const Duration(seconds: 3)),
-      AppNotificationService.instance.initialize().timeout(const Duration(seconds: 3)),
-      SharedPreferences.getInstance().timeout(const Duration(seconds: 3))
+    // 1. Load environment variables first, so that they are available when DefaultFirebaseOptions is accessed.
+    await dotenv.load(fileName: ".env").timeout(const Duration(seconds: 3));
 
+    // 2. Initialize Firebase, cleanup temp PDFs, and SharedPreferences in parallel.
+    // Note: AppNotificationService depends on Firebase, so it is initialized after Firebase is ready.
+    await Future.wait([
+      Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).timeout(const Duration(seconds: 3)),
+      cleanupOldTempPdfs().timeout(const Duration(seconds: 3)),
+      SharedPreferences.getInstance().timeout(const Duration(seconds: 3))
     ]).timeout(const Duration(seconds: 7));
 
- 
-
+    // 3. Now that Firebase is fully initialized, initialize AppNotificationService.
+    await AppNotificationService.instance.initialize().timeout(const Duration(seconds: 3));
   } catch (e) {
     // If any of the above fail or timeout, we log it and CONTINUE.
     // This prevents the "infinite splash screen" hang.
     debugPrint("⚠️ Startup Initialization Error: $e");
   }
 
-  envVars = dotenv.env ?? {};
+  try {
+    envVars = dotenv.env;
+  } catch (e) {
+    debugPrint("⚠️ Failed to retrieve envVars from dotenv: $e");
+    envVars = {};
+  }
 
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)) {
         try {

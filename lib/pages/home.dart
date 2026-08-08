@@ -370,14 +370,14 @@ class _HomeState extends State<Home> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'Akshar',
+                      _HoverGradientTitle(
+                        text: 'Akshar',
                         style: Theme.of(context)
                             .appBarTheme
                             .titleTextStyle
                             ?.copyWith(
-                              color: Theme.of(context).textTheme.bodySmall?.color,
                               fontWeight: FontWeight.w800,
+                              color: Theme.of(context).textTheme.bodySmall?.color,
                             ),
                       ),
                      const SizedBox(width:7),
@@ -1578,6 +1578,98 @@ class _AnimatedAccountPostfixState extends State<_AnimatedAccountPostfix> {
                   fontWeight: FontWeight.w800,
                 ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HoverGradientTitle extends StatefulWidget {
+  final String text;
+  final TextStyle? style;
+
+  const _HoverGradientTitle({
+    Key? key,
+    required this.text,
+    this.style,
+  });
+
+  @override
+  State<_HoverGradientTitle> createState() => _HoverGradientTitleState();
+}
+
+class _HoverGradientTitleState extends State<_HoverGradientTitle>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    final List<Color> colors = (isDark
+            ? [
+                const Color(0xFF006FC0), // Primary Blue
+                const Color(0xFF8DDEFB), // Secondary Cyan
+                const Color(0xFF006FC0),
+              ]
+            : [
+                Color.fromARGB(255, 26, 54, 144),
+                const Color.fromARGB(255, 92, 172, 225),
+                Color.fromARGB(255, 26, 54, 144),
+              ]);
+
+    return MouseRegion(
+      onEnter: (_) {
+        _controller.duration = const Duration(seconds: 1);
+        _controller.repeat();
+      },
+      onExit: (_) {
+        _controller.duration = const Duration(seconds: 1);
+        _controller.repeat();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOut,
+        transform: Matrix4.identity()
+          ..translate(0.0, 0.0)
+          ..scale(1.00),
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            return ShaderMask(
+              shaderCallback: (bounds) {
+                return LinearGradient(
+                  begin: Alignment(-1.0 + 4.0 * _controller.value, -1.0),
+                  end: Alignment(0.0 + 4.0 * _controller.value, 1.0),
+                  colors: colors,
+                  stops: const [0.0, 0.65, 0.95],
+                  tileMode: TileMode.clamp,
+                ).createShader(bounds);
+              },
+              child: Text(
+                widget.text,
+                style: widget.style?.copyWith(
+                  color: Colors.white,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

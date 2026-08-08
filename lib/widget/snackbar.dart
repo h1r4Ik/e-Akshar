@@ -251,6 +251,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                                       color: adaptiveOnSurface,
                                       fontSize: 14,
                                       fontFamily: 'Roboto',
+                                      decoration: TextDecoration.none,
                                     ),
                                   ),
                                 ),
@@ -272,7 +273,14 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                                 height: 2,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(1),
-                                                                color: Theme.of(context).colorScheme.secondary,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                    colors: [
+                                      Theme.of(context).primaryColor,
+                                      Theme.of(context).colorScheme.secondary,
+                                    ],
+                                  ),
                                 ),
 
                               ),

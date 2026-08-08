@@ -598,6 +598,7 @@ Future<void> _showVoucherActionMenu(
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     items: [
       PopupMenuItem<String>(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
