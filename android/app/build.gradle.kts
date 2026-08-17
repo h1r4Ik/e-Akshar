@@ -14,7 +14,7 @@ import java.io.FileInputStream
 android {
     namespace = "com.example.e_akshar"
     compileSdk = 36
-    ndkVersion = "30.0.14904198"
+    ndkVersion = flutter.ndkVersion
 
 
     compileOptions {
