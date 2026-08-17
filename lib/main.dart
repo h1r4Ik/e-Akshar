@@ -431,7 +431,7 @@ void _startPauseTimer() {
                 ),
               ),
               iconTheme:
-                  const IconThemeData(color:  Color.fromARGB(255, 0, 0, 0)),
+                  const IconThemeData(color:  Color.fromARGB(255, 26, 54, 144)),
               colorScheme: const ColorScheme.light(
                 secondary: Color.fromARGB(255, 114, 208, 237),
                 tertiary: Color.fromRGBO(126, 128, 138, 1),

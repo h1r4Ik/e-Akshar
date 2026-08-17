@@ -2,9 +2,10 @@ import 'package:e_akshar/pages/manage_accounts.dart';
 import 'package:e_akshar/widget/jumping_dots_loader.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:math';
 import 'dart:async';
+import '../widget/snackbar.dart';
 
 class LogIn extends StatefulWidget {
   static const routeName = '/auth';
@@ -18,7 +19,7 @@ class LogIn extends StatefulWidget {
 class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
-
+  bool obscureText = true;
   String _status = '';
   bool _isLoading = false;
   late AnimationController _animationController;
@@ -56,6 +57,30 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
     }
   }
 
+  Future<void> _forgotPassword(BuildContext context) async {
+    if (emailController.text.trim().isEmpty) {
+      setState(() => _status = 'Please enter your email');
+      return;
+    }
+    try {
+      await FirebaseAuth.instance.sendPasswordResetEmail(
+        email: emailController.text.trim(),
+      );
+      if (!mounted) return;
+      CustomSnackBar.show(
+      context,
+      message: 'Password reset email sent',
+      type: SnackBarType.success,
+    );
+    } on FirebaseAuthException catch (e) {
+      if (e.message!.contains('network')) {
+        setState(() => _status = 'Check your Internet Connection');
+      }
+      if (e.message!.contains('user-not-found')) {
+        setState(() => _status = 'No user found for that email');
+      }
+    }
+  }
   @override
   void initState() {
     super.initState();
@@ -89,59 +114,25 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
               bool isDesktop = constraints.maxWidth > 1024;
               Widget logo = Column(
                 mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.1),
-                      gradient: LinearGradient(
-                        colors: [
-                          const Color.fromARGB(149, 182, 182, 182),
-                          const Color.fromARGB(100, 75, 75, 75),
-                        ],
-                        stops: const [0.5, 1.0],
-                        transform: GradientRotation(
-                            _animationController.value * 2 * pi),
-                      ),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        width: 2,
-                      ),
+                     
+                      
                     ),
                     child: Image.asset('assets/logo_tr.png',
-                        width: isDesktop ? 200 : 150),
+                        width: isDesktop ? 200 : 250),
                   ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Welcome Back',
-                    style: TextStyle(
-                      fontSize: isDesktop ? 32 : 24,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).textTheme.labelSmall!.color,
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Sign in to continue',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Theme.of(context)
-                          .textTheme
-                          .labelSmall!
-                          .color!
-                          .withValues(alpha: 0.7),
-                    ),
-                  ),
-                ],
+                 ],
               );
               Widget card = Container(
                 width: isDesktop ? 500 : double.infinity,
                 height: isDesktop ? constraints.maxHeight * 0.7 : null,
                 margin: EdgeInsets.symmetric(
                     horizontal: isDesktop ? 0 : 10.0,
-                    vertical: isDesktop ? 0 : 60.0),
+                    vertical: isDesktop ? 0 : 20.0),
                 padding: isDesktop
                     ? const EdgeInsets.all(40)
                     : const EdgeInsets.symmetric(horizontal: 30, vertical: 40),
@@ -156,63 +147,51 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                       style: TextStyle(
                           color: Theme.of(context).textTheme.labelSmall!.color),
                       decoration: InputDecoration(
-                        prefixIcon: Icon(Icons.email_outlined,
+                        prefixIcon: Icon(Icons.alternate_email_outlined,
                             color: Theme.of(context).iconTheme.color),
-                        labelText: "Email",
-                        labelStyle: TextStyle(
+                        hintText: "Email",
+                        hintStyle: TextStyle(
                             color: Theme.of(context)
                                 .textTheme
                                 .labelSmall!
                                 .color!
                                 .withValues(alpha: 0.7)),
-                        filled: true,
-                        fillColor: const Color.fromARGB(255, 156, 156, 156)
-                            .withValues(alpha: 0.3),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                              color:
-                                  Theme.of(context).primaryColor.withAlpha(150),
-                              width: 1),
-                        ),
+                        filled: false,
+                    
+                      
                       ),
                     ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: passwordController,
-                      obscureText: true,
+                      obscureText: obscureText,
                       
                       style: TextStyle(
                           color: Theme.of(context).textTheme.labelSmall!.color),
                       decoration: InputDecoration(
-                        prefixIcon: Icon(Icons.lock_outline,
+                        prefixIcon: Icon(Icons.password_outlined,
                             color: Theme.of(context).iconTheme.color),
-                        labelText: "Password",
-                        labelStyle: TextStyle(
+                      hintText: "Password",
+                      hintStyle: TextStyle(
                             color: Theme.of(context)
                                 .textTheme
                                 .labelSmall!
                                 .color!
                                 .withValues(alpha: 0.7)),
-                        filled: true,
-                        fillColor: const Color.fromARGB(255, 156, 156, 156)
-                            .withValues(alpha: 0.3),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide.none,
+                        filled: false,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          obscureText ? Iconsax.eye : Iconsax.eye_slash,
+                          color: Theme.of(context).iconTheme.color,
                         ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                              color:
-                                  Theme.of(context).primaryColor.withAlpha(150),
-                              width: 1),
-                        ),
+                        onPressed: () {
+                          setState(() {
+                            // Toggle password visibility
+                            obscureText = !obscureText;
+                          });
+                        },),
                       ),
+                      
                     ),
                     const SizedBox(height: 30),
                     if (_status.isNotEmpty) ...[
@@ -226,42 +205,76 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                         ),
                       ),
                     ],
+
                     const SizedBox(height: 10),
+                      Align(
+                      alignment: Alignment.centerLeft,
+                      child:
+                   SizedBox(
+                           width: 130,
+                            height: 20,
+                            child: 
+                            GestureDetector(
+                              onTap: () => _forgotPassword(context),
+                              child:  Container(
+                                
+                              
+                              child:
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "Forgot Password?",
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(context).textTheme.bodySmall?.color
+                                  ),
+                                  )
+                                ],
+                              ),
+                            ),
+                          ),),),
+                    const SizedBox(height: 24),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child:
                     _isLoading
                         ? JumpingDotsLoader()
                         : SizedBox(
-                            width: double.infinity,
+                           width: 130,
                             height: 50,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Theme.of(context)
-                                    .primaryColor
-                                    .withAlpha(100),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+                            child: 
+                            GestureDetector(
+                              onTap: _submit,
+                              child:  Container(
+                                decoration: BoxDecoration(
+                                  border: Border(bottom: BorderSide(
+                                    color: Theme.of(context).textTheme.titleLarge!.color!,
+                                    width: 1.0,
+                                  )),
                                 ),
-                                elevation: 8,
-                                shadowColor:
-                                    Color(0xFF1A2D90).withValues(alpha: 0.3),
-                              ),
-                              onPressed: _submit,
-                              child: const Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
+                              
+                              child:
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   Text(
                                     "Sign In",
                                     style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w600,
+                                      color: Theme.of(context).textTheme.titleLarge!.color,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  Icon(Icons.arrow_forward, size: 20),
+                                  Icon(Icons.arrow_forward, size: 20,
+                                      color: Theme.of(context).textTheme.titleLarge!.color,
+                                  ),
                                 ],
                               ),
                             ),
-                          ),
+                          ),),),
                     const SizedBox(height: 24),
                   ],
                 ),

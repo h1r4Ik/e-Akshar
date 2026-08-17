@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:e_akshar/pages/add_purchase.dart';
 import 'package:e_akshar/pages/add_debit_note.dart';
 import 'package:e_akshar/pages/add_credit_note.dart';
+import 'dart:io';
 
 class AddVoucher extends StatefulWidget {
   final String? voucherType; //  Type of voucher (Sales, Payment, etc.)
@@ -18,6 +19,7 @@ class AddVoucher extends StatefulWidget {
   final bool startWithCreditNote;
   final Map<String, dynamic>? voucherData;
   final VoidCallback? onBack;
+  final File? scannedPdfFile;
 //  Existing voucher data
 
   const AddVoucher({
@@ -31,6 +33,7 @@ class AddVoucher extends StatefulWidget {
     this.startWithDebitNote = false,
     this.startWithCreditNote = false,
     this.onBack,
+    this.scannedPdfFile,
   });
 
   @override
@@ -271,6 +274,7 @@ class _AddVoucherState extends State<AddVoucher>
         return AddBills(
           billId: widget.voucherId,
           billData: widget.voucherData,
+          scannedPdfFile: widget.scannedPdfFile,
         );
 
       case 'Purchase':

@@ -4,7 +4,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';

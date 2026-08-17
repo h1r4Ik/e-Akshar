@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
-import 'package:jumping_dot/jumping_dot.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
+import 'package:e_akshar/widget/jumping_dots_loader.dart';
 
 class Transactions extends StatefulWidget {
   const Transactions({super.key});
@@ -130,11 +130,7 @@ _isSearching && _searchQuery.isNotEmpty?
 
           if (!snapshot.hasData) {
             return Center(
-                child: JumpingDots(
-              color: Theme.of(context).disabledColor,
-              numberOfDots: 4,
-              innerPadding: 4,
-            ));
+                child: JumpingDotsLoader());
           }
 
           final billsSnapshot = snapshot.data![0];

@@ -138,8 +138,14 @@ class _AddCreditNoteState extends State<AddCreditNote> {
       final address = (accountData['address'] ?? accountData['location'] ?? '').toString();
       final contactNo = (accountData['contactNo'] ?? accountData['phone'] ?? accountData['mobile'] ?? '').toString();
       final phone = (accountData['phone'] ?? '').toString();
-      final voucherLogoAsset = (accountData['voucherLogoAsset'] ?? '').toString();
-      final voucherLogoUrl = (accountData['voucherLogoUrl'] ?? '').toString();
+      final voucherLogoAsset = (accountData['voucherLogoAsset'] ?? 
+                               accountData['logoAsset'] ?? 
+                               '').toString();
+      final voucherLogoUrl = (accountData['voucherLogoUrl'] ?? 
+                             accountData['logoUrl'] ?? 
+                             accountData['accountlogo'] ?? 
+                             accountData['accountLogo'] ?? 
+                             '').toString();
 
       Uint8List? bytes;
       if (voucherLogoUrl.isNotEmpty) {

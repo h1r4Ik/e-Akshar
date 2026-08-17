@@ -10,6 +10,10 @@ import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
+import 'package:e_akshar/utils/ledger_list_pdf_service.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'dart:typed_data';
 
 class AccountBook extends StatefulWidget {
   final void Function(String, String, double, {LedgerAutoAction? autoAction})?
@@ -242,6 +246,78 @@ class _AccountBookState extends State<AccountBook> {
         elevation: 0,
         iconTheme: Theme.of(context).appBarTheme.iconTheme,
         actions: [
+          IconButton(
+            icon: Icon(
+              Iconsax.printer,
+              color: Theme.of(context).iconTheme.color,
+            ),
+            onPressed: () async {
+              if (_decoratedLedgersFuture == null) return;
+              final ledgers = await _decoratedLedgersFuture;
+              if (ledgers == null || ledgers.isEmpty) return;
+
+              // Filter
+              final filtered = ledgers.where((ledger) {
+                final name = (ledger['name'] ?? '').toString().toLowerCase();
+                final city = (ledger['city'] ?? '').toString().toLowerCase();
+                final parentFolder =
+                    (ledger['parentFolder'] ?? '').toString().toLowerCase();
+
+                final matchesSearch = _ledgerSearchQuery.isEmpty ||
+                    name.contains(_ledgerSearchQuery) ||
+                    city.contains(_ledgerSearchQuery) ||
+                    parentFolder.contains(_ledgerSearchQuery);
+
+                final matchesGroup = _selectedGroupFilter == 'All' ||
+                    parentFolder == _selectedGroupFilter.toLowerCase();
+
+                return matchesSearch && matchesGroup;
+              }).toList();
+
+              // Sort
+              filtered.sort((a, b) {
+                final balanceA = (a['closingBalance'] as double?) ?? 0.0;
+                final balanceB = (b['closingBalance'] as double?) ?? 0.0;
+                final compare = balanceA.compareTo(balanceB);
+                return _sortAscending
+                    ? compare
+                    : _sortDescending
+                        ? -compare
+                        : 0;
+              });
+
+              // Load active account name and logo bytes
+              final accountProvider = Provider.of<AccountProvider>(context, listen: false);
+              final accountData = accountProvider.activeAccountData;
+              final accountName = accountData?['name']?.toString() ??
+                  accountData?['displayName']?.toString() ??
+                  'e-Akshar';
+
+              Uint8List? logoBytes;
+            
+              final voucherLogoAsset = (
+                                       accountData?['logoAsset'] ?? 
+                                       '').toString();
+
+              try {
+                if (voucherLogoAsset.isNotEmpty) {
+                  final data = await rootBundle.load(voucherLogoAsset);
+                  logoBytes = data.buffer.asUint8List();
+                }
+              } catch (e) {
+                debugPrint('Error loading account logo: $e');
+              }
+
+              // Generate and Print
+              await LedgerListPdfService.generateAndPrintPdf(
+                ledgers: filtered,
+                activeGroup: _selectedGroupFilter,
+                searchQuery: _ledgerSearchQuery,
+                accountName: accountName,
+                logoBytes: logoBytes,
+              );
+            },
+          ),
           IconButton(
             icon: Icon(
               _showLedgerSearch ? Icons.close : Icons.search,
@@ -658,7 +734,9 @@ class _AccountBookState extends State<AccountBook> {
             .get(),
       ]);
 
-      double balance = openingBalance;
+      final parentFolder = (ledger['parentFolder'] ?? '').toString();
+      final isCreditor = parentFolder.toLowerCase().contains('creditor');
+      double balance = isCreditor ? -openingBalance : openingBalance;
 
       for (final doc in results[0].docs) {
         final data = doc.data();

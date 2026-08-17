@@ -6,8 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
 import '../utils/receipt_pdf_service.dart'; // Adjust path
-import 'package:jumping_dot/jumping_dot.dart';
-import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:dropdown_search/dropdown_search.dart';
 import 'package:e_akshar/widget/jumping_dots_loader.dart';
@@ -83,8 +81,14 @@ String _accountGstin = '';
       final address = (accountData['address'] ?? accountData['location'] ?? '').toString();
       final contactNo = (accountData['contactNo'] ?? accountData['phone'] ?? accountData['mobile'] ?? '').toString();
       final phone = (accountData['phone'] ?? '').toString();
-      final voucherLogoAsset = (accountData['voucherLogoAsset'] ?? '').toString();
-      final voucherLogoUrl = (accountData['voucherLogoUrl'] ?? '').toString();
+      final voucherLogoAsset = (accountData['voucherLogoAsset'] ?? 
+                               accountData['logoAsset'] ?? 
+                               '').toString();
+      final voucherLogoUrl = (accountData['voucherLogoUrl'] ?? 
+                             accountData['logoUrl'] ?? 
+                             accountData['accountlogo'] ?? 
+                             accountData['accountLogo'] ?? 
+                             '').toString();
 
       Uint8List? bytes;
       if (voucherLogoUrl.isNotEmpty) {

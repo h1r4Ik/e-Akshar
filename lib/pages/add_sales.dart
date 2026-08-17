@@ -16,12 +16,27 @@ import 'package:syncfusion_flutter_pdf/pdf.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dart:math' as math;
-import 'package:e_akshar/widget/shimmer_skeleton.dart';
 import 'dart:ui';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter/foundation.dart';
+
+String _extractTextFromPdfBytes(Uint8List bytes) {
+  final PdfDocument document = PdfDocument(inputBytes: bytes);
+  final PdfTextExtractor extractor = PdfTextExtractor(document);
+  String pdfText = '';
+  final pageCount = document.pages.count;
+  for (int pageIndex = 0; pageIndex < pageCount; pageIndex++) {
+    try {
+      final pageText = extractor.extractText(startPageIndex: pageIndex);
+      pdfText += '\n--- PAGE ${pageIndex + 1} ---\n$pageText';
+    } catch (_) {}
+  }
+  document.dispose();
+  return pdfText;
+}
 
 class ApiKeyManager {
   static final ApiKeyManager _instance = ApiKeyManager._internal();
@@ -71,10 +86,10 @@ class ModelManager {
   ModelManager._internal();
 
   final List<String> _models = [
-    'gemini-2.5-flash-lite',
     'gemini-2.5-flash',
-    'gemini-3.0-flash',
-    'gemini-2.5-pro',
+    'gemini-2.5-flash-lite',
+    'gemini-1.5-flash',
+    'gemini-3.1-pro-preview',
   ];
 
   int _currentIndex = 0;
@@ -159,12 +174,14 @@ class AddBills extends StatefulWidget {
   final String? billId;
   final Map<String, dynamic>? billData;
   final bool showAppBar;
+  final File? scannedPdfFile;
 
   const AddBills({
     super.key,
     this.billId,
     this.billData,
     this.showAppBar = false,
+    this.scannedPdfFile,
   });
 
   @override
@@ -185,6 +202,7 @@ class _AddBillsState extends State<AddBills> {
   final _clientCityController = TextEditingController();
   final _clientPinController = TextEditingController();
   final _clientStateController = TextEditingController();
+  final ScrollController _productScrollController = ScrollController();
   final _clientCPSController = TextEditingController();
 
   final _discountAllController = TextEditingController(text: '0');
@@ -410,9 +428,14 @@ class _AddBillsState extends State<AddBills> {
               '')
           .toString();
       final phone = (accountData['phone'] ?? '').toString();
-      final voucherLogoAsset =
-          (accountData['voucherLogoAsset'] ?? '').toString();
-      final voucherLogoUrl = (accountData['voucherLogoUrl'] ?? '').toString();
+       final voucherLogoAsset = (accountData['voucherLogoAsset'] ?? 
+                                accountData['logoAsset'] ?? 
+                                '').toString();
+       final voucherLogoUrl = (accountData['voucherLogoUrl'] ?? 
+                              accountData['logoUrl'] ?? 
+                              accountData['accountlogo'] ?? 
+                              accountData['accountLogo'] ?? 
+                              '').toString();
 
       Uint8List? bytes;
       if (voucherLogoUrl.isNotEmpty) {
@@ -488,6 +511,14 @@ class _AddBillsState extends State<AddBills> {
         _loadBillData(widget.billData!);
       } else {
         _getNextBillNumber();
+      }
+
+      if (widget.scannedPdfFile != null) {
+        Future.delayed(const Duration(milliseconds: 200), () {
+          if (mounted) {
+            _processFile(widget.scannedPdfFile!, 'pdf');
+          }
+        });
       }
     });
   }
@@ -1202,6 +1233,7 @@ class _AddBillsState extends State<AddBills> {
 
   @override
   void dispose() {
+    _productScrollController.dispose();
     _demoController?.dispose();
     _billNoController.dispose();
     _partyController.dispose();
@@ -1234,11 +1266,105 @@ class _AddBillsState extends State<AddBills> {
     super.dispose();
   }
 
+  Future<void> _processFile(File resolvedFile, String fileExtension) async {
+    setState(() => _isProcessingPdf = true);
+
+    try {
+      _selectedPdf = resolvedFile;
+
+      //  FIX: Properly dispose before clearing
+      for (final p in products) {
+        p.dispose();
+      }
+      products.clear();
+
+      debugPrint('🧹 Cleared existing products');
+      debugPrint('📄 File type: $fileExtension');
+
+      // Extract data from file (PDF or Image)
+      final extraction =
+          await _extractFromAnyFile(_selectedPdf!, fileExtension);
+      final extractedProductsList =
+          extraction['products'] as List<dynamic>? ?? [];
+      final discountPercent = extraction['discountInt'] as String? ?? '0';
+      final discountAllPercent = extraction['discount'] as String? ?? '0';
+
+      //  Convert List<dynamic> to List<Map<String, String>>
+      final List<Map<String, String>> extractedProducts =
+          extractedProductsList
+              .map((item) =>
+                  Map<String, String>.from(item as Map<dynamic, dynamic>))
+              .toList();
+
+      debugPrint('📦 Extracted ${extractedProducts.length} products');
+      debugPrint('💰 Extracted discount: $discountPercent%');
+      debugPrint('💰 Extracted discount: $discountAllPercent%');
+
+      if (extractedProducts.isEmpty) {
+        //  FIX: Add empty product if nothing extracted
+        final emptyProduct = Product();
+        products.add(emptyProduct);
+        _setupProductListeners(emptyProduct);
+
+        setState(() => _isProcessingPdf = false);
+
+        CustomSnackBar.show(
+          context,
+          message: 'No Products Found in PDF',
+          type: SnackBarType.warning,
+        );
+        return;
+      }
+
+      // Populate form
+      for (final productData in extractedProducts) {
+        final product = Product();
+        product.descriptionController.text = productData['description'] ?? '';
+        product.hsnController.text = productData['hsn'] ?? '';
+        product.qtyController.text = productData['qty'] ?? '';
+        product.boxController.text = productData['box'] ?? '';
+        product.rateController.text = productData['rate'] ?? '0';
+        product.discountIntController.text =
+            productData['discountInt'] ?? '0';
+        product.amountController.text = productData['amount'] ?? '0';
+
+        products.add(product);
+        _setupProductListeners(product);
+        _calculateAmount(product);
+      }
+
+      // Add empty row at end
+      if (products.isEmpty ||
+          products.last.descriptionController.text.isNotEmpty) {
+        final emptyProduct = Product();
+        products.add(emptyProduct);
+        _setupProductListeners(emptyProduct);
+      }
+
+      // Apply discount from PDF
+      if (discountAllPercent != '0' && discountAllPercent.isNotEmpty) {
+        _discountAllController.text = discountAllPercent;
+        debugPrint(' Applied discount: $discountAllPercent%');
+      }
+
+      debugPrint(' Total products after import: ${products.length}');
+
+      //  FIX: Call setState BEFORE showing snackbar
+      setState(() => _isProcessingPdf = false);
+    } catch (e, stackTrace) {
+      debugPrint(' Import error: $e');
+      debugPrint(' Stack trace: $stackTrace');
+
+      setState(() => _isProcessingPdf = false);
+
+      CustomSnackBar.show(context,
+          message: 'Import failed: ${e.toString()}', type: SnackBarType.error);
+    }
+  }
+
   /// Import PDF/Image from local device (supports PDF, JPG, PNG, etc.)
   Future<void> _importFromLocalFile() async {
     if (_isProcessingPdf) return;
-
-    setState(() => _isProcessingPdf = true);
 
     try {
       FilePickerResult? result = await FilePicker.platform.pickFiles(
@@ -1270,103 +1396,14 @@ class _AddBillsState extends State<AddBills> {
           resolvedFile = tempFile;
         } else {
           debugPrint('❌ FilePicker returned no path and no bytes');
-          setState(() => _isProcessingPdf = false);
           return;
         }
 
-        _selectedPdf = resolvedFile;
-
-        //  FIX: Properly dispose before clearing
-        for (final p in products) {
-          p.dispose();
-        }
-        products.clear();
-
-        debugPrint('🧹 Cleared existing products');
-        debugPrint('📄 File type: $fileExtension');
-
-        // Extract data from file (PDF or Image)
-        final extraction =
-            await _extractFromAnyFile(_selectedPdf!, fileExtension);
-        final extractedProductsList =
-            extraction['products'] as List<dynamic>? ?? [];
-        final discountPercent = extraction['discountInt'] as String? ?? '0';
-        final discountAllPercent = extraction['discount'] as String? ?? '0';
-
-        //  Convert List<dynamic> to List<Map<String, String>>
-        final List<Map<String, String>> extractedProducts =
-            extractedProductsList
-                .map((item) =>
-                    Map<String, String>.from(item as Map<dynamic, dynamic>))
-                .toList();
-
-        debugPrint('📦 Extracted ${extractedProducts.length} products');
-        debugPrint('💰 Extracted discount: $discountPercent%');
-        debugPrint('💰 Extracted discount: $discountAllPercent%');
-
-        if (extractedProducts.isEmpty) {
-          //  FIX: Add empty product if nothing extracted
-          final emptyProduct = Product();
-          products.add(emptyProduct);
-          _setupProductListeners(emptyProduct);
-
-          setState(() => _isProcessingPdf = false);
-
-          CustomSnackBar.show(
-            context,
-            message: 'No Products Found in PDF',
-            type: SnackBarType.warning,
-          );
-          return;
-        }
-
-        // Populate form
-        for (final productData in extractedProducts) {
-          final product = Product();
-          product.descriptionController.text = productData['description'] ?? '';
-          product.hsnController.text = productData['hsn'] ?? '';
-          product.qtyController.text = productData['qty'] ?? '';
-          product.boxController.text = productData['box'] ?? '';
-          product.rateController.text = productData['rate'] ?? '0';
-          product.discountIntController.text =
-              productData['discountInt'] ?? '0';
-          product.amountController.text = productData['amount'] ?? '0';
-
-          products.add(product);
-          _setupProductListeners(product);
-          _calculateAmount(product);
-        }
-
-        // Add empty row at end
-        if (products.isEmpty ||
-            products.last.descriptionController.text.isNotEmpty) {
-          final emptyProduct = Product();
-          products.add(emptyProduct);
-          _setupProductListeners(emptyProduct);
-        }
-
-        // Apply discount from PDF
-        if (discountAllPercent != '0' && discountAllPercent.isNotEmpty) {
-          _discountAllController.text = discountAllPercent;
-          debugPrint(' Applied discount: $discountAllPercent%');
-        }
-
-        debugPrint(' Total products after import: ${products.length}');
-
-        //  FIX: Call setState BEFORE showing snackbar
-        setState(() => _isProcessingPdf = false);
-
-        if (mounted) {
-          Future.delayed(Duration(milliseconds: 2000), () {});
-        }
-      } else {
-        setState(() => _isProcessingPdf = false);
+        await _processFile(resolvedFile, fileExtension);
       }
     } catch (e, stackTrace) {
       debugPrint(' Import error: $e');
       debugPrint(' Stack trace: $stackTrace');
-
-      setState(() => _isProcessingPdf = false);
 
       CustomSnackBar.show(context,
           message: 'Import failed: ${e.toString()}', type: SnackBarType.error);
@@ -1757,27 +1794,9 @@ $text'''
 
   Future<Map<String, dynamic>> _extractProductsFromPdf(File pdfFile) async {
     try {
-      // Extract text from PDF - ALL PAGES
+      // Extract text from PDF - ALL PAGES using background isolate to prevent UI thread lock
       final bytes = await pdfFile.readAsBytes();
-      final PdfDocument document = PdfDocument(inputBytes: bytes);
-      final PdfTextExtractor extractor = PdfTextExtractor(document);
-
-      //  Extract from ALL pages, not just first page
-      String pdfText = '';
-      final pageCount = document.pages.count;
-      debugPrint('📄 Total PDF pages: $pageCount');
-
-      for (int pageIndex = 0; pageIndex < pageCount; pageIndex++) {
-        try {
-          final pageText = extractor.extractText(startPageIndex: pageIndex);
-          pdfText += '\n--- PAGE ${pageIndex + 1} ---\n$pageText';
-          debugPrint(' Extracted text from page ${pageIndex + 1}');
-        } catch (e) {
-          debugPrint('⚠️ Error extracting page ${pageIndex + 1}: $e');
-        }
-      }
-
-      document.dispose();
+      String pdfText = await compute(_extractTextFromPdfBytes, bytes);
 
       // FIX: Normalize line endings (Windows PDFs use \r\n which can confuse Gemini)
       pdfText = pdfText.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
@@ -3116,9 +3135,7 @@ $pdfText'''
                  Form(
                         key: _formKey,
                         child: SingleChildScrollView(
-                          padding: isMobile
-                              ? const EdgeInsets.only(top: 10)
-                              : const EdgeInsets.all(10),
+                         padding: EdgeInsets.only(top:10),
                           child: Column(
                             children: [
                               Center(
@@ -3776,7 +3793,11 @@ $pdfText'''
                                                 ? 260
                                                 : 230
                                             : 700,
-                                        child: SingleChildScrollView(
+                                        child: Scrollbar(
+                                          controller: _productScrollController,
+                                          thumbVisibility: !isMobile,
+                                          child: SingleChildScrollView(
+                                            controller: _productScrollController,
                                           child: Row(
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
@@ -4146,7 +4167,8 @@ $pdfText'''
                                           ),
                                         ),
                                       ),
-                                      SizedBox(height: isMobile ? 4 : 20),
+                                      ),
+                                      SizedBox(height: isMobile ? 4 : 20),  
                                       if (_selectedFormat == 2)
                                         SizedBox(
                                           height: isMobile ? 100 : 160,
@@ -4841,13 +4863,18 @@ $pdfText'''
               ],
             ),
             bottomNavigationBar: !_isGeneratingPdf
-                ? SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 8, 6, 15),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                ? ClipRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: Container(
+                        color: Theme.of(context).scaffoldBackgroundColor.withAlpha(120),
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(6, 8, 6, 15),
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: Colors.transparent,
+                              ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -5004,8 +5031,10 @@ $pdfText'''
                         ),
                       ),
                     ),
-                  )
-                : const SizedBox.shrink(),
+                  ),
+                ),
+              )
+            : const SizedBox.shrink(),
           ),
         ),
       ),

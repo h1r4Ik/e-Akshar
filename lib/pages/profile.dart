@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/pages/settings.dart';
 import 'package:e_akshar/providers/account_provider.dart';
-import 'package:flutter/foundation.dart';
+import 'dart:ui';
 
 class Profile extends StatefulWidget {
   final VoidCallback? onTap;
@@ -41,7 +41,7 @@ class _ProfileState extends State<Profile> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1A2D90)),
+                backgroundColor: Theme.of(context).primaryColor),
             onPressed: () => Navigator.pop(context, controller.text.trim()),
             child: const Text('Save', style: TextStyle(color: Colors.white)),
           ),
@@ -188,8 +188,17 @@ class _ProfileState extends State<Profile> {
         return Scaffold(
           backgroundColor:
               Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.1),
-          body: Row(
+          body:
+           ClipRRect(
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(
+                        sigmaX: 5,
+                        sigmaY: 5,
+                      ),
+                     child: 
+          Row(
             children: [
+              
               Container(
                 width: MediaQuery.of(context).size.width * 0.85,
                 decoration: const BoxDecoration(
@@ -198,14 +207,15 @@ class _ProfileState extends State<Profile> {
                         bottomRight: Radius.circular(20))),
                 child: content,
               ),
+                     
               Expanded(
                 child: GestureDetector(
                   onTap: () => Navigator.pop(context),
-                  child: Container(color: Colors.transparent),
+                  child: Container(color: const Color.fromARGB(0, 0, 0, 0)),
                 ),
               ),
             ],
-          ),
+          ),))
         );
       }
     });
@@ -387,7 +397,7 @@ Widget _buildFooter(context) {
       ),
       const SizedBox(height:5), 
       
-      Text('App Version: v2.5.35', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
+      Text('App Version: v2.5.40', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
       const SizedBox(height: 3),
       Text(
           'Copyright 2025 | Terms & Conditions',

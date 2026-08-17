@@ -152,7 +152,7 @@ class _HomeState extends State<Home> {
                 child:Column(children: [
 
                    Container(
-                padding: EdgeInsets.only(left: 25, right: 3, top: 10, bottom: 6),
+                padding: EdgeInsets.only(left: 25, right: 3, top: 15, bottom: 10),
                   decoration: BoxDecoration(
 
                  
@@ -161,7 +161,7 @@ class _HomeState extends State<Home> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        "All Vouchers",
+                        "Accounting Vouchers",
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             fontSize: 20, fontWeight: FontWeight.w600),
                       ),
@@ -440,9 +440,9 @@ class _HomeState extends State<Home> {
 
             Container(
               // 1. Style the main background container
-              margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
 
-              padding: const EdgeInsets.only(top: 5),
+              padding: const EdgeInsets.only(top: 10),
 
               // 2. Place your grid of icons inside it
               child: Column(
@@ -461,7 +461,7 @@ class _HomeState extends State<Home> {
                               .textTheme
                               .bodySmall
                               ?.copyWith(
-                                  fontSize: 20,
+                                  fontSize: 18,
                                   fontFamily: 'Roboto',
                                   fontWeight: FontWeight.w800),
                         ),
@@ -469,15 +469,25 @@ class _HomeState extends State<Home> {
                           onTap: () {
                             showGridMenu(context);
                           },
-                          child: Text(
-                            "View more",
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
+                          child: Row(
+                            children: [
+                              Text(
+                                "View more",
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(
                                     fontSize: 13,
                                     fontFamily: 'Roboto',
                                     fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(width: 3),
+                              Icon(
+                                Icons.arrow_forward,
+                                color: Theme.of(context).primaryColor,
+                                size: 16.0,
+                              ),
+                            ],
                           ),
                         ),
                       ],
@@ -889,7 +899,7 @@ class _HomeState extends State<Home> {
                 vertical: 0.0,
               ),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(25.0),
+                borderRadius: BorderRadius.circular(30.0),
               ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -904,7 +914,7 @@ class _HomeState extends State<Home> {
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: Theme.of(context).cardColor,
-                            borderRadius: BorderRadius.circular(25.0),
+                            borderRadius: BorderRadius.circular(50.0),
                           ),
                           child: GestureDetector(
                             onTap: () {
@@ -951,7 +961,7 @@ class _HomeState extends State<Home> {
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: Theme.of(context).cardColor,
-                            borderRadius: BorderRadius.circular(15),
+                            borderRadius: BorderRadius.circular(50),
                           ),
                           child: GestureDetector(
                             onTap: () {
@@ -974,7 +984,7 @@ class _HomeState extends State<Home> {
                                           .iconTheme
                                           .color
                                           ?.withAlpha(150),
-                                      size: 20.0,
+                                      size: 18.0,
                                     ),
                                     SizedBox(
                                       width: 5,
@@ -998,7 +1008,7 @@ class _HomeState extends State<Home> {
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: Theme.of(context).cardColor,
-                            borderRadius: BorderRadius.circular(15),
+                            borderRadius: BorderRadius.circular(50),
                           ),
                           child: GestureDetector(
                             onTap: () {
@@ -1023,7 +1033,7 @@ class _HomeState extends State<Home> {
                                           .iconTheme
                                           .color
                                           ?.withAlpha(150),
-                                      size: 20.0,
+                                      size: 18.0,
                                     ),
                                     SizedBox(
                                       width: 5,
@@ -1047,7 +1057,7 @@ class _HomeState extends State<Home> {
                               EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: Theme.of(context).cardColor,
-                            borderRadius: BorderRadius.circular(15),
+                            borderRadius: BorderRadius.circular(50),
                           ),
                           child: GestureDetector(
                             onTap: () {
@@ -1073,7 +1083,7 @@ class _HomeState extends State<Home> {
                                           .iconTheme
                                           .color
                                           ?.withAlpha(150),
-                                      size: 20.0,
+                                      size: 18.0,
                                     ),
                                     SizedBox(
                                       width: 5,
@@ -1114,13 +1124,17 @@ class _HomeState extends State<Home> {
                 children: [
                   Row(
                     children: [
-                      Text(
-                        "Quick Actions",
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontSize: 20,
-                            fontFamily: 'Roboto',
-                            fontWeight: FontWeight.w800),
-                      ),
+                     Text(
+                                  'Quick Actions',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(
+                                          color: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall
+                                              ?.color),
+                                ),
                     ],
                   ),
                   SizedBox(height: 30.0),
@@ -1589,7 +1603,6 @@ class _HoverGradientTitle extends StatefulWidget {
   final TextStyle? style;
 
   const _HoverGradientTitle({
-    Key? key,
     required this.text,
     this.style,
   });
