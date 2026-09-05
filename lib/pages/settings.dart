@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/services/update_service.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
+import 'package:e_akshar/services/biometric_helper.dart';
 import 'package:e_akshar/widget/update_dialog.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+
 class SettingsScreen extends StatefulWidget {
   final VoidCallback? onBack;
 
@@ -21,6 +23,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsState extends State<SettingsScreen> {
   bool _speechEnabled = false;
   bool _passkeyEnabled = true;
+  final BiometricHelper _biometricHelper = BiometricHelper();
 
   @override
   void initState() {
@@ -57,10 +60,180 @@ class _SettingsState extends State<SettingsScreen> {
   }
 
   Future<void> _updatePasskeyPref(bool value) async {
+    if (value == _passkeyEnabled) {
+      return;
+    }
+
+    if (!value) {
+      final didAuthenticate = await _biometricHelper.authenticateUser(
+        reason: 'Authenticate to disable app lock',
+      );
+
+      if (!didAuthenticate) {
+        if (!mounted) return;
+        // Keep the switch state unchanged when biometric auth is cancelled.
+        return;
+      }
+    }
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('passkey_enabled', value);
     if (!mounted) return;
     setState(() => _passkeyEnabled = value);
+  }
+
+  Future<String?> _showPasskeyDialog({
+    required String title,
+    required String hint,
+    String? initialValue,
+  }) async {
+    final controller = TextEditingController(text: initialValue ?? '');
+    final result = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(title),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            obscureText: true,
+            enableSuggestions: false,
+            autocorrect: false,
+            keyboardType: TextInputType.visiblePassword,
+            decoration: InputDecoration(
+              hintText: hint,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+              child: const Text('Continue'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+    return result;
+  }
+
+  Future<bool> _verifyBiometricBeforePasskeyChange() async {
+    try {
+      final canUseBiometric = await _biometricHelper.isBiometricAvailable();
+      if (!canUseBiometric) {
+        CustomSnackBar.show(
+          context,
+          message: 'Biometric authentication is not available on this device.',
+          type: SnackBarType.warning,
+        );
+        return false;
+      }
+
+      final authenticated = await _biometricHelper.authenticateUser(
+        reason: 'Verify your identity to change your passkey',
+      );
+
+      if (!authenticated) {
+        CustomSnackBar.show(
+          context,
+          message: 'Biometric verification was cancelled.',
+          type: SnackBarType.warning,
+        );
+        return false;
+      }
+
+      return true;
+    } catch (e) {
+      CustomSnackBar.show(
+        context,
+        message: 'Biometric verification failed: $e',
+        type: SnackBarType.error,
+      );
+      return false;
+    }
+  }
+
+  Future<void> _changePasskey() async {
+    final prefs = await SharedPreferences.getInstance();
+    final currentStoredPasskey = prefs.getString('appPasskey') ?? '';
+
+    final biometricVerified = await _verifyBiometricBeforePasskeyChange();
+    if (!biometricVerified || !mounted) return;
+
+    final currentPasskey = await _showPasskeyDialog(
+      title: 'Current passkey',
+      hint: 'Enter your current passkey',
+    );
+
+    if (currentPasskey == null || !mounted) return;
+
+    if (currentStoredPasskey.isEmpty) {
+      CustomSnackBar.show(
+        context,
+        message: 'No passkey is currently set. Set one from the lock screen first.',
+        type: SnackBarType.warning,
+      );
+      return;
+    }
+
+    if (currentPasskey.length < 4 || currentPasskey != currentStoredPasskey) {
+      CustomSnackBar.show(
+        context,
+        message: 'Current passkey is incorrect.',
+        type: SnackBarType.error,
+      );
+      return;
+    }
+
+    final newPasskey = await _showPasskeyDialog(
+      title: 'New passkey',
+      hint: 'Enter a new passkey (min 4 characters)',
+    );
+
+    if (newPasskey == null || !mounted) return;
+
+    if (newPasskey.length < 4) {
+      CustomSnackBar.show(
+        context,
+        message: 'Passkey must be at least 4 characters long.',
+        type: SnackBarType.warning,
+      );
+      return;
+    }
+
+    final confirmPasskey = await _showPasskeyDialog(
+      title: 'Confirm new passkey',
+      hint: 'Re-enter the new passkey',
+    );
+
+    if (confirmPasskey == null || !mounted) return;
+
+    if (newPasskey != confirmPasskey) {
+      CustomSnackBar.show(
+        context,
+        message: 'New passkey and confirmation do not match.',
+        type: SnackBarType.error,
+      );
+      return;
+    }
+
+    await prefs.setString('appPasskey', newPasskey.trim());
+
+    if (!mounted) return;
+    CustomSnackBar.show(
+      context,
+      message: 'Passkey updated successfully.',
+      type: SnackBarType.success,
+    );
   }
 
   Future<void> _checkForUpdates() async {
@@ -336,6 +509,58 @@ class _SettingsState extends State<SettingsScreen> {
                       ),
                     ),
                   ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                    ),
+                  ),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _changePasskey,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Change Passkey',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                      color: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.color),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Verify with biometrics and your current passkey',
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.color
+                                    ?.withAlpha(100),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.lock_reset_rounded),
+                        onPressed: _changePasskey,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               GestureDetector(

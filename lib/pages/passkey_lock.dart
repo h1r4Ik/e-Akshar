@@ -1,8 +1,10 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:e_akshar/services/biometric_helper.dart';
 
@@ -24,6 +26,9 @@ class _PasskeyLockState extends State<PasskeyLock> {
   String _errorMessage = '';
   bool _isLoading = false;
   bool biometricAuthSucceeded = false;
+  Timer? _focusTimer;
+  Timer? _errorTimer;
+  bool _isDisposed = false;
 
   @override
   void initState() {
@@ -40,17 +45,20 @@ class _PasskeyLockState extends State<PasskeyLock> {
   }
 
  void _focusPasskeyField() {
-  if (!mounted) return;
+  if (!mounted || _isDisposed) return;
 
-  Future.delayed(const Duration(milliseconds: 50), () {
-    if (!mounted) return;
+  _focusTimer?.cancel();
+  _focusTimer = Timer(const Duration(milliseconds: 50), () {
+    if (!mounted || _isDisposed) return;
 
     FocusScope.of(context).requestFocus(_passkeyFocusNode);
     _passkeyFocusNode.requestFocus();
 
-    _passkeyController.selection = TextSelection.fromPosition(
-      TextPosition(offset: _passkeyController.text.length),
-    );
+    if (_passkeyController.text.isNotEmpty) {
+      _passkeyController.selection = TextSelection.fromPosition(
+        TextPosition(offset: _passkeyController.text.length),
+      );
+    }
 
     if (_isMobile) {
       SystemChannels.textInput.invokeMethod('TextInput.show');
@@ -99,15 +107,17 @@ class _PasskeyLockState extends State<PasskeyLock> {
         });
 
         // Keep focus so user can retry immediately
-        Future.delayed(const Duration(milliseconds: 100), () {
+        _focusTimer?.cancel();
+        _focusTimer = Timer(const Duration(milliseconds: 100), () {
           if (mounted) {
             _focusPasskeyField();
           }
         });
 
         // Remove error after 2 seconds
-        Future.delayed(const Duration(seconds: 2), () {
-          if (mounted && _errorMessage == 'Invalid passkey') {
+        _errorTimer?.cancel();
+        _errorTimer = Timer(const Duration(seconds: 2), () {
+          if (mounted && _errorMessage == 'Incorrect passkey') {
             setState(() {
               _errorMessage = '';
             });
@@ -308,6 +318,9 @@ class _PasskeyLockState extends State<PasskeyLock> {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    _focusTimer?.cancel();
+    _errorTimer?.cancel();
     _passkeyController.removeListener(_onPasskeyChanged);
     _passkeyController.dispose();
     _passkeyFocusNode.dispose();

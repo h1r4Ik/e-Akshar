@@ -289,49 +289,53 @@ class _AddDebitNoteState extends State<AddDebitNote> {
     String clientStateRaw = (billData['clientState'] ?? '').toString();
     String clientCPSRaw = (billData['clientCPS'] ?? '').toString();
     _selectedParentFolder  = (billData['parentFolder'] ?? 'Uncategorized').toString();
-    _partyController.text = partyRaw;
-    _clientNameController.text = clientNameRaw;
-    _clientGstinController.text = clientGstinRaw;
-    _clientAddressController.text = clientAddressRaw;
-    _clientCityController.text = clientCityRaw;
-    _clientPinController.text = clientPinRaw;
-    _clientStateController.text = clientStateRaw;
-    _clientCPSController.text = clientCPSRaw;
+    // Swap: Client (Primary Ledger) becomes the Creditor (partyRaw)
+    _clientNameController.text = partyRaw;
     
-    // Extract base party name by splitting at '-'
-    String partyName = partyRaw;
+    // Swap: Secondary Party becomes the Debtor (clientNameRaw)
+    _partyController.text = clientNameRaw;
+    _partyNameController.text = clientNameRaw;
+    _partyGstinController.text = clientGstinRaw;
+    _partyAddressController.text = clientAddressRaw;
+    _partyCityController.text = clientCityRaw;
+    _partyPinController.text = clientPinRaw;
+    _partyStateController.text = clientStateRaw;
+    _partyCPSController.text = clientCPSRaw;
+
+    // Extract base party name by splitting at '-' for the Creditor (partyRaw)
+    String creditorName = partyRaw;
     if (partyRaw.contains('-')) {
-      partyName = partyRaw.split('-')[0].trim();
+      creditorName = partyRaw.split('-')[0].trim();
     }
     
     try {
       final ledgerQuery = await _accountCollection('ledgers')
-          .where('name', isEqualTo: partyName)
+          .where('name', isEqualTo: creditorName)
           .limit(1)
           .get();
           
       if (ledgerQuery.docs.isNotEmpty) {
         final ledgerData = ledgerQuery.docs.first.data();
-        _partyNameController.text = (ledgerData['name'] ?? '').toString();
-        _partyGstinController.text = (ledgerData['salesTaxNo'] ?? '').toString();
-        _partyAddressController.text = (ledgerData['address'] ?? '').toString();
+        
+        // Put Creditor details into the Client controllers
+        _clientGstinController.text = (ledgerData['salesTaxNo'] ?? '').toString();
+        _clientAddressController.text = (ledgerData['address'] ?? '').toString();
         
         final city = (ledgerData['city'] ?? '').toString();
         final pin = (ledgerData['pin'] ?? '').toString();
         final state = (ledgerData['state'] ?? '').toString();
         
-        _partyCityController.text = city;
-        _partyPinController.text = pin;
-        _partyStateController.text = state;
+        _clientCityController.text = city;
+        _clientPinController.text = pin;
+        _clientStateController.text = state;
         
-        _partyCPSController.text = _formatCityPinState(
+        _clientCPSController.text = _formatCityPinState(
           city: city,
           pin: pin,
           state: state,
         );
       } else {
-        debugPrint('No ledger found for party: $partyName');
-       
+        debugPrint('No ledger found for creditor: $creditorName');
       }
     } catch (e) {
       debugPrint('Error fetching ledger details: $e');
@@ -1053,28 +1057,99 @@ class _AddDebitNoteState extends State<AddDebitNote> {
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
 
-              SizedBox(
-                height: 380, // Approximate height for the product card
-                child: Scrollbar(
-                  controller: _productsScrollController,
-                  thumbVisibility: true,
-                  child: ListView.builder(
-                    controller: _productsScrollController,
-                    scrollDirection: Axis.horizontal,
-                    itemCount: products.length,
-                    itemBuilder: (context, index) =>
-                      Container(
-                        width: 360, // Fixed width for each card
-                        margin: const EdgeInsets.only(right: 20),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          borderRadius: BorderRadius.circular(10),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    height: 380, // Approximate height for the product card
+                    child: ShaderMask(
+                      shaderCallback: (Rect bounds) {
+                        return const LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            Colors.black,
+                            Colors.transparent,
+                            Colors.transparent,
+                            Colors.black,
+                          ],
+                          stops: [0.0, 0.1, 0.9, 1.0],
+                        ).createShader(bounds);
+                      },
+                      blendMode: BlendMode.dstOut,
+                      child: Scrollbar(
+                        controller: _productsScrollController,
+                        thumbVisibility: true,
+                        child: ListView.builder(
+                          controller: _productsScrollController,
+                          scrollDirection: Axis.horizontal,
+                          itemCount: products.length,
+                          itemBuilder: (context, index) =>
+                            Container(
+                              width: 360, // Fixed width for each card
+                              margin: const EdgeInsets.only(right: 20),
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).cardColor,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: _buildProductRow(products[index], index),
+                            ),
                         ),
-                        child: _buildProductRow(products[index], index),
                       ),
+                    ),
                   ),
-                ),
+                  Positioned(
+                    left: -10,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor.withOpacity(0.9),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 4,
+                          )
+                        ],
+                      ),
+                      child: IconButton(
+                        icon: const Icon(Icons.chevron_left),
+                        onPressed: () {
+                          _productsScrollController.animateTo(
+                            _productsScrollController.offset - 380,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: -10,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor.withOpacity(0.9),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 4,
+                          )
+                        ],
+                      ),
+                      child: IconButton(
+                        icon: const Icon(Icons.chevron_right),
+                        onPressed: () {
+                          _productsScrollController.animateTo(
+                            _productsScrollController.offset + 380,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 24),
 

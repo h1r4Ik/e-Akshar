@@ -71,6 +71,7 @@ class _AddPaymentState extends State<AddPayment>
       _selectedBillId = '';
       billAmount = '0';
       _ledgerOutstandingBalance = 0;
+      _totalBillPending = 0;
       _autocompleteController?.dispose();
       _autocompleteController = null;
       _paymentScreenshotFile = null;
@@ -108,6 +109,7 @@ class _AddPaymentState extends State<AddPayment>
   TextEditingController? _autocompleteController;
   String billAmount = '0';
   double _ledgerOutstandingBalance = 0;
+  double _totalBillPending = 0;
   double _totalAllocated = 0.0;
   double _advanceAmount = 0.0;
   File? _paymentScreenshotFile;
@@ -487,10 +489,59 @@ String _formatUpdatedAt() {
           .where('clientName', isEqualTo: ledgerName)
           .get();
 
+      final debitNotesSnapshot = await _accountCollection('debit_notes')
+          .where('clientName', isEqualTo: ledgerName)
+          .get();
+
+      final billsSnapshot = await _accountCollection('bills')
+          .where('clientName', isEqualTo: ledgerName)
+          .get();
+
+      final receiptsSnapshot = await _accountCollection('receipts')
+          .where('clientName', isEqualTo: ledgerName)
+          .get();
+
+      final parentFolder = (ledger['parentFolder'] ?? '').toString();
+      final isCreditor = parentFolder.toLowerCase().contains('creditor');
+      final openingBalance = _asDouble(ledger['openingBalance']);
+      double ledgerBalance = isCreditor ? -openingBalance : openingBalance;
+
+      for (final doc in billsSnapshot.docs) {
+        final data = doc.data();
+        final voucherType = data['voucherType']?.toString() ?? 'Sales';
+        final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        final isDebit = voucherType == 'Sales' || voucherType == 'Debit Note';
+        ledgerBalance += isDebit ? amount : 0.0;
+        ledgerBalance -= isDebit ? 0.0 : amount;
+      }
+      for (final doc in receiptsSnapshot.docs) {
+        final data = doc.data();
+        final voucherType = data['voucherType']?.toString() ?? 'Receipt';
+        final amount = _asDouble(data['amount']);
+        final isCredit = voucherType == 'Receipt';
+        ledgerBalance += isCredit ? 0.0 : amount;
+        ledgerBalance -= isCredit ? amount : 0.0;
+      }
+      for (final doc in purchasesSnapshot.docs) {
+        final data = doc.data();
+        final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        ledgerBalance -= amount;
+      }
+      for (final doc in paymentsSnapshot.docs) {
+        if (isEditMode && doc.id == widget.paymentId) continue;
+        final data = doc.data();
+        final amount = _asDouble(data['amount']);
+        ledgerBalance += amount;
+      }
+      for (final doc in debitNotesSnapshot.docs) {
+        final data = doc.data();
+        final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        ledgerBalance += amount;
+      }
+
       // Calculate outstanding per purchase voucher
       final billsData = <Map<String, dynamic>>[];
-      double totalOutstanding =
-          _asDouble(ledger['openingBalance']);
+      double totalBillPending = openingBalance;
 
       for (var purchaseDoc in purchasesSnapshot.docs) {
         final purchase = purchaseDoc.data();
@@ -538,6 +589,27 @@ String _formatUpdatedAt() {
           }
         }
 
+        for (var dnDoc in debitNotesSnapshot.docs) {
+          final dn = dnDoc.data();
+          if (dn['billRef']?.toString() == purchase['purchaseNo']?.toString()) {
+            paidAmount += double.tryParse(dn['grandTotal']?.toString() ?? '0') ?? 0;
+            
+            final dnUpdatedAt = dn['updatedAt'];
+            final dnCreatedAt = dn['createdAt'];
+            final candidateTimestamp = dnUpdatedAt is Timestamp
+                ? dnUpdatedAt
+                : dnCreatedAt is Timestamp
+                    ? dnCreatedAt
+                    : null;
+
+            if (candidateTimestamp != null &&
+                (latestTransactionAt == null ||
+                    candidateTimestamp.compareTo(latestTransactionAt) > 0)) {
+              latestTransactionAt = candidateTimestamp;
+            }
+          }
+        }
+
         final outstanding = purchaseAmount - paidAmount;
         if (outstanding > 0) {
           billsData.add({
@@ -560,7 +632,7 @@ String _formatUpdatedAt() {
                         ? purchase['createdAt'] as Timestamp
                         : null),
           });
-          totalOutstanding += outstanding;
+          totalBillPending += outstanding;
         }
       }
 
@@ -652,7 +724,8 @@ String _formatUpdatedAt() {
           }
         }
         _pendingBills = billsData;
-        _ledgerOutstandingBalance = totalOutstanding;
+        _ledgerOutstandingBalance = ledgerBalance;
+        _totalBillPending = totalBillPending;
         _isLoadingBills = false;
       });
     } catch (e) {
@@ -912,6 +985,7 @@ String _formatUpdatedAt() {
     _selectedpaymentMode = 'Cash';
     _selectedLedgerId = '';
     _ledgerOutstandingBalance = 0;
+    _totalBillPending = 0;
     _pendingBills.clear();
     _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
     _paymentScreenshotFile = null;
@@ -1286,6 +1360,7 @@ String _formatUpdatedAt() {
                                         _clientCPSController.clear();
                                         _selectedBillId = '';
                                         _ledgerOutstandingBalance = 0;
+                                        _totalBillPending = 0;
                                         _pendingBills.clear();
                                       });
                                       return;
@@ -1349,11 +1424,28 @@ String _formatUpdatedAt() {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.center,
                                       children: [
-                                        Text(
-                                          'Outstanding Balance',
-                                          style: Theme.of(context).textTheme.titleMedium ?.copyWith(
-                                            fontSize: 13,
-                                          ),
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              'Ledger Balance',
+                                              style: Theme.of(context).textTheme.titleMedium ?.copyWith(
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                            if ((_totalBillPending - _ledgerOutstandingBalance).abs() > 0.01)
+                                              Padding(
+                                                padding: const EdgeInsets.only(top: 2),
+                                                child: Text(
+                                                  'Unallocated: ₹ ${(_totalBillPending - _ledgerOutstandingBalance).toStringAsFixed(2)}',
+                                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                                    color: Theme.of(context).colorScheme.error,
+                                                    fontSize: 11,
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                         Text(
                                           isEditMode
@@ -1381,12 +1473,26 @@ String _formatUpdatedAt() {
                             SizedBox(child:
                             Column(
                               children: [
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child:
-                                Text('Outstanding Balance',style:  Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                        color: Theme.of(context).textTheme.bodySmall?.color,
-                                      ),),),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child:
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text('Ledger Balance',style:  Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                          color: Theme.of(context).textTheme.bodySmall?.color,
+                                        ),),
+                                        if ((_totalBillPending - _ledgerOutstandingBalance).abs() > 0.01)
+                                          Text(
+                                            'Unallocated: ₹ ${(_totalBillPending - _ledgerOutstandingBalance).toStringAsFixed(2)}',
+                                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                              color: Theme.of(context).colorScheme.error,
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                                       const SizedBox(height: 6),
                                   Container(
                                     width: double.infinity,

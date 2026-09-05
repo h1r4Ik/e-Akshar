@@ -12,7 +12,6 @@ import 'package:image/image.dart' as img_pkg;
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/services.dart';
 
-import 'package:e_akshar/pages/add_sales.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';

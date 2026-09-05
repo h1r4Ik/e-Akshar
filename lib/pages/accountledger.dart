@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:io';
+import 'dart:ui';
 import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 import 'package:e_akshar/pages/add_voucher.dart';
@@ -49,7 +50,7 @@ class _AccountLedgerState extends State<AccountLedger> {
   String _selectedLedgerName = '';
   List<Map<String, dynamic>> _ledgers = [];
   Offset _tapPosition = Offset.zero;
-
+  bool showTotal = true;
   List<Map<String, dynamic>> _transactions = [];
   Map<String, dynamic>? _voucher;
   late FocusNode _ledgerSearchFocusNode;
@@ -61,6 +62,8 @@ class _AccountLedgerState extends State<AccountLedger> {
   double _openingBalance = 0;
   double _closingBalance = 0;
   double _totalSales = 0;
+  late PageController _totalPageController;
+  int _totalPageIndex = 0;
   late TextEditingController _ledgerSearchController;
   DateTime? _filterStartDate;
   DateTime? _filterEndDate;
@@ -105,6 +108,7 @@ class _AccountLedgerState extends State<AccountLedger> {
     _selectedLedgerId = widget.ledgerId;
     _selectedLedgerName = widget.ledgerName;
     _openingBalance = widget.openingBalance;
+    _totalPageController = PageController();
     _isLoading = true;
   }
 
@@ -123,6 +127,7 @@ class _AccountLedgerState extends State<AccountLedger> {
 
   @override
   void dispose() {
+    _totalPageController.dispose();
     _ledgerSearchController.dispose();
     _ledgerSearchFocusNode.dispose();
     super.dispose();
@@ -887,6 +892,58 @@ class _AccountLedgerState extends State<AccountLedger> {
           'pdfUrl': pdfUrl,
           'paymentScreenshotUrl':
               data['paymentScreenshotUrl']?.toString() ?? '',
+          'sourceData': data,
+        });
+      }
+
+      for (var doc in debitNotesSnapshot.docs) {
+        final data = doc.data();
+        final voucherType = data['voucherType']?.toString() ?? 'Debit Note';
+        final amount =
+            double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        final party = data['party']?.toString() ?? '';
+        final pdfUrl = data['url']?.toString() ?? '';
+
+        allEntries.add({
+          'date': data['date']?.toString() ?? '',
+          'sortDate': _parseDate(data['date']?.toString() ?? ''),
+          'voucherNo': data['dbNoteNo']?.toString() ?? 'N/A',
+          'description': _getVoucherDescription(
+              voucherType, data['dbNoteNo']?.toString()),
+          'party': party,
+          'billRef': data['billRef']?.toString() ?? '',
+          'voucherType': voucherType,
+          'debit': amount,
+          'credit': 0.0,
+          'docId': doc.id,
+          'collection': 'debit_notes',
+          'pdfUrl': pdfUrl,
+          'sourceData': data,
+        });
+      }
+
+      for (var doc in creditNotesSnapshot.docs) {
+        final data = doc.data();
+        final voucherType = data['voucherType']?.toString() ?? 'Credit Note';
+        final amount =
+            double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        final party = data['party']?.toString() ?? '';
+        final pdfUrl = data['url']?.toString() ?? '';
+
+        allEntries.add({
+          'date': data['date']?.toString() ?? '',
+          'sortDate': _parseDate(data['date']?.toString() ?? ''),
+          'voucherNo': data['crNoteNo']?.toString() ?? 'N/A',
+          'description': _getVoucherDescription(
+              voucherType, data['crNoteNo']?.toString()),
+          'party': party,
+          'billRef': data['billRef']?.toString() ?? '',
+          'voucherType': voucherType,
+          'debit': 0.0,
+          'credit': amount,
+          'docId': doc.id,
+          'collection': 'credit_notes',
+          'pdfUrl': pdfUrl,
           'sourceData': data,
         });
       }
@@ -2094,34 +2151,43 @@ class _AccountLedgerState extends State<AccountLedger> {
         elevation: 0,
         iconTheme: Theme.of(context).appBarTheme.iconTheme,
         actions: [
-          PopupMenuButton<String>(
-            icon: Icon(Iconsax.calendar_search, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
-            tooltip: 'Business Year',
-            onSelected: (value) {
-              accountProvider.setSelectedBusinessYear(value);
+         IconButton(
+            icon: Icon(Iconsax.send_1,
+                color:
+                    Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
+            tooltip: 'Share',
+            onPressed: () {
+                setState(() => 
+                    _sortAscending = true
+                  );
+                  _sortTransactions();
+              _shareLedgerAccount();
             },
-            itemBuilder: (context) => accountProvider.availableBusinessYears.map((year) {
-              return PopupMenuItem<String>(
-                value: year,
-                child: Row(
-                  children: [
-                    Icon(
-                      year == 'All' ? Iconsax.calendar : Iconsax.calendar_1,
-                      size: 18,
-                      color: Theme.of(context).textTheme.bodySmall?.color,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(year == 'All' ? 'All Years' : 'FY $year'),
-                    if (accountProvider.selectedBusinessYear == year) ...[
-                      const Spacer(),
-                      Icon(Icons.check, size: 18, color: Theme.of(context).primaryColor),
-                    ]
-                  ],
-                ),
-              );
-            }).toList(),
           ),
-          PopupMenuButton<_LedgerActionOption>(
+          
+          IconButton(
+            icon: Icon(
+              _showLedgerSearch ? Icons.close : Icons.search,
+              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
+            ),
+            onPressed: () {
+              setState(() {
+                _showLedgerSearch = !_showLedgerSearch;
+                if (!_showLedgerSearch) {
+                  _ledgerSearchController.clear();
+                  _ledgerSearchQuery = '';
+                }
+              });
+
+              if (_showLedgerSearch) {
+                WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _ledgerSearchFocusNode.requestFocus());
+              } else {
+                _ledgerSearchFocusNode.unfocus();
+              }
+            },
+          ),
+           PopupMenuButton<_LedgerActionOption>(
             icon: Icon(
               Icons.more_vert,
               color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
@@ -2183,41 +2249,7 @@ class _AccountLedgerState extends State<AccountLedger> {
               ),
             ],
           ),
-          IconButton(
-            icon: Icon(Iconsax.send_1,
-                color:
-                    Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7)),
-            tooltip: 'Share',
-            onPressed: () {
-                setState(() => 
-                    _sortAscending = true
-                  );
-                  _sortTransactions();
-              _shareLedgerAccount();
-            },
-          ),
-          IconButton(
-            icon: Icon(
-              _showLedgerSearch ? Icons.close : Icons.search,
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
-            onPressed: () {
-              setState(() {
-                _showLedgerSearch = !_showLedgerSearch;
-                if (!_showLedgerSearch) {
-                  _ledgerSearchController.clear();
-                  _ledgerSearchQuery = '';
-                }
-              });
-
-              if (_showLedgerSearch) {
-                WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => _ledgerSearchFocusNode.requestFocus());
-              } else {
-                _ledgerSearchFocusNode.unfocus();
-              }
-            },
-          ),
+         
         ],
       ),
       body: _isLoading
@@ -2230,134 +2262,300 @@ class _AccountLedgerState extends State<AccountLedger> {
               },
             )
           
-          : Column(
+          : Stack(
               children: [
-                _buildLedgerDetailsCard(),
-                Expanded(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 0),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surface,
-                    ),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          child: displayTransactions.isEmpty
-                              ? Center(
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Iconsax.receipt,
-                                        size: 64,
-                                        color: Theme.of(context).hintColor,
-                                      ),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        'No transactions found',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyLarge
-                                            ?.copyWith(
-                                              color: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall
-                                                  ?.color,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : ListView.builder(
-                                  itemCount: displayTransactions.length,
-                                  itemBuilder: (context, index) {
-                                    final transaction =
-                                        displayTransactions[index];
-                                    return _buildTransactionCard(
-                                        transaction, index);
-                                  },
-                                ),
+                Column(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 0),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.surface,
                         ),
-                        Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .secondary
-                                .withValues(alpha: 0.1),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: displayTransactions.isEmpty
+                                  ? Center(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Iconsax.receipt,
+                                            size: 64,
+                                            color: Theme.of(context).hintColor,
+                                          ),
+                                          const SizedBox(height: 16),
+                                          Text(
+                                            'No transactions found',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodyLarge
+                                                ?.copyWith(
+                                                  color: Theme.of(context)
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.color,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    )
+                                  : ListView.builder(
+                                      itemCount: displayTransactions.length,
+                                      itemBuilder: (context, index) {
+                                        final transaction =
+                                            displayTransactions[index];
+                                        return _buildTransactionCard(
+                                            transaction, index);
+                                      },
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeInOutCubic,
+                  bottom: showTotal ? 90 : 15,
+                  right: 10,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(50),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(50),
+                                                   color: const Color.fromARGB(15, 192, 190, 190),
+ border: Border.all(
+                            color: Theme.of(context).dividerColor.withAlpha(50),
+                            width: 2,
                           ),
-                          child: Column(
-                            children: [
-                              //   mainAxisAlignment:
-                              //       MainAxisAlignment.spaceBetween,
-                              //   children: [
-                              //     Text(
-                              //       'Total Sales',
-                              //       style: Theme.of(context)
-                              //           .textTheme
-                              //           .titleLarge
-                              //           ?.copyWith(
-                              //             color: Theme.of(context)
-                              //                 .colorScheme
-                              //                 .primary,
-                              //             fontSize: 18,
-                              //           ),
-                              //     ),
-                              //     Text(
-                              //       '₹ ${_formatAmount(_totalSales)}',
-                              //       textAlign: TextAlign.right,
-                              //       style: Theme.of(context)
-                              //           .textTheme
-                              //           .titleLarge
-                              //           ?.copyWith(
-                              //             color: Colors.green,
-                              //             fontSize: 18,
-                              //             fontWeight: FontWeight.bold,
-                              //           ),
-                              //     ),
-                              //   ],
-                              // ),
-                              // const SizedBox(height: 10),
-                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                        ),
+                        child: GestureDetector(
+                          onTap: () => setState(() {
+                            showTotal = !showTotal;
+                          }),
+                          child: AnimatedRotation(
+                            turns: showTotal ? 0.5 : 0,
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeInOutCubic,
+                            child: Icon(
+                              showTotal ? Icons.close : Iconsax.arrow_down_1,
+                              size: 25,
+                              color: Theme.of(context).textTheme.bodySmall?.color,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeInOutCubic,
+                  bottom: showTotal ? 15 : -220,
+                  right: 10,
+                  left: 10,
+                  child: IgnorePointer(
+                    ignoring: !showTotal,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 220),
+                      opacity: showTotal ? 1 : 0,
+                      child: SizedBox(
+                        height: 65,
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: PageView(
+                                controller: _totalPageController,
+                                onPageChanged: (index) {
+                                  setState(() {
+                                    _totalPageIndex = index;
+                                  });
+                                },
                                 children: [
-                                  Text(
-                                    'Closing Balance',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          fontSize: 18,
+                                  // Separate Card 1: Closing Balance
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(50),
+                                      child: BackdropFilter(
+                                        filter: ImageFilter.blur(
+                                            sigmaX: 10, sigmaY: 10),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 20,
+                                            vertical: 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(50),
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .secondary
+                                                .withAlpha(30),
+                                            border: Border(
+                                              top: BorderSide(
+                                                color: Theme.of(context)
+                                                    .dividerColor
+                                                    .withAlpha(50),
+                                                width: 2,
+                                              ),
+                                            ),
+                                          ),
+                                          child: Center(
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  'Closing Balance',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleLarge
+                                                      ?.copyWith(
+                                                        color: _closingBalance >= 0
+                                                        ? Theme.of(context)
+                                                            .textTheme
+                                                            .titleSmall
+                                                            ?.color
+                                                        : Theme.of(context)
+                                                            .colorScheme
+                                                            .error,
+                                                    fontSize: 18,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
+                                            Text(
+                                                  '₹ ${_formatAmount(_closingBalance)}',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleLarge
+                                                      ?.copyWith(
+                                                        color: _closingBalance >= 0
+                                                        ? Theme.of(context)
+                                                            .textTheme
+                                                            .titleSmall
+                                                            ?.color
+                                                        : Theme.of(context)
+                                                            .colorScheme
+                                                            .error,
+                                                    fontSize: 18,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
+                                              ],
+                                            )
+                                          ),
                                         ),
+                                      ),
+                                    ),
                                   ),
-                                  Text(
-                                    '₹ ${_formatAmount(_closingBalance)}',
-                                    textAlign: TextAlign.right,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(
-                                          color: _closingBalance >= 0
-                                              ? Theme.of(context)
-                                                  .colorScheme
-                                                  .primary
-                                              : Theme.of(context)
-                                                  .colorScheme
-                                                  .error,
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
+                                  // Separate Card 2: Total Sales
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(50),
+                                      child: BackdropFilter(
+                                        filter: ImageFilter.blur(
+                                            sigmaX: 10, sigmaY: 10),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 20,
+                                            vertical: 10,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(50),
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .secondary
+                                                .withAlpha(30),
+                                            border: Border(
+                                              top: BorderSide(
+                                                color: Theme.of(context)
+                                                    .dividerColor
+                                                    .withAlpha(50),
+                                                width: 2,
+                                              ),
+                                            ),
+                                          ),
+                                          child: Center(
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  'Total Sales',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleLarge
+                                                      ?.copyWith(
+                                                        color: Theme.of(context)
+                                                        .textTheme
+                                                        .titleSmall
+                                                        ?.color,
+                                                    fontSize: 18,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
+                                             Text(
+                                                  '₹ ${_formatAmount(_totalSales)}',
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .titleLarge
+                                                      ?.copyWith(
+                                                        color: Theme.of(context)
+                                                        .textTheme
+                                                        .titleSmall
+                                                        ?.color,
+                                                    
+                                                    fontSize: 18
+                                                    ,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                            ),
+                                              ],),
+                                          ),
                                         ),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(height: 5),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(2, (index) {
+                                final bool isActive = _totalPageIndex == index;
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  margin:
+                                      const EdgeInsets.symmetric(horizontal: 3),
+                                  height: 6,
+                                  width: isActive ? 14 : 6,
+                                  decoration: BoxDecoration(
+                                    color: isActive
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Theme.of(context)
+                                            .dividerColor
+                                            .withAlpha(90),
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                );
+                              }),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

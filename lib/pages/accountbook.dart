@@ -12,8 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'package:e_akshar/utils/ledger_list_pdf_service.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
-import 'dart:typed_data';
+import 'package:e_akshar/widget/snackbar.dart';
 
 class AccountBook extends StatefulWidget {
   final void Function(String, String, double, {LedgerAutoAction? autoAction})?
@@ -50,6 +49,10 @@ class _AccountBookState extends State<AccountBook> {
   late FocusNode _ledgerSearchFocusNode;
   bool _showLedgerSearch = false;
   Timer? _debounceTimer;
+  List<String> selectedLedgerIds = [];
+  bool isSelectionMode = false;
+  final Map<String, Map<String, dynamic>> _ledgerLookupById = {};
+  
   final formatter = NumberFormat('#,##,##0.00', 'en_IN'); //Amount Formatter
   static const String _defaultAccountId = 'akshar_depo'; //Default Account
   String _accountId = _defaultAccountId;
@@ -98,120 +101,17 @@ class _AccountBookState extends State<AccountBook> {
     super.dispose();
   }
 
-  Future<void> _showVoucherActionMenu(
-    BuildContext context,
-    Offset globalPosition,
-    String docId,
-    Map<String, dynamic> voucher,
-  ) async {
-    final selected = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        globalPosition.dx,
-        globalPosition.dy,
-        globalPosition.dx,
-        globalPosition.dy,
-      ),
-      elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      items: [
-        PopupMenuItem<String>(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          enabled: false,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: Icon(Iconsax.send_1,
-                    color: Theme.of(context).iconTheme.color),
-                tooltip: 'Share',
-                onPressed: () => Navigator.of(context).pop('share'),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                icon: Icon(Iconsax.printer,
-                    color: Theme.of(context).iconTheme.color),
-                tooltip: 'Print',
-                onPressed: () => Navigator.of(context).pop('print'),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-
-    if (selected == null) return;
-    if (!context.mounted) return;
-
-    final safeId = docId;
-    final safeName = voucher['name']?.toString() ?? 'Unknown';
-    final safeOpeningBalance =
-        double.tryParse(voucher['openingBalance']?.toString() ?? '0') ?? 0.0;
-    switch (selected) {
-      case 'share':
-        if (widget.onLedgerTap != null) {
-          widget.onLedgerTap!.call(safeId, safeName, safeOpeningBalance,
-              autoAction: LedgerAutoAction.sharePdf);
-        } else {
-          final bool isMobileLocal = MediaQuery.of(context).size.width < 600;
-          isMobileLocal
-              ? Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => AccountLedger(
-                      ledgerId: safeId,
-                      ledgerName: safeName,
-                      openingBalance: safeOpeningBalance,
-                      autoAction: LedgerAutoAction.sharePdf,
-                    ),
-                  ),
-                )
-              : Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LedgerDesktopScreen(
-                      ledgerId: safeId,
-                      ledgerName: safeName,
-                      openingBalance: safeOpeningBalance,
-                      autoAction: LedgerAutoAction.sharePdf,
-                    ),
-                  ),
-                );
-        }
-        break;
-      case 'print':
-        if (widget.onLedgerTap != null) {
-          widget.onLedgerTap!.call(safeId, safeName, safeOpeningBalance,
-              autoAction: LedgerAutoAction.printPreview);
-        } else {
-          final bool isMobileLocal = MediaQuery.of(context).size.width < 600;
-          isMobileLocal
-              ? Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => AccountLedger(
-                      ledgerId: safeId,
-                      ledgerName: safeName,
-                      openingBalance: safeOpeningBalance,
-                      autoAction: LedgerAutoAction.printPreview,
-                    ),
-                  ),
-                )
-              : Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LedgerDesktopScreen(
-                      ledgerId: safeId,
-                      ledgerName: safeName,
-                      openingBalance: safeOpeningBalance,
-                      autoAction: LedgerAutoAction.printPreview,
-                    ),
-                  ),
-                );
-        }
-        break;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return  PopScope(
+        canPop: selectedLedgerIds.isEmpty,
+        onPopInvoked: (didPop) {
+          if (!didPop && selectedLedgerIds.isNotEmpty) {
+            _clearLedgerSelection();
+          }
+        },
+        child:
+     Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: _showLedgerSearch
@@ -220,7 +120,7 @@ class _AccountBookState extends State<AccountBook> {
                 focusNode: _ledgerSearchFocusNode,
                 autofocus: true,
                 style:
-                    TextStyle(color: Theme.of(context).colorScheme.onSurface),
+                    TextStyle(color: Theme.of(context).colorScheme.onSurface,fontSize: 18),
                 decoration: InputDecoration(
                   hintText: 'Search a Ledger...',
                   border: InputBorder.none,
@@ -246,6 +146,21 @@ class _AccountBookState extends State<AccountBook> {
         elevation: 0,
         iconTheme: Theme.of(context).appBarTheme.iconTheme,
         actions: [
+          if (selectedLedgerIds.isNotEmpty)
+                IconButton(
+                  icon: Icon(Iconsax.send_1,
+                      color: Theme.of(context).iconTheme.color),
+                  tooltip: 'Share',
+                  onPressed: () => _handleAppBarLedgerAction('share'),
+                ),
+           if (selectedLedgerIds.isNotEmpty)
+                IconButton(
+                  icon: Icon(Icons.close,
+                      color: Theme.of(context).iconTheme.color),
+                  tooltip: 'Clear selection',
+                  onPressed: _clearLedgerSelection,
+                ),
+          if(selectedLedgerIds.isEmpty)
           IconButton(
             icon: Icon(
               Iconsax.printer,
@@ -318,6 +233,8 @@ class _AccountBookState extends State<AccountBook> {
               );
             },
           ),
+          if(selectedLedgerIds.isEmpty)
+          
           IconButton(
             icon: Icon(
               _showLedgerSearch ? Icons.close : Icons.search,
@@ -351,7 +268,7 @@ class _AccountBookState extends State<AccountBook> {
           Expanded(child: _buildLedgersStreamWidget()),
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildEmptyState() {
@@ -426,6 +343,7 @@ class _AccountBookState extends State<AccountBook> {
             }
 
             final ledgersWithBalance = balanceSnapshot.data ?? const [];
+            _syncLedgerLookup(ledgersWithBalance);
 
             final dynamicGroupFilters = <String>{'All'};
             for (final ledger in ledgersWithBalance) {
@@ -522,7 +440,14 @@ class _AccountBookState extends State<AccountBook> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 0, vertical: 15),
                         decoration: BoxDecoration(
-                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(0),
+                        color: const Color.fromARGB(8, 192, 190, 190),
+                        border: Border(
+                          bottom: BorderSide(
+                            color: Theme.of(context).dividerColor.withAlpha(50),
+                            width: 2,
+                          ),
+                        ),
                         ),
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
@@ -545,20 +470,20 @@ class _AccountBookState extends State<AccountBook> {
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 13, vertical: 6),
-                                        decoration: BoxDecoration(
-                                          color: Theme.of(context).cardColor,
-                                          border: Border.all(
-                                            color: isSelected
-                                                ? Theme.of(context)
-                                                    .colorScheme
-                                                    .onSurface
-                                                : const Color.fromARGB(
-                                                    255, 67, 67, 67),
-                                            width: 1,
-                                          ),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
-                                        ),
+                                       decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor.withAlpha(100),
+                            border: Border.all(
+                              color: isSelected
+                                  ? (Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.color ??
+                                      Theme.of(context).colorScheme.onSurface)
+                                  :Theme.of(context).dividerColor.withAlpha(70),
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                                         child: Text(
                                         displayFilters[groupFilters.indexOf(group)],
                                           style: TextStyle(
@@ -732,6 +657,12 @@ class _AccountBookState extends State<AccountBook> {
         _accountCollection('payments')
             .where('clientName', isEqualTo: safeName)
             .get(),
+        _accountCollection('credit_notes')
+            .where('clientName', isEqualTo: safeName)
+            .get(),
+        _accountCollection('debit_notes')
+            .where('party', isEqualTo: safeName)
+            .get(),
       ]);
 
       final parentFolder = (ledger['parentFolder'] ?? '').toString();
@@ -766,6 +697,16 @@ class _AccountBookState extends State<AccountBook> {
         final amount = (data['amount'] as num?)?.toDouble() ?? 0.0;
         balance += amount;
       }
+      for (final doc in results[4].docs) {
+        final data = doc.data();
+        final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        balance -= amount;
+      }
+      for (final doc in results[5].docs) {
+        final data = doc.data();
+        final amount = double.tryParse(data['grandTotal']?.toString() ?? '0') ?? 0;
+        balance += amount;
+      }
 
       Map<String, dynamic>? latestTransaction;
       DateTime latestDate = DateTime.fromMillisecondsSinceEpoch(0);
@@ -795,6 +736,8 @@ class _AccountBookState extends State<AccountBook> {
       inspectDocs(results[1].docs);
       inspectDocs(results[2].docs);
       inspectDocs(results[3].docs);
+      inspectDocs(results[4].docs);
+      inspectDocs(results[5].docs);
 
       double lastAmount = 0.0;
       bool isCredit = true;
@@ -840,6 +783,7 @@ class _AccountBookState extends State<AccountBook> {
     final safeName = name ?? 'Unknown';
     final safeOpeningBalance =
         double.tryParse(ledger['openingBalance']?.toString() ?? '0') ?? 0.0;
+    final isCardSelected = selectedLedgerIds.contains(ledger['docId']?.toString() ?? '');
 
     void openLedger({LedgerAutoAction? autoAction}) {
       if (widget.onLedgerTap != null) {
@@ -901,12 +845,23 @@ class _AccountBookState extends State<AccountBook> {
             _tapPosition = details.globalPosition;
           },
           onLongPress: () {
-            _showVoucherActionMenu(context, _tapPosition,
-                ledger['docId']?.toString() ?? '', ledger);
-          },
+            if (ledger['docId']?.toString().isNotEmpty == true) {
+                _selectLedger(ledger['docId']?.toString() ?? '');
+              } else {
+                CustomSnackBar.show(
+                  context,
+                  message: 'Cannot show menu: missing document id',
+                  type: SnackBarType.warning,
+                );
+              } },
           behavior: HitTestBehavior.opaque,
           child: Container(
-            decoration: BoxDecoration(),
+            decoration: BoxDecoration(
+               color: isCardSelected
+              ? Theme.of(context).colorScheme.secondary.withAlpha(40)
+              : Theme.of(context).scaffoldBackgroundColor,
+         
+            ),
             child: ListTile(
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -1062,6 +1017,96 @@ class _AccountBookState extends State<AccountBook> {
     );
   }
 
+
+
+  Map<String, dynamic>? _getSelectedLedger() {
+    for (final docId in selectedLedgerIds.reversed) {
+      final ledger = _ledgerLookupById[docId];
+      if (ledger != null) {
+        return ledger;
+      }
+    }
+    return null;
+  }
+
+  void _clearLedgerSelection() {
+    setState(() {
+      selectedLedgerIds.clear();
+      isSelectionMode = false;
+    });
+  }
+
+  void _selectLedger(String docId) {
+    setState(() {
+      selectedLedgerIds
+        ..clear()
+        ..add(docId);
+      isSelectionMode = true;
+    });
+  }
+
+  void _syncLedgerLookup(List<Map<String, dynamic>> ledgers) {
+    _ledgerLookupById
+      ..clear()
+      ..addEntries(
+        ledgers
+            .where((ledger) => ledger['docId'] != null)
+            .map((ledger) => MapEntry(ledger['docId'].toString(), ledger)),
+      );
+  }
+
+  Future<void> _handleAppBarLedgerAction(String action) async {
+    final selectedLedger = _getSelectedLedger();
+    if (selectedLedger == null) {
+      CustomSnackBar.show(
+        context,
+        message: 'Select a ledger first.',
+        type: SnackBarType.warning,
+      );
+      return;
+    }
+
+    final docId = selectedLedger['docId']?.toString() ?? '';
+        final safeId = docId;
+    final safeName = selectedLedger['name']?.toString() ?? 'Unknown';
+    final safeOpeningBalance =
+        double.tryParse(selectedLedger['openingBalance']?.toString() ?? '0') ?? 0.0;
+   
+    switch (action) {
+      case 'share':
+         if (widget.onLedgerTap != null) {
+          widget.onLedgerTap!.call(safeId, safeName, safeOpeningBalance,
+              autoAction: LedgerAutoAction.sharePdf);
+        } else {
+          final bool isMobileLocal = MediaQuery.of(context).size.width < 600;
+          isMobileLocal
+              ? Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => AccountLedger(
+                      ledgerId: safeId,
+                      ledgerName: safeName,
+                      openingBalance: safeOpeningBalance,
+                      autoAction: LedgerAutoAction.sharePdf,
+                    ),
+                  ),
+                )
+              : Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LedgerDesktopScreen(
+                      ledgerId: safeId,
+                      ledgerName: safeName,
+                      openingBalance: safeOpeningBalance,
+                      autoAction: LedgerAutoAction.sharePdf,
+                    ),
+                  ),
+                );
+        
+        _clearLedgerSelection();
+        break;
+   }
+  }}
+
+
   Stream<List<QuerySnapshot>> _getVoucherStreamsForLedger(String ledgerName) {
     return Stream.periodic(const Duration(milliseconds: 500))
         .asyncMap((_) async {
@@ -1077,6 +1122,12 @@ class _AccountBookState extends State<AccountBook> {
             .get(),
         _accountCollection('payments')
             .where('clientName', isEqualTo: ledgerName)
+            .get(),
+        _accountCollection('credit_notes')
+            .where('clientName', isEqualTo: ledgerName)
+            .get(),
+        _accountCollection('debit_notes')
+            .where('party', isEqualTo: ledgerName)
             .get(),
       ]);
       return results;

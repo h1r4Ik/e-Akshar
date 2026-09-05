@@ -326,7 +326,7 @@ class DebitCreditNotePdfService {
                               child: pw.Column(
                                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                                 children: [
-                                  pw.Text('Buyer (Bill to)', style: const pw.TextStyle(fontSize: 8)),
+                                  pw.Text(noteType == NoteType.debitNote ? 'Supplier (Bill to)' : 'Buyer (Bill to)', style: const pw.TextStyle(fontSize: 8)),
                                   pw.Text(clientName, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
                                   pw.SizedBox(height: 2),
                                   pw.Text(clientAddress, style: const pw.TextStyle(fontSize: 9)),

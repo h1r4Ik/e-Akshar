@@ -440,7 +440,6 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     final cgstAmount = (cgst / 100) * discountedTotal;
     final igstAmount = (igst / 100) * discountedTotal;
     final grandTotal = discountedTotal + sgstAmount + cgstAmount + igstAmount;
-
     final rounded = grandTotal.roundToDouble();
     final roundOff = rounded - grandTotal;
     _sgstAmountController.text = sgstAmount.toStringAsFixed(2);
@@ -525,6 +524,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     _igstController.text = (data['igst'] ?? '0').toString();
 
     _totalController.text = (data['total'] ?? '0').toString();
+    _grandTotalController.text = (data['total'] ?? '0').toString();
     final roundoffValue = double.tryParse((data['roundOff'] ?? '0').toString()) ?? 0;
     _roundoffController.text = roundoffValue.toStringAsFixed(2);
     _grandTotalController.text = (data['grandTotal'] ?? '0').toString();
@@ -701,6 +701,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     _clientNameController.clear();
     _partyNameController.clear(); 
     _totalController.text = '0';
+    _grandTotalController.text = '0';
     _discountAllController.text = '0';
 
     final oldProducts = products;
@@ -739,6 +740,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     _partyStateController.dispose();
     _partyCPSController.dispose();
     _totalController.dispose();
+    _grandTotalController.dispose();
     _discountAllController.dispose();
     _discountedAmountController.dispose();
     _taxableAmountController.dispose();
@@ -1054,29 +1056,100 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 12),
   
-              SizedBox(
-                height: 330, // Approximate height for the product card
-                child: Scrollbar(
-                  controller: _productsScrollController,
-                  thumbVisibility: true,
-                  child: ListView.builder(
-                    controller: _productsScrollController,
-                    scrollDirection: Axis.horizontal,
-                    
-                    itemCount: products.length,
-                    itemBuilder: (context, index) =>
-                      Container(
-                        width: 350, // Fixed width for each card
-                        margin: const EdgeInsets.only(right: 20),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          borderRadius: BorderRadius.circular(10),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    height: 330, // Approximate height for the product card
+                    child: ShaderMask(
+                      shaderCallback: (Rect bounds) {
+                        return const LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            Colors.black,
+                            Colors.transparent,
+                            Colors.transparent,
+                            Colors.black,
+                          ],
+                          stops: [0.0, 0.1, 0.9, 1.0],
+                        ).createShader(bounds);
+                      },
+                      blendMode: BlendMode.dstOut,
+                      child: Scrollbar(
+                        controller: _productsScrollController,
+                        thumbVisibility: true,
+                        child: ListView.builder(
+                          controller: _productsScrollController,
+                          scrollDirection: Axis.horizontal,
+                          
+                          itemCount: products.length,
+                          itemBuilder: (context, index) =>
+                            Container(
+                              width: 350, // Fixed width for each card
+                              margin: const EdgeInsets.only(right: 20),
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).cardColor,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: _buildProductRow(products[index], index),
+                            ),
                         ),
-                        child: _buildProductRow(products[index], index),
                       ),
+                    ),
                   ),
-                ),
+                  Positioned(
+                    left: -10,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor.withOpacity(0.9),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 4,
+                          )
+                        ],
+                      ),
+                      child: IconButton(
+                        icon: const Icon(Icons.chevron_left),
+                        onPressed: () {
+                          _productsScrollController.animateTo(
+                            _productsScrollController.offset - 370,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: -10,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor.withOpacity(0.9),
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 4,
+                          )
+                        ],
+                      ),
+                      child: IconButton(
+                        icon: const Icon(Icons.chevron_right),
+                        onPressed: () {
+                          _productsScrollController.animateTo(
+                            _productsScrollController.offset + 370,
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeInOut,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 24),
 
@@ -1404,7 +1477,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
           Expanded(child:
-        _buildTotalRow('Total', _totalController),),
+        _buildTotalRow('Total', _grandTotalController),),
         const SizedBox(width: 8),
         Expanded(child:
         _buildTotalRow('Discount %', _discountAllController),

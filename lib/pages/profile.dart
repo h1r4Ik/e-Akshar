@@ -285,7 +285,10 @@ class _ProfileState extends State<Profile> {
           color: Theme.of(context).textTheme.titleSmall?.color,
         ),
         style: ListTileStyle.drawer,
-        tileColor: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        tileColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.55),
         title: Text(
           entry.key,
           style: TextStyle(
@@ -397,7 +400,7 @@ Widget _buildFooter(context) {
       ),
       const SizedBox(height:5), 
       
-      Text('App Version: v2.5.40', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
+      Text('App Version: v2.5.41', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
       const SizedBox(height: 3),
       Text(
           'Copyright 2025 | Terms & Conditions',

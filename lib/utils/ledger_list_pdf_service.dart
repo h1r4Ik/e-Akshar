@@ -51,16 +51,6 @@ class LedgerListPdfService {
                         color: PdfColors.blue900,
                       ),
                     ),
-                    pw.SizedBox(height: 8),
-                    pw.Text(
-                      'Account Book Report',
-                      style: pw.TextStyle(
-                        fontSize: 12,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.grey700,
-                      ),
-                    ),
-                    pw.SizedBox(height: 6),
                     if (activeGroup.isNotEmpty && activeGroup != 'All')
                     pw.Text(
                       'Group: $activeGroup',

@@ -472,7 +472,7 @@ void _startPauseTimer() {
                     fontFamily: 'Roboto'),
                 bodySmall: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w400,
+                    fontWeight: FontWeight.w100,
                     color: Colors.black,
                     fontFamily: 'Roboto'),
                 labelLarge: TextStyle(
@@ -551,7 +551,7 @@ void _startPauseTimer() {
                     fontFamily: 'Roboto'),
                 bodySmall: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w200,
+                    fontWeight: FontWeight.w100,
                     color: Color.fromRGBO(244, 244, 244, 1),
                     fontFamily: 'Roboto'),
                 labelLarge: TextStyle(
