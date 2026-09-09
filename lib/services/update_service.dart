@@ -109,8 +109,10 @@ class UpdateService {
       'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
 
   // Public Gist fallback URL (Raw JSON endpoint) for unauthenticated / token-expired clients
-  static const String _fallbackGistUrl =
-      'https://gist.githubusercontent.com/hardikm1410/raw/version.json';
+  // IMPORTANT: You must create a public Gist on GitHub with the file 'version.json'.
+  // After creating it, click 'Raw' and copy the URL here. It must include the Gist ID.
+  // Example: https://gist.githubusercontent.com/hardikm1410/<GIST_ID>/raw/version.json
+  static const String _fallbackGistUrl = 'https://gist.githubusercontent.com/hardikm1410/db11e45e3eddb3036dc68c135dbf39de/raw/57fda63d99e40ec0d920e60ad356ad4fb0752cd3/version.json';
 
   /// Fetches the latest release info from GitHub
   /// Returns null if no update is available or an error occurs

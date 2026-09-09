@@ -1103,11 +1103,11 @@ class _AddDebitNoteState extends State<AddDebitNote> {
                     left: -10,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor.withOpacity(0.9),
+                        color: Theme.of(context).cardColor.withValues(alpha: 0.9),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
+                            color: Colors.black.withValues(alpha: 0.1),
                             blurRadius: 4,
                           )
                         ],
@@ -1128,11 +1128,11 @@ class _AddDebitNoteState extends State<AddDebitNote> {
                     right: -10,
                     child: Container(
                       decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor.withOpacity(0.9),
+                        color: Theme.of(context).cardColor.withValues(alpha: 0.9),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.1),
+                            color: Colors.black.withValues(alpha: 0.1),
                             blurRadius: 4,
                           )
                         ],
