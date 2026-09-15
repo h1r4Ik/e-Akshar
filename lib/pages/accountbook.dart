@@ -661,7 +661,7 @@ class _AccountBookState extends State<AccountBook> {
             .where('clientName', isEqualTo: safeName)
             .get(),
         _accountCollection('debit_notes')
-            .where('party', isEqualTo: safeName)
+            .where('clientName', isEqualTo: safeName)
             .get(),
       ]);
 
@@ -924,16 +924,21 @@ class _AccountBookState extends State<AccountBook> {
                           ],
                         ),
                       ),
-                      Text(
-                        '₹ ${formatter.format((ledger['closingBalance'] as num?)?.toDouble() ?? safeOpeningBalance)}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(
-                              fontSize: 17,
-                              color:
-                                  Theme.of(context).textTheme.bodySmall?.color,
-                            ),
+                      Builder(
+                        builder: (context) {
+                          final bal = (ledger['closingBalance'] as num?)?.toDouble() ?? safeOpeningBalance;
+                          final suffix = bal < 0 ? ' Cr' : (bal > 0 ? ' Dr' : '');
+                          return Text(
+                            '₹ ${formatter.format(bal.abs())}$suffix',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  fontSize: 17,
+                                  color: Theme.of(context).textTheme.bodySmall?.color,
+                                ),
+                          );
+                        }
                       ),
                     ],
                   ),
@@ -1127,7 +1132,7 @@ class _AccountBookState extends State<AccountBook> {
             .where('clientName', isEqualTo: ledgerName)
             .get(),
         _accountCollection('debit_notes')
-            .where('party', isEqualTo: ledgerName)
+            .where('clientName', isEqualTo: ledgerName)
             .get(),
       ]);
       return results;
@@ -1137,15 +1142,15 @@ class _AccountBookState extends State<AccountBook> {
   bool _isCreditVoucherType(String voucherType) {
     switch (voucherType.trim().toLowerCase()) {
       case 'receipt':
+      case 'sales':
+      case 'debit note':
+      case 'purchase return':
+        return true; // Positive impact (Money/Value In)
+      case 'payment':
       case 'purchase':
       case 'credit note':
-      case 'purchase return':
-        return true;
-      case 'sales':
-      case 'payment':
-      case 'debit note':
       case 'sales return':
-        return false;
+        return false; // Negative impact (Money/Value Out)
       default:
         return true;
     }

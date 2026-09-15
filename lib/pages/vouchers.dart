@@ -1222,6 +1222,7 @@ class _VouchersState extends State<Vouchers>
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width <= 800;
     final accountProvider = context.watch<AccountProvider>();
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return KeyboardListener(
       focusNode: _keyboardFocusNode,
@@ -1472,9 +1473,11 @@ class _VouchersState extends State<Vouchers>
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 320),
                 curve: Curves.easeInOutCubic,
-                bottom: showTotal ? selectedVoucherType == 'All' ? 340 :80 : 15,
+                bottom: showTotal ? selectedVoucherType == 'All' ? bottomInset + 340 :bottomInset + 80 : bottomInset + 15,
                 right: 10,
-                child: ClipRRect(
+                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10),
+                child:
+                ClipRRect(
                   borderRadius: BorderRadius.circular(50),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
@@ -1514,11 +1517,11 @@ class _VouchersState extends State<Vouchers>
                     ),
                   ),
                 ),
-              ),
+              ),),
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 320),
                 curve: Curves.easeInOutCubic,
-                bottom: showTotal ? 10 : -220,
+                bottom: showTotal ? bottomInset + 10 : bottomInset + 220,
                 right: 10,
                 left: 10,
                 child: IgnorePointer(
@@ -1526,28 +1529,34 @@ class _VouchersState extends State<Vouchers>
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 220),
                     opacity: showTotal ? 1 : 0,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: ClipRRect(
-                      borderRadius: BorderRadiusGeometry.circular(50),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                        child: Container(
-
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 0,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(50),
-                            color: const Color.fromARGB(12, 192, 190, 190),
-                            border: Border(
-                              top: BorderSide(
-                                color: Theme.of(context)
-                                    .dividerColor
-                                    .withAlpha(50),
-                                width: 2,
-                              ),
-                            ),
-                          ),
+                       borderRadius: BorderRadius.circular(50),
+                                      child: BackdropFilter(
+                                        filter: ImageFilter.blur(
+                                            sigmaX: 15, sigmaY: 15),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 0,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            borderRadius:
+                                                BorderRadius.circular(50),
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .secondary
+                                                .withAlpha(30),
+                                            border: Border(
+                                              top: BorderSide(
+                                                color: Theme.of(context)
+                                                    .dividerColor
+                                                    .withAlpha(50),
+                                                width: 2,
+                                              ),
+                                            ),
+                                          ),
                           child: StreamBuilder<List<QuerySnapshot>>(
                             stream: _vouchersStream,
                             builder: (context, snapshot) {
@@ -1585,7 +1594,7 @@ class _VouchersState extends State<Vouchers>
                     ),
                   ),
                 ),
-              ),
+              ),),
             ],
           ),
         ),

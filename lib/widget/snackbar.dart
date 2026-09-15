@@ -201,7 +201,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                       Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: isMobile ? 15 : 18,
-                          vertical: isMobile ? 20 : 20,
+                          vertical: isMobile ? 15 : 15,
                         ),
                         child: Row(
                           children: [

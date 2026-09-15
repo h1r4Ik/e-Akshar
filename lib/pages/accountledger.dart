@@ -2092,6 +2092,7 @@ class _AccountLedgerState extends State<AccountLedger> {
   Widget build(BuildContext context) {
     bool isMobile = MediaQuery.of(context).size.width < 800;
     final accountProvider = context.watch<AccountProvider>();
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     final displayTransactions = _ledgerSearchQuery.isEmpty
         ? _transactions
@@ -2263,6 +2264,7 @@ class _AccountLedgerState extends State<AccountLedger> {
             )
           
           : Stack(
+              
               children: [
                 Column(
                   children: [
@@ -2321,7 +2323,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                 AnimatedPositioned(
                   duration: const Duration(milliseconds: 320),
                   curve: Curves.easeInOutCubic,
-                  bottom: showTotal ? 90 : 15,
+                  bottom: showTotal ? bottomInset + 90 : bottomInset + 15,
                   right: 10,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(50),
@@ -2362,7 +2364,7 @@ class _AccountLedgerState extends State<AccountLedger> {
                 AnimatedPositioned(
                   duration: const Duration(milliseconds: 320),
                   curve: Curves.easeInOutCubic,
-                  bottom: showTotal ? 15 : -220,
+                  bottom: showTotal ? bottomInset + 15 : bottomInset - 220,
                   right: 10,
                   left: 10,
                   child: IgnorePointer(
