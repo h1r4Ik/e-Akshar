@@ -2,7 +2,7 @@ name: e_akshar
 description: "A project for efficient data management of an small business enterprise"
 publish_to: 'none' 
 
-version: 2.5.41+229 
+version: 2.5.42+230
 
 
 
@@ -34,7 +34,7 @@ dependencies:
   syncfusion_flutter_pdf: 32.1.25
   excel: ^4.0.6
   dio: ^5.5.0+1
-  url_launcher: ^6.3.1
+  url_launcher: ^6.3.2
   path_provider: ^2.1.4
   random_string: ^2.3.1
   open_file: ^4.0.0
