@@ -16,7 +16,7 @@ import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/vouchers.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
-import 'package:e_akshar/pages/pending_dues_screen.dart';
+// import 'package:e_akshar/pages/pending_dues_screen.dart';
 import 'package:e_akshar/pages/accountledger.dart';
 import 'package:e_akshar/services/connectivity_service.dart';
 import 'package:e_akshar/services/update_service.dart';
