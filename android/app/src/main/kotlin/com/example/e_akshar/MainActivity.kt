@@ -1,6 +1,9 @@
 package com.example.e_akshar
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -29,9 +32,10 @@ class MainActivity: FlutterFragmentActivity() {
 						}
 
 						try {
-							installApk(path)
-							result.success(true)
+							val installed = installApk(path)
+							result.success(installed)
 						} catch (e: Exception) {
+							Log.e(tag, "INSTALL_ERROR: ${e.localizedMessage}", e)
 							result.error("INSTALL_ERROR", e.localizedMessage, null)
 						}
 					}
@@ -40,18 +44,38 @@ class MainActivity: FlutterFragmentActivity() {
 			}
 	}
 
-	private fun installApk(path: String) {
+	private fun installApk(path: String): Boolean {
 		val sourceFile = File(path)
 		require(sourceFile.exists()) { "APK not found at $path" }
 
-		// FileProvider is configured for cache/files roots; app_flutter may not be in provider paths.
-		val apkFile = File(cacheDir, "update.apk")
+		// Check Android 8.0+ Unknown App Sources Permission
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			if (!packageManager.canRequestPackageInstalls()) {
+				Log.w(tag, "REQUEST_INSTALL_PACKAGES permission not granted. Prompting user settings.")
+				val manageIntent = Intent(
+					Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+					Uri.parse("package:$packageName")
+				).apply {
+					addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+				}
+				startActivity(manageIntent)
+				return false
+			}
+		}
+
+		// Ensure target directory in cache exists
+		val updateDir = File(cacheDir, "updates")
+		if (!updateDir.exists()) {
+			updateDir.mkdirs()
+		}
+
+		val apkFile = File(updateDir, "update.apk")
 		try {
 			sourceFile.copyTo(apkFile, overwrite = true)
 		} catch (e: IOException) {
 			throw IllegalStateException("Failed to copy APK to cache: ${e.localizedMessage}")
 		}
-		Log.d(tag, "installApk: opening installer for $path")
+		Log.d(tag, "installApk: opening package installer for ${apkFile.absolutePath}")
 
 		val apkUri = FileProvider.getUriForFile(
 			this,
@@ -66,5 +90,7 @@ class MainActivity: FlutterFragmentActivity() {
 		}
 
 		startActivity(intent)
+		return true
 	}
 }
+
