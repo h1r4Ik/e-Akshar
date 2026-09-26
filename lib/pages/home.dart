@@ -18,7 +18,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
-
+import 'gstr_reports.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/widget/mobile_billing_page.dart';
 import 'package:e_akshar/widget/mobile_account_page.dart';
 
@@ -30,9 +31,33 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
+  bool _showGstrNewTag = true;
+
   @override
   void initState() {
     super.initState();
+    _checkGstrNewTagStatus();
+  }
+
+  Future<void> _checkGstrNewTagStatus() async {
+    final prefs = await SharedPreferences.getInstance();
+    final hasSeen = prefs.getBool('has_seen_gstr_new_tag') ?? false;
+    if (mounted) {
+      setState(() {
+        _showGstrNewTag = !hasSeen;
+      });
+    }
+  }
+
+  Future<void> _markGstrNewTagSeen() async {
+    if (!_showGstrNewTag) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('has_seen_gstr_new_tag', true);
+    if (mounted) {
+      setState(() {
+        _showGstrNewTag = false;
+      });
+    }
   }
 
   String _getInitials() {
@@ -289,6 +314,8 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SingleChildScrollView(
@@ -372,6 +399,10 @@ class _HomeState extends State<Home> {
                     children: [
                       _HoverGradientTitle(
                         text: 'Akshar',
+                        color1: isDark? const Color(0xFF006FC0) :  Color.fromARGB(255, 26, 54, 144), // Primary Blue
+                        color2: isDark? const Color(0xFF8DDEFB) :  Color.fromARGB(255, 92, 172, 225), // Secondary Cyan
+                        color3:isDark? const Color(0xFF006FC0) :  Color.fromARGB(255, 26, 54, 144),
+                        time: 400,
                         style: Theme.of(context)
                             .appBarTheme
                             .titleTextStyle
@@ -1295,86 +1326,64 @@ class _HomeState extends State<Home> {
               ),
             ),
 
-            // Container(
-            //   // 1. Style the main background container
-            //   margin: const EdgeInsets.symmetric(
-            //     horizontal: 20.0,
-            //     vertical: 20.0,
-            //   ),
-            //   padding: const EdgeInsets.all(16.0),
-            //   decoration: BoxDecoration(
-            //     color: Colors.white,
-            //     borderRadius: BorderRadius.circular(12.0),
-            //     boxShadow: [
-            //       BoxShadow(
-            //         color: Colors.grey.withAlpha(25),
-            //         spreadRadius: 3,
-            //         blurRadius: 8,
-            //       ),
-            //     ],
-            //   ),
-            //   child: Column(
-            //     children: [
-            //       // First Row
-            //       Row(
-            //         mainAxisAlignment: MainAxisAlignment.start,
-            //         children: [
-            //           const SizedBox(width: 10.0, height: 20.0),
-            //           // 3. The icon and text, now without their own Material background
-            //           Column(
-            //             children: [
-            //               Text(
-            //                 "Next Invoice to be filled",
-            //                 style: Theme.of(context).textTheme.bodyLarge,
-            //               ),
-            //             ],
-            //           ),
-            //           const SizedBox(width: 90.0),
-            //           Column(
-            //             children: [
-            //               Text("On", style: Theme.of(context).textTheme.bodyLarge),
-            //             ],
-            //           ),
-            //         ],
-            //       ),
-            //       Row(
-            //         mainAxisAlignment: MainAxisAlignment.start,
-            //         children: [
-            //           const SizedBox(width: 10.0, height: 40.0),
-
-            //           // 3. The icon and text, now without their own Material background
-            //           const Column(
-            //             children: [
-            //               Icon(
-            //                 Iconsax.receipt_2_1,
-            //                 color: Color.fromARGB(255, 141, 198, 251),
-            //                 size: 30.0,
-            //               ),
-            //             ],
-            //           ),
-            //           const SizedBox(width: 20.0),
-            //           Column(
-            //             children: [
-            //               Text(
-            //                 "GSTR-3B",
-            //                 style: Theme.of(context).textTheme.titleLarge,
-            //               ),
-            //             ],
-            //           ),
-            //           const SizedBox(width: 65.0),
-            //           Column(
-            //             children: [
-            //               Text(
-            //                 "20 Feb",
-            //                 style: Theme.of(context).textTheme.titleLarge,
-            //               ),
-            //             ],
-            //           ),
-            //         ],
-            //       ),
-            //     ],
-            //   ),
-            // ),
+            GestureDetector(
+              onTap: () {
+                _markGstrNewTagSeen();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const GstrReportsPage()),
+                );
+              },
+              child: Container(
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 10.0,
+                  vertical: 0.0,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16.0,
+                  vertical: 10.0,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  borderRadius: BorderRadius.circular(20.0),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            _HoverGradientTitle(
+                              time: 600,
+                              text: 'Generate GST Returns',
+                              color1: isDark ? const Color.fromARGB(255, 255, 255, 255) : const Color.fromARGB(255, 0, 0, 0), // Primary Blue
+                              color2: isDark ? const Color(0xFF8DDEFB) : const Color.fromARGB(255, 92, 172, 225), // Secondary Cyan
+                              color3: isDark ? const Color.fromARGB(255, 255, 255, 255) : const Color.fromARGB(255, 0, 0, 0), // Primary Blue
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16.0, fontWeight: FontWeight.w600),
+                            ),
+                            if (_showGstrNewTag) ...[
+                              const SizedBox(width: 10.0),
+                              const _HoveringBlueGradientNewTag(),
+                            ],
+                          ],
+                        ),
+                        IconButton(
+                          onPressed: () {
+                            _markGstrNewTagSeen();
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => const GstrReportsPage()),
+                            );
+                          },
+                          icon: const Icon(Icons.arrow_forward_ios_outlined, size: 15.0),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
             //   Container(
             //     margin: const EdgeInsets.symmetric(
@@ -1601,10 +1610,18 @@ class _AnimatedAccountPostfixState extends State<_AnimatedAccountPostfix> {
 class _HoverGradientTitle extends StatefulWidget {
   final String text;
   final TextStyle? style;
+  final Color color1;
+  final Color color2;
+  final Color? color3;
+  final int time;
 
   const _HoverGradientTitle({
     required this.text,
     this.style,
+    required this.color1,
+    required this.color2,
+    this.color3,
+    required this.time,
   });
 
   @override
@@ -1614,6 +1631,7 @@ class _HoverGradientTitle extends StatefulWidget {
 class _HoverGradientTitleState extends State<_HoverGradientTitle>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
+  late Animation<double> _animatedValue;
 
   @override
   void initState() {
@@ -1622,6 +1640,11 @@ class _HoverGradientTitleState extends State<_HoverGradientTitle>
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat();
+
+      _animatedValue = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeInOut,
+  );
   }
 
   @override
@@ -1635,29 +1658,16 @@ class _HoverGradientTitleState extends State<_HoverGradientTitle>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final List<Color> colors = (isDark
-            ? [
-                const Color(0xFF006FC0), // Primary Blue
-                const Color(0xFF8DDEFB), // Secondary Cyan
-                const Color(0xFF006FC0),
-              ]
-            : [
-                Color.fromARGB(255, 26, 54, 144),
-                const Color.fromARGB(255, 92, 172, 225),
-                Color.fromARGB(255, 26, 54, 144),
-              ]);
+    final List<Color> colors = [
+      widget.color1,
+      widget.color2,
+      if (widget.color3 != null) widget.color3!,
+    ];
 
-    return MouseRegion(
-      onEnter: (_) {
-        _controller.duration = const Duration(seconds: 1);
-        _controller.repeat();
-      },
-      onExit: (_) {
-        _controller.duration = const Duration(seconds: 1);
-        _controller.repeat();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 400),
+    final int time = widget.time;
+
+    return  AnimatedContainer(
+        duration:  Duration(milliseconds: time),
         curve: Curves.easeOut,
         transform: Matrix4.identity()
           ..translate(0.0, 0.0)
@@ -1668,8 +1678,8 @@ class _HoverGradientTitleState extends State<_HoverGradientTitle>
             return ShaderMask(
               shaderCallback: (bounds) {
                 return LinearGradient(
-                  begin: Alignment(-1.0 + 4.0 * _controller.value, -1.0),
-                  end: Alignment(0.0 + 4.0 * _controller.value, 1.0),
+                  begin: Alignment(-2.0 + 4.0 * _animatedValue.value, -2.0),
+                  end: Alignment(0.0 + 4.0 * _animatedValue.value, 1.0),
                   colors: colors,
                   stops: const [0.0, 0.65, 0.95],
                   tileMode: TileMode.clamp,
@@ -1683,9 +1693,7 @@ class _HoverGradientTitleState extends State<_HoverGradientTitle>
               ),
             );
           },
-        ),
-      ),
-    );
+        ));
   }
 }
 
@@ -2155,4 +2163,76 @@ class _SearchAction {
     required this.icon,
     required this.onTap,
   });
+}
+
+class _HoveringBlueGradientNewTag extends StatefulWidget {
+  const _HoveringBlueGradientNewTag({Key? key}) : super(key: key);
+
+  @override
+  State<_HoveringBlueGradientNewTag> createState() => _HoveringBlueGradientNewTagState();
+}
+
+class _HoveringBlueGradientNewTagState extends State<_HoveringBlueGradientNewTag>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _translateAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat(reverse: true);
+
+    _translateAnimation = Tween<double>(begin: 0.0, end: -2.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, _translateAnimation.value),
+          child: 
+         Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7.0, vertical: 2.5),
+            decoration: BoxDecoration(
+              gradient:  LinearGradient(
+                colors: [Theme.of(context).primaryColor.withAlpha(100), Theme.of(context).colorScheme.secondary],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(10.0),
+              boxShadow: [
+                BoxShadow(
+                  color:Theme.of(context).colorScheme.secondary.withAlpha(100),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: const Text(
+              'NEW',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 10.0,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.8,
+              ),
+            ),
+         ),
+        );
+      },
+    );
+  }
 }

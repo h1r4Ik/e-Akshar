@@ -1116,22 +1116,20 @@ class _VouchersState extends State<Vouchers>
           }
         }
         if (!kDebugMode) {
-          if (!kDebugMode) {
-            await AppNotificationService.instance.record(
-              kind: AppNotificationKind.deleted,
-              title:
-                  '$accountName: ${voucherData['voucherType']} $voucherNo deleted',
-              body: '$voucherNo was deleted permanently.',
-              source: 'Voucher List',
-              payload: {
-                'module': 'voucher',
-                'collection': collection,
-                'voucherType':
-                    voucherData['voucherType']?.toString() ?? 'Unknown',
-                'voucherId': docId,
-              },
-            );
-          }
+          await AppNotificationService.instance.record(
+            kind: AppNotificationKind.deleted,
+            title:
+                '$accountName: ${voucherData['voucherType']} $voucherNo deleted',
+            body: '$voucherNo was deleted permanently.',
+            source: 'Voucher List',
+            payload: {
+              'module': 'voucher',
+              'collection': collection,
+              'voucherType':
+                  voucherData['voucherType']?.toString() ?? 'Unknown',
+              'voucherId': docId,
+            },
+          );
         }
         // Use a delayed callback to ensure overlay is ready
         if (mounted) {
@@ -1182,21 +1180,19 @@ class _VouchersState extends State<Vouchers>
           .doc(docId)
           .update({'receiptStatus': newStatus});
       if (!kDebugMode) {
-        if (!kDebugMode) {
-          await AppNotificationService.instance.record(
-            kind: AppNotificationKind.updated,
-            title:
-                '$accountName: ${voucherData['voucherType']} ${voucherData['voucherNo']} marked as $newStatus',
-            body: 'Voucher status changed to $newStatus.',
-            source: 'Voucher List',
-            payload: {
-              'module': 'voucher',
-              'collection': collection,
-              'voucherType': 'Receipt',
-              'voucherId': docId,
-            },
-          );
-        }
+        await AppNotificationService.instance.record(
+          kind: AppNotificationKind.updated,
+          title:
+              '$accountName: ${voucherData['voucherType']} ${voucherData['voucherNo']} marked as $newStatus',
+          body: 'Voucher status changed to $newStatus.',
+          source: 'Voucher List',
+          payload: {
+            'module': 'voucher',
+            'collection': collection,
+            'voucherType': 'Receipt',
+            'voucherId': docId,
+          },
+        );
       }
 
       if (mounted) {

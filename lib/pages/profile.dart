@@ -400,10 +400,10 @@ Widget _buildFooter(context) {
       ),
       const SizedBox(height:5), 
       
-      Text('App Version: v2.5.41', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
+      Text('App Version: v2.5.43', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
       const SizedBox(height: 3),
       Text(
-          'Copyright 2025 | Terms & Conditions',
+          'Copyright 2026 | Terms & Conditions',
           style: TextStyle(            color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey
 , fontSize: 12),
       

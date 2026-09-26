@@ -1,6 +1,5 @@
 // lib/utils/pdf_generator.dart
 import 'dart:io';
-import 'dart:math' as math;
 
 // import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
@@ -208,12 +207,8 @@ class PdfGenerator {
       final branding = _resolvedBranding(accountBranding);
       final logoBytes = await _loadBrandingLogoBytes(branding);
       final logoImage = logoBytes == null ? null : pw.MemoryImage(logoBytes);
-      final PdfPageFormat pageFormat = PdfPageFormat.a4;
 
       final pdf = pw.Document();
-
-      const itemsPerPage = 38;
-      const double maxGridHeight = 300;
 
       //product pages
       // Calculate total quantity across ALL products (not just this page)
@@ -225,34 +220,24 @@ class PdfGenerator {
         (sum, p) => sum + (double.tryParse(p['qty'] ?? '') ?? 0.0),
       );
 
-      final paginatedProducts = _paginateProducts(products, itemsPerPage);
-      const int pageSize = 38;
-      final int remainder = products.length % pageSize;
-      debugPrint('remainder= $remainder');
-      final bool forceExtraSummaryPage = remainder >= 26 || remainder == 0;
-      debugPrint('forceExtraSummaryPage = $forceExtraSummaryPage');
-      final int totalPages =
-          paginatedProducts.length + (forceExtraSummaryPage ? 1 : 0);
+      final paginatedProducts = _paginateProducts(products);
+      final int totalPages = paginatedProducts.length;
       debugPrint('totalPages = $totalPages');
-      //all pages
-      for (int pageNum = 0; pageNum < totalPages; pageNum++) {
-        final bool isForcedLastPage =
-            forceExtraSummaryPage && pageNum == totalPages - 1;
-        debugPrint('forceLastPage = $isForcedLastPage');
-        final bool isLastPage = pageNum == totalPages - 1;
-        debugPrint('LastPage = $isLastPage');
-        final int pageNumber = pageNum + 1;
-        final int startingIndex = pageNum * itemsPerPage;
 
-        final List<Map<String, String>> pageProducts = isForcedLastPage
-            ? <Map<String, String>>[]
-            : paginatedProducts[pageNum];
+      int currentStartingIndex = 0;
+
+      for (int pageNum = 0; pageNum < totalPages; pageNum++) {
+        final List<Map<String, String>> pageProducts = paginatedProducts[pageNum];
+        final bool isLastPage = (pageNum == totalPages - 1);
+        final int pageNumber = pageNum + 1;
+        final int startingIndexForPage = currentStartingIndex;
 
         pdf.addPage(
-          pw.MultiPage(
+          pw.Page(
             pageFormat: PdfPageFormat.a4,
-            margin: pw.EdgeInsets.all(15),
-            header: (context) => pw.Column(
+            margin: const pw.EdgeInsets.all(15),
+            build: (context) => pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
                 _buildHeader(logoImage, branding),
                 _buildPartyAndBillBlock(
@@ -265,58 +250,56 @@ class PdfGenerator {
                   party,
                   date,
                 ),
-              ],
-            ),
-            build: (context) => [
-              _buildItemsGrid(
-                products: pageProducts,
-                billFormat: billFormat,
-                startingIndex:
-                    isForcedLastPage ? products.length : startingIndex,
-                minHeight: 380,
-                totalQtyAllPages: totalQtyAllPages,
-              ),
-              if (!isLastPage)
-                pw.Container(
-                  margin: const pw.EdgeInsets.only(top: 4),
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Text(
-                    'Continued on page ${pageNumber + 1}...',
-                    style: pw.TextStyle(
-                      fontSize: 8,
-                      fontStyle: pw.FontStyle.italic,
-                      color: PdfColors.grey700,
-                    ),
+                pw.Expanded(
+                  child: _buildItemsGrid(
+                    products: pageProducts,
+                    billFormat: billFormat,
+                    totalQtyAllPages: totalQtyAllPages,
+                    startingIndex: startingIndexForPage,
+                    isLastPage: isLastPage,
                   ),
                 ),
-              if (isLastPage)
-                pw.Column(
-                  children: [
-                    _buildBottomBlock(
-                      discount: discount,
-                      discountAmount: discountAmount,
-                      billFormat: billFormat,
-                      total: total,
-                      sgst: sgst,
-                      cgst: cgst,
-                      taxableAmount: taxableAmount,
-                      sgstAmount: sgstAmount,
-                      cgstAmount: cgstAmount,
-                      igst: igst,
-                      igstAmount: igstAmount,
-                      roundOff: roundOff,
-                      grandTotal: grandTotal,
-                      branding: branding,
+                if (!isLastPage) ...[
+                  pw.SizedBox(height: 2),
+                  pw.Container(
+                    margin: const pw.EdgeInsets.only(top: 2, bottom: 2),
+                    alignment: pw.Alignment.centerRight,
+                    child: pw.Text(
+                      'Continued on page ${pageNumber + 1}...',
+                      style: pw.TextStyle(
+                        fontSize: 8,
+                        fontStyle: pw.FontStyle.italic,
+                        color: PdfColors.grey700,
+                      ),
                     ),
-                    _buildTermsAndSign(logoImage, branding),
-                    _buildAutoGenNote(),
-                  ],
-                )
-              else
-                _buildAutoGenNote(),
-            ],
+                  ),
+                  _buildAutoGenNote(),
+                ] else ...[
+                  _buildBottomBlock(
+                    discount: discount,
+                    discountAmount: discountAmount,
+                    billFormat: billFormat,
+                    total: total,
+                    sgst: sgst,
+                    cgst: cgst,
+                    taxableAmount: taxableAmount,
+                    sgstAmount: sgstAmount,
+                    cgstAmount: cgstAmount,
+                    igst: igst,
+                    igstAmount: igstAmount,
+                    roundOff: roundOff,
+                    grandTotal: grandTotal,
+                    branding: branding,
+                  ),
+                  _buildTermsAndSign(logoImage, branding),
+                  _buildAutoGenNote(),
+                ],
+              ],
+            ),
           ),
         );
+
+        currentStartingIndex += pageProducts.length;
       }
 
       //  SAVE PDF AND UPLOAD
@@ -419,7 +402,8 @@ class PdfGenerator {
           //  EDIT MODE: Update existing
           await billsCollection.doc(existingBillId).update(billDataToSave);
           debugPrint("Voucher updated in Firestore");
-          await AppNotificationService.instance.record(
+          if (!kDebugMode) {
+            await AppNotificationService.instance.record(
               kind: AppNotificationKind.updated,
               title:
                   'Bill ${billDataToSave['billNo'] ?? existingBillId} updated',
@@ -471,6 +455,7 @@ class PdfGenerator {
                 },
               },
             );
+          }
           
         } else {
           //  CREATE MODE: Add new
@@ -553,16 +538,37 @@ class PdfGenerator {
     }
   }
 
-  //  Helper: Paginate products into chunks
+  //  Helper: Paginate products into chunks smartly considering summary page height
   static List<List<Map<String, String>>> _paginateProducts(
-      List<Map<String, String>> products, int itemsPerPage) {
-    final pages = <List<Map<String, String>>>[];
-    for (int i = 0; i < products.length; i += itemsPerPage) {
-      final end = (i + itemsPerPage < products.length)
-          ? i + itemsPerPage
-          : products.length;
-      pages.add(products.sublist(i, end));
+      List<Map<String, String>> products) {
+    const int maxRegularRows = 35;
+    const int maxSummaryRows = 18;
+
+    if (products.isEmpty) {
+      return [[]];
     }
+
+    if (products.length <= maxSummaryRows) {
+      return [products];
+    }
+
+    final pages = <List<Map<String, String>>>[];
+    List<Map<String, String>> remaining = List.from(products);
+
+    while (remaining.isNotEmpty) {
+      if (remaining.length <= maxSummaryRows) {
+        pages.add(remaining);
+        remaining = [];
+      } else if (remaining.length <= maxRegularRows) {
+        int countForThisPage = remaining.length - maxSummaryRows;
+        pages.add(remaining.sublist(0, countForThisPage));
+        remaining = remaining.sublist(countForThisPage);
+      } else {
+        pages.add(remaining.sublist(0, maxRegularRows));
+        remaining = remaining.sublist(maxRegularRows);
+      }
+    }
+
     return pages;
   }
 
@@ -859,261 +865,198 @@ class PdfGenerator {
     required List<Map<String, String>> products,
     required int billFormat,
     required double totalQtyAllPages,
-    int startingIndex = 0,
-    double minHeight = 380,
+    required int startingIndex,
+    required bool isLastPage,
   }) {
-    // 1️⃣ Decide how many rows this page can show
-
-    final int pageSize = 38;
-
-// how many items are in current page
-    final remainder = products.length % pageSize;
-
-// how many empty rows needed to fill the page
-    final int emptyCount = remainder <= 26 ? 0 : pageSize - remainder;
-    final lastRealIndex = products.isEmpty? -1 : products.length - 1; // last index of real products
+    final int realCount = products.length;
     final String totalQtyDisplay = totalQtyAllPages % 1 == 0
-        ? totalQtyAllPages.toInt().toString() // shows "120"  (no .0)
-        : totalQtyAllPages.toStringAsFixed(2); // shows "12.50"
+        ? totalQtyAllPages.toInt().toString()
+        : totalQtyAllPages.toStringAsFixed(2);
 
-    String _formatQty(String? qty) {
-      final double val = double.tryParse(qty ?? '') ?? 0.0;
-      return val.toInt().toString(); // 12.0 → "12", 5.5 → "5" (truncates)
+    final List<pw.Widget> noWidgets = [_headerCell('No.')];
+    final List<pw.Widget> productWidgets = [_headerCell('Products')];
+    final List<pw.Widget> hsnWidgets = [_headerCell('HSN')];
+    final List<pw.Widget> qtyWidgets = [_headerCell('Qty.')];
+    final List<pw.Widget> rateWidgets = [_headerCell('Rate')];
+    final List<pw.Widget> discWidgets = [_headerDiscCell('Disc.(%)')];
+    final List<pw.Widget> amountWidgets = [_headerCell('Amount')];
+
+    for (int i = 0; i < realCount; i++) {
+      final p = products[i];
+      final itemNo = (startingIndex + i + 1).toString();
+      final desc = p['description'] ?? '';
+      final hsn = p['hsn'] ?? '';
+      final qty = p['qty'] ?? '';
+      final rate = (p['rate'] ?? '').toString();
+      final disc = (p['discountInt'] ?? '').toString();
+      final amt = p['amount'] ?? '';
+
+      noWidgets.add(pw.Container(
+        height: 15,
+        alignment: pw.Alignment.center,
+        child: pw.Text(itemNo, style: const pw.TextStyle(fontSize: 10)),
+      ));
+
+      productWidgets.add(pw.Container(
+        height: 15,
+        padding: const pw.EdgeInsets.all(4),
+        alignment: pw.Alignment.centerLeft,
+        child: pw.Text(
+          desc,
+          style: pw.TextStyle(
+            fontSize: FontWidget.getProductDescriptSize(desc, 8, 8),
+          ),
+        ),
+      ));
+
+      hsnWidgets.add(pw.Container(
+        height: 15,
+        alignment: pw.Alignment.center,
+        child: pw.Text(
+          hsn,
+          style: pw.TextStyle(
+            fontSize: FontWidget.getHSNSize(hsn, 9, 8),
+          ),
+        ),
+      ));
+
+      qtyWidgets.add(pw.Container(
+        height: 15,
+        alignment: pw.Alignment.center,
+        child: pw.Text(
+          qty,
+          style: pw.TextStyle(
+            fontSize: FontWidget.getQtySize(qty, 9, 8),
+          ),
+        ),
+      ));
+
+      rateWidgets.add(pw.Container(
+        height: 15,
+        alignment: pw.Alignment.center,
+        child: pw.Text(
+          rate,
+          style: pw.TextStyle(
+            fontSize: FontWidget.getRateSize(rate, 9, 8),
+          ),
+        ),
+      ));
+
+      if (billFormat == 2) {
+        discWidgets.add(pw.Container(
+          height: 15,
+          alignment: pw.Alignment.center,
+          child: pw.Text(
+            disc,
+            style: pw.TextStyle(
+              fontSize: FontWidget.getRateSize(disc, 9, 8),
+            ),
+          ),
+        ));
+      }
+
+      amountWidgets.add(pw.Container(
+        height: 15,
+        alignment: pw.Alignment.center,
+        child: pw.Text(
+          amt,
+          style: pw.TextStyle(
+            fontSize: FontWidget.getAmountSize(amt, 9, 8),
+          ),
+        ),
+      ));
     }
 
-    // FIX: When emptyCount == 0, the totalQty widget is injected after the last product row
-    // but NO other column has a matching extra row — causing the Qty column to overflow.
-    // Force at least 1 empty row so every column stays in sync with the totalQty slot.
-    final int safeEmptyCount = (emptyCount == 0 && products.isNotEmpty) ? 1 : emptyCount;
+    if (isLastPage) {
+      // Total Quantity Row
+      noWidgets.add(pw.Container(height: 30));
+      productWidgets.add(pw.Container(height: 30));
+      hsnWidgets.add(pw.Container(height: 30));
 
-    final displayProducts = [
-      ...products,
-      ...List.generate(
-        safeEmptyCount,
-        (_) => <String, String>{},
-      ),
-    ];
+      qtyWidgets.add(pw.Container(
+        margin: const pw.EdgeInsets.symmetric(horizontal: 2),
+        height: 30,
+        alignment: pw.Alignment.center,
+        decoration: const pw.BoxDecoration(
+          border: pw.Border(
+            top: pw.BorderSide(width: 1, color: PdfColors.black),
+          ),
+        ),
+        child: pw.Text(
+          totalQtyDisplay,
+          style: pw.TextStyle(
+            fontSize: 9,
+            fontWeight: pw.FontWeight.bold,
+          ),
+        ),
+      ));
 
-    return pw.SizedBox(
-      height: math.max(
-          minHeight, displayProducts.length * 15 + 30), // header + rows
-      child: pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
-        children: [
-          pw.Container(
-            width: 40,
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(width: 1, color: PdfColors.black),
-            ),
-            child: pw.Column(
-              children: [
-                _headerCell('No.'),
-                ...displayProducts.asMap().entries.map((entry) {
-                  final product = entry.value;
-                  int index = startingIndex + entry.key + 1;
-                  final bool isBlank = product.isEmpty;
-                  return pw.Container(
-                    height: 15,
-                    alignment: pw.Alignment.center,
-                    child: isBlank
-                        ? pw.SizedBox()
-                        : pw.Text(
-                            '$index',
-                            style: const pw.TextStyle(fontSize: 10),
-                          ),
-                  );
-                }),
-              ],
-            ),
-          ), // Products column
-          pw.Expanded(
-            flex: 3,
-            child: pw.Container(
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(width: 1, color: PdfColors.black),
-              ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-                children: [
-                  _headerCell('Products'),
-                  ...displayProducts.map((product) {
-                    final bool isBlank = product.isEmpty;
-                    return pw.Container(
-                      height: 15,
-                      padding: const pw.EdgeInsets.all(4),
-                      alignment: pw.Alignment.centerLeft,
-                      child: pw.Text(
-                        product['description'] ?? '',
-                        style: pw.TextStyle(
-                            fontSize: FontWidget.getProductDescriptSize(
-                                product['description'] ?? '', 8, 8)),
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-          ),
-          // HSN
-          pw.Container(
-            width: 65,
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(width: 1, color: PdfColors.black),
-            ),
-            child: pw.Column(
-              children: [
-                _headerCell('HSN'),
-                ...displayProducts.map((product) {
-                  return pw.Container(
-                    height: 15,
-                    alignment: pw.Alignment.center,
-                    child: pw.Text(
-                      product['hsn'] ?? '',
-                      style: pw.TextStyle(
-                          fontSize: FontWidget.getHSNSize(
-                              product['hsn'] ?? '', 9, 8)),
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-          // Qty
-          pw.Container(
+      rateWidgets.add(pw.Container(height: 30));
+      if (billFormat == 2) {
+        discWidgets.add(pw.Container(height: 30));
+      }
+      amountWidgets.add(pw.Container(height: 30));
+    }
+
+    return pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Container(
           width: 40,
           decoration: pw.BoxDecoration(
             border: pw.Border.all(width: 1, color: PdfColors.black),
           ),
-          child: pw.Column(
-            children: [
-              _headerCell('Qty.'),
-              ...displayProducts.asMap().entries.expand((entry) {
-                final product = entry.value;
-                final bool isBlank = product.isEmpty;
-
-                final row = <pw.Widget>[
-                  pw.Container(
-                    height: 15,
-                    alignment: pw.Alignment.center,
-                    child: pw.Text(
-                      product['qty'] ?? '',
-                      style: pw.TextStyle(
-                        fontSize: FontWidget.getQtySize(product['qty'] ?? '', 9, 8),
-                      ),
-                    ),
-                  ),
-                   ];
-
-                if (entry.key == lastRealIndex) {
-                  row.add(
-                    pw.Container(
-                      margin: const pw.EdgeInsets.symmetric(horizontal: 4,vertical: 4),
-                      height: 15,
-                      alignment: pw.Alignment.center,
-                      decoration: const pw.BoxDecoration(
-                        border: pw.Border(
-                          top: pw.BorderSide(width: 1, color: PdfColors.black),
-                        ),
-                      ),
-                      child: pw.Text(
-                        totalQtyDisplay,
-                        style: pw.TextStyle(
-                          fontSize: 9,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  );
-                }
-
-                if (isBlank) {
-                  return <pw.Widget>[
-                    pw.Container(height: 15),
-                  ];
-                     }
-
-                return row;
-              }),
-            ],
+          child: pw.Column(children: noWidgets),
+        ),
+        pw.Expanded(
+          flex: 3,
+          child: pw.Container(
+            decoration: pw.BoxDecoration(
+              border: pw.Border.all(width: 1, color: PdfColors.black),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+              children: productWidgets,
+            ),
           ),
         ),
-          // Rate
+        pw.Container(
+          width: 65,
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(width: 1, color: PdfColors.black),
+          ),
+          child: pw.Column(children: hsnWidgets),
+        ),
+        pw.Container(
+          width: 40,
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(width: 1, color: PdfColors.black),
+          ),
+          child: pw.Column(children: qtyWidgets),
+        ),
+        pw.Container(
+          width: 50,
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(width: 1, color: PdfColors.black),
+          ),
+          child: pw.Column(children: rateWidgets),
+        ),
+        if (billFormat == 2)
           pw.Container(
-            width: 50,
+            width: 60,
             decoration: pw.BoxDecoration(
               border: pw.Border.all(width: 1, color: PdfColors.black),
             ),
-            child: pw.Column(
-              children: [
-                _headerCell('Rate'),
-                ...displayProducts.map((product) {
-                  return pw.Container(
-                    height: 15,
-                    alignment: pw.Alignment.center,
-                    child: pw.Text(
-                      (product['rate'] ?? '').toString(),
-                      style: pw.TextStyle(
-                          fontSize: FontWidget.getRateSize(
-                              (product['rate'] ?? '').toString(), 9, 8)),
-                    ),
-                  );
-                }),
-              ],
-            ),
+            child: pw.Column(children: discWidgets),
           ),
-          if (billFormat == 2)
-            pw.Container(
-              width: 60,
-              decoration: pw.BoxDecoration(
-                border: pw.Border.all(width: 1, color: PdfColors.black),
-              ),
-              child: pw.Column(
-                children: [
-                  _headerDiscCell('Disc.(%)'),
-                  ...displayProducts.map((product) {
-                    return pw.Container(
-                      height: 15,
-                      alignment: pw.Alignment.center,
-                      child: pw.Text(
-                        (product['discountInt'] ?? '').toString(),
-                        style: pw.TextStyle(
-                            fontSize: FontWidget.getRateSize(
-                                (product['discountInt'] ?? '').toString(),
-                                9,
-                                8)),
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-
-          // Amount Rs Ps
-          pw.Container(
-            width: 70,
-            decoration: pw.BoxDecoration(
-              border: pw.Border.all(width: 1, color: PdfColors.black),
-            ),
-            child: pw.Column(
-              children: [
-                _headerCell('Amount'),
-                ...displayProducts.map((product) {
-                  return pw.Container(
-                    height: 15,
-                    alignment: pw.Alignment.center,
-                    child: pw.Text(
-                      product['amount'] ?? '',
-                      style: pw.TextStyle(
-                          fontSize: FontWidget.getAmountSize(
-                              product['amount'] ?? '', 9, 8)),
-                    ),
-                  );
-                }),
-              ],
-            ),
+        pw.Container(
+          width: 70,
+          decoration: pw.BoxDecoration(
+            border: pw.Border.all(width: 1, color: PdfColors.black),
           ),
-        ],
-      ),
+          child: pw.Column(children: amountWidgets),
+        ),
+      ],
     );
   }
 
@@ -1402,10 +1345,6 @@ class PdfGenerator {
         style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
       ),
     );
-  }
-
-  static pw.Widget _emptyLinesArea() {
-    return pw.Expanded(child: pw.SizedBox());
   }
 
   static pw.TableRow _taxRow(String label, String rightSmall, String value) {

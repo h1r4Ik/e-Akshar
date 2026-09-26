@@ -466,6 +466,7 @@ class _AddBillsState extends State<AddBills> {
           voucherLogoImage = null;
         }
       });
+      _autoCalculateGstRate();
     } catch (e) {
       debugPrint(' Error loading branding: $e');
     }
@@ -503,6 +504,7 @@ class _AddBillsState extends State<AddBills> {
     _sgstController.addListener(_calculateGrandTotal);
     _cgstController.addListener(_calculateGrandTotal);
     _igstController.addListener(_calculateGrandTotal);
+    _clientGstinController.addListener(_autoCalculateGstRate);
 
     _loadLedgers();
 
@@ -764,6 +766,42 @@ class _AddBillsState extends State<AddBills> {
     final total = totalAmount;
     _totalController.text = total.toStringAsFixed(2);
     _calculateGrandTotal();
+  }
+
+  void _autoCalculateGstRate() {
+    // Only auto-calculate if not editing an existing voucher, or maybe we want to allow it anyway?
+    // Let's only auto-calculate if it's a new bill or if user is actively changing GSTIN.
+    final accountGstin = _accountGstin.trim();
+    final clientGstin = _clientGstinController.text.trim();
+
+    if (accountGstin.length >= 2 && clientGstin.length >= 2) {
+      final accountStateCode = accountGstin.substring(0, 2);
+      final clientStateCode = clientGstin.substring(0, 2);
+
+      final currentSgst = double.tryParse(_sgstController.text) ?? 0;
+      final currentCgst = double.tryParse(_cgstController.text) ?? 0;
+      final currentIgst = double.tryParse(_igstController.text) ?? 0;
+      
+      final totalGst = currentSgst + currentCgst + currentIgst;
+
+      if (totalGst > 0) {
+        if (accountStateCode == clientStateCode) {
+          // Intra-state
+          if (currentIgst > 0 || currentSgst != currentCgst) {
+            _sgstController.text = (totalGst / 2).toStringAsFixed(totalGst % 2 == 0 ? 0 : 2);
+            _cgstController.text = (totalGst / 2).toStringAsFixed(totalGst % 2 == 0 ? 0 : 2);
+            _igstController.text = '0';
+          }
+        } else {
+          // Inter-state
+          if (currentSgst > 0 || currentCgst > 0) {
+            _sgstController.text = '0';
+            _cgstController.text = '0';
+            _igstController.text = totalGst.toStringAsFixed(totalGst % 1 == 0 ? 0 : 2);
+          }
+        }
+      }
+    }
   }
 
   void _calculateGrandTotal() {

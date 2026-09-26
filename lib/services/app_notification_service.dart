@@ -16,6 +16,8 @@ import 'package:e_akshar/pages/multiple_ledger.dart';
 import 'package:e_akshar/pages/vouchers.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:e_akshar/pages/vouchers_types.dart';
+import 'package:e_akshar/pages/pending_dues_screen.dart';
+import 'package:e_akshar/pages/accountledger.dart';
 import 'package:e_akshar/services/connectivity_service.dart';
 import 'package:e_akshar/services/update_service.dart';
 import 'package:provider/provider.dart';
@@ -149,15 +151,10 @@ class AppNotificationService {
     var amount = payload['primaryDetail']?.toString() ?? '';
     // normalize amount like '₹123.45' -> '123.45'
     amount = amount.replaceAll('₹', '').replaceAll(',', '').trim();
-    final date = payload['secondaryDetail']?.toString() ??
-        payload['date']?.toString() ??
-        '';
-
     final parts = <String>[];
     
-    if (party.isNotEmpty) parts.add('$party');
+    if (party.isNotEmpty) parts.add(party);
     if (amount.isNotEmpty) parts.add('amount $amount rupees');
-  
 
     return parts.join(', ');
   } 
@@ -605,6 +602,35 @@ Future<void> _saveDeviceToken(String? token) async {
       return;
     }
 
+    // if (module == 'debtor_digest') {
+    //   navigator.push(MaterialPageRoute(builder: (_) => const PendingDuesScreen()));
+    //   return;
+    // }
+
+    if (module == 'debtor_alert') {
+      final ledgerId = data['entityId']?.toString();
+      if (ledgerId != null && ledgerId.isNotEmpty) {
+        // Find ledger name/opening balance (we don't have it directly in payload)
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final activeAccountId = data['accountId']?.toString() ?? prefs.getString('activeAccountId') ?? 'akshar_depo';
+          final doc = await FirebaseFirestore.instance.collection('accounts').doc(activeAccountId).collection('ledgers').doc(ledgerId).get();
+          if (doc.exists) {
+            if (context.mounted) {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => AccountLedger(
+                ledgerId: ledgerId,
+                ledgerName: doc.data()?['name'] ?? '',
+                openingBalance: (doc.data()?['openingBalance'] ?? 0).toDouble(),
+              )));
+            }
+            return;
+          }
+        } catch (e) {
+          debugPrint('Error routing to debtor alert: $e');
+        }
+      }
+    }
+
     navigator.push(MaterialPageRoute(
       builder: (_) {
         if (voucherType != null && voucherId != null && collection != null) {
@@ -758,13 +784,12 @@ Future<void> _saveDeviceToken(String? token) async {
           item,
           ...notifications.value
         ].take(_maxItems).toList();
-        
-       
-      }; onError: (error) {
-        if (kDebugMode) {
-          debugPrint('Firestore listener error: $error');
-        }
-      };});
+      }
+    }, onError: (error) {
+      if (kDebugMode) {
+        debugPrint('Firestore listener error: $error');
+      }
+    });
   }
 
   void _stopFirestoreListener() {
@@ -874,84 +899,149 @@ Future<void> _saveDeviceToken(String? token) async {
     await _persistReadIds();
   }
 
-Future<void> _showSystemNotification(AppNotificationItem item) async {
-  await initializeSystemNotifications();
+@pragma('vm:entry-point')
+void notificationTapBackground(NotificationResponse response) async {
+  if (response.actionId == 'mark_as_read') {
+    final payload = response.payload;
+    if (payload != null && payload.isNotEmpty) {
+      try {
+        final data = jsonDecode(payload);
+        final id = data['notification_id'] ?? data['id'];
+        if (id != null) {
+          final prefs = await SharedPreferences.getInstance();
+          final readRaw = prefs.getString('app_notifications_read_v1');
+          final Set<String> readIds = <String>{};
+          if (readRaw != null && readRaw.isNotEmpty) {
+            final decoded = jsonDecode(readRaw);
+            if (decoded is List) {
+              readIds.addAll(decoded.map((e) => e.toString()));
+            }
+          }
+          readIds.add(id.toString());
+          await prefs.setString('app_notifications_read_v1', jsonEncode(readIds.toList()));
+        }
+      } catch (e) {
+        if (kDebugMode) debugPrint('Error in notificationTapBackground markAsRead: $e');
+      }
+    }
+  }
+}
 
-  if (Platform.isWindows) {
-    final notification = LocalNotification(
-      title: item.title,
-      body: item.body,
-    );
+  Future<void> _showSystemNotification(AppNotificationItem item) async {
+    await initializeSystemNotifications();
 
-    notification.onClick = () {
-      onNotificationTap?.call(
-        jsonEncode(item.payload ?? {'source': item.source}),
+    final payloadMap = Map<String, dynamic>.from(item.payload ?? <String, dynamic>{});
+    payloadMap['notification_id'] = item.id;
+    payloadMap['id'] = item.id;
+    if (item.source != null) {
+      payloadMap['source'] = item.source;
+    }
+    final jsonPayload = jsonEncode(payloadMap);
+
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      final notification = LocalNotification(
+        title: item.title,
+        body: item.body,
+        actions: [
+          LocalNotificationAction(text: 'Mark as Read'),
+        ],
       );
-    };
 
-    await notification.show();
-    return;
-  }
+      notification.onClick = () {
+        onNotificationTap?.call(jsonPayload);
+      };
 
-  const androidDetails = AndroidNotificationDetails(
-    'e_akshar_activity',
-    'e-Akshar Activity',
-    channelDescription:
-        'Voucher, ledger, and business activity notifications.',
-    importance: Importance.high,
-    priority: Priority.high,
-    playSound: true,
-  );
+      notification.onClickAction = (actionIndex) {
+        if (actionIndex == 0) {
+          markAsRead(item.id);
+        }
+      };
 
-  const details = NotificationDetails(
-    android: androidDetails,
-  );
+      await notification.show();
+      return;
+    }
 
-  await _plugin.show(
-    item.id.hashCode,
-    item.title,
-    item.body,
-    details,
-    payload: jsonEncode(
-      item.payload ?? {'source': item.source},
-    ),
-  );
-}
-Future<void> initializeSystemNotifications() async {
-  if (_isSystemReady) return;
-
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    await localNotifier.setup(
-      appName: 'e-Akshar',
-      shortcutPolicy: ShortcutPolicy.requireCreate,
+    const androidDetails = AndroidNotificationDetails(
+      'e_akshar_activity',
+      'e-Akshar Activity',
+      channelDescription:
+          'Voucher, ledger, and business activity notifications.',
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      actions: <AndroidNotificationAction>[
+        AndroidNotificationAction(
+          'mark_as_read',
+          'Mark as Read',
+          cancelNotification: true,
+        ),
+      ],
     );
-    _isSystemReady = true;
-    return;
+
+    const details = NotificationDetails(
+      android: androidDetails,
+    );
+
+    await _plugin.show(
+      item.id.hashCode,
+      item.title,
+      item.body,
+      details,
+      payload: jsonPayload,
+    );
   }
 
-  const androidSettings =
-      AndroidInitializationSettings('@mipmap/launcher_icon');
+  Future<void> initializeSystemNotifications() async {
+    if (_isSystemReady) return;
 
-  const initSettings = InitializationSettings(
-    android: androidSettings,
-  );
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      await localNotifier.setup(
+        appName: 'e-Akshar',
+        shortcutPolicy: ShortcutPolicy.requireCreate,
+      );
+      _isSystemReady = true;
+      return;
+    }
 
-  await _plugin.initialize(
-    initSettings,
-    onDidReceiveNotificationResponse: (response) {
-      onNotificationTap?.call(response.payload);
-    },
-  );
+    const androidSettings =
+        AndroidInitializationSettings('@mipmap/launcher_icon');
 
-  final androidImplementation =
-      _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+    const initSettings = InitializationSettings(
+      android: androidSettings,
+    );
 
-  await androidImplementation?.createNotificationChannel(_channel);
-  await androidImplementation?.createNotificationChannel(_updateChannel);
+    await _plugin.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: (response) {
+        if (response.actionId == 'mark_as_read') {
+          final payload = response.payload;
+          if (payload != null && payload.isNotEmpty) {
+            try {
+              final data = jsonDecode(payload);
+              final id = data['notification_id'] ?? data['id'];
+              if (id != null) {
+                markAsRead(id.toString());
+              }
+            } catch (e) {
+              if (kDebugMode) debugPrint('Error marking notification as read from response: $e');
+            }
+          }
+        } else {
+          onNotificationTap?.call(response.payload);
+        }
+      },
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
+    );
 
-  _isSystemReady = true;
-}
+    final androidImplementation =
+        _plugin.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+
+    await androidImplementation?.createNotificationChannel(_channel);
+    await androidImplementation?.createNotificationChannel(_updateChannel);
+
+    _isSystemReady = true;
+  }
 
   int _lastNotifiedPercent = -1;
 

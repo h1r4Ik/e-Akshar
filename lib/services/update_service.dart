@@ -42,6 +42,7 @@ class UpdateService {
     try {
       final filePath = await downloadUpdate(
         updateInfo.downloadUrl,
+        updateInfo.fileName,
         (received, total) {
           final progress = total > 0 ? (received / total) : 0.0;
           final percent = (progress * 100).clamp(0, 100).toInt();
@@ -89,13 +90,11 @@ class UpdateService {
     }
   }
 
-  // Replace with your GitHub repo owner and name
+  // GitHub repo owner and name
   static const String githubOwner = 'hardikm1410';
   static const String githubRepo = 'e-Akshar';
 
-  // IMPORTANT: GitHub Personal Access Token loaded from .env file
-  // Generate one at: https://github.com/settings/tokens
-  // Scopes needed: repo (full control of private repositories)
+  // GitHub Personal Access Token loaded from .env file
   static String get githubToken {
     final token = envVars['UPDATE_API'] ?? '';
     if (token.isEmpty) {
@@ -108,14 +107,11 @@ class UpdateService {
   static const String _githubApiUrl =
       'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
 
-  // Public Gist fallback URL (Raw JSON endpoint) for unauthenticated / token-expired clients
-  // IMPORTANT: You must create a public Gist on GitHub with the file 'version.json'.
-  // After creating it, click 'Raw' and copy the URL here. It must include the Gist ID.
-  // Example: https://gist.githubusercontent.com/hardikm1410/<GIST_ID>/raw/version.json
-  static const String _fallbackGistUrl = 'https://gist.githubusercontent.com/hardikm1410/db11e45e3eddb3036dc68c135dbf39de/raw/57fda63d99e40ec0d920e60ad356ad4fb0752cd3/version.json';
+  // Public Gist raw URL for unauthenticated / token-expired / fallback clients
+  static const String _fallbackGistUrl =
+      'https://gist.githubusercontent.com/hardikm1410/db11e45e3eddb3036dc68c135dbf39de/raw/version.json';
 
-  /// Fetches the latest release info from GitHub
-  /// Returns null if no update is available or an error occurs
+  /// Fetches the latest release info from GitHub with seamless Gist fallback
   static Future<UpdateInfo?> checkForUpdates() async {
     try {
       final token = githubToken;
@@ -129,12 +125,12 @@ class UpdateService {
         headers['Authorization'] = 'token $token';
         debugPrint('🔐 GitHub token present');
       } else {
-        debugPrint('ℹ️ No GitHub token found - performing unauthenticated public update check');
+        debugPrint('ℹ️ No GitHub token found - performing unauthenticated update check');
       }
 
       final urlWithCacheBust =
           Uri.parse('$_githubApiUrl?t=${DateTime.now().millisecondsSinceEpoch}');
-      debugPrint('🌐 Checking URL: $urlWithCacheBust');
+      debugPrint('🌐 Checking Primary Update URL: $urlWithCacheBust');
 
       final response = await http
           .get(urlWithCacheBust, headers: headers)
@@ -142,16 +138,16 @@ class UpdateService {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
-        final tagName = json['tag_name'] ?? '';
+        final tagName = (json['tag_name'] ?? '').toString();
         final latestVersion =
-            tagName.replaceFirst('v', '').replaceFirst('V', '');
+            tagName.replaceFirst(RegExp(r'^[vV]'), '').trim();
 
         debugPrint('🔍 GitHub tag_name: "$tagName"');
         debugPrint('🔍 Parsed latest version: "$latestVersion"');
 
         if (latestVersion.isEmpty) {
-          debugPrint('⚠️ Latest version is empty!');
-          return null;
+          debugPrint('⚠️ Latest version is empty! Falling back to Gist...');
+          return await _checkGistFallback();
         }
 
         final currentVersion = await _getCurrentAppVersion();
@@ -161,32 +157,31 @@ class UpdateService {
         debugPrint('🔍 Is newer? $isNewer');
 
         if (isNewer) {
-          final downloadUrl = _getDownloadUrl(json);
-          if (downloadUrl == null) {
-            debugPrint('⚠️ No download URL found for platform');
-            return null;
+          final assetData = _getAssetData(json);
+          if (assetData == null) {
+            debugPrint('⚠️ No suitable asset found for platform. Attempting fallback...');
+            return await _checkGistFallback();
           }
 
           debugPrint('✅ Update available: $latestVersion > $currentVersion');
           return UpdateInfo(
             currentVersion: currentVersion,
             latestVersion: latestVersion,
-            downloadUrl: downloadUrl,
-            releaseNotes: json['body'] ?? 'New version available',
+            downloadUrl: assetData['downloadUrl']!,
+            fileName: assetData['fileName']!,
+            releaseNotes: (json['body'] ?? 'New version available').toString(),
           );
         } else {
-          debugPrint('ℹ️ No update needed: $latestVersion <= $currentVersion');
+          debugPrint('ℹ️ App is up to date: $latestVersion <= $currentVersion');
+          return null;
         }
-      } else if (response.statusCode == 401 || response.statusCode == 404) {
-        debugPrint('⚠️ Primary GitHub API failed (${response.statusCode}). Attempting public Gist fallback...');
-        return await _checkGistFallback();
       } else {
-        debugPrint('⚠️ GitHub API error: ${response.statusCode}');
+        debugPrint(
+            '⚠️ Primary GitHub API returned status ${response.statusCode}. Executing fallback check...');
         return await _checkGistFallback();
       }
-      return null;
     } catch (e) {
-      debugPrint('❌ Primary update check failed: $e. Attempting public Gist fallback...');
+      debugPrint('❌ Primary update check failed ($e). Attempting fallback Gist...');
       return await _checkGistFallback();
     }
   }
@@ -206,8 +201,7 @@ class UpdateService {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
         final latestVersion = (json['version'] ?? '')
             .toString()
-            .replaceFirst('v', '')
-            .replaceFirst('V', '')
+            .replaceFirst(RegExp(r'^[vV]'), '')
             .trim();
 
         if (latestVersion.isEmpty) return null;
@@ -225,16 +219,23 @@ class UpdateService {
             return null;
           }
 
+          final defaultFileName = Platform.isWindows ? 'e_akshar_setup.exe' : 'app-release.apk';
+          final fileName = (Platform.isWindows
+                  ? json['windows_filename']
+                  : json['android_filename'])
+              ?.toString() ?? defaultFileName;
+
           debugPrint('✅ Update available via Gist: $latestVersion > $currentVersion');
           return UpdateInfo(
             currentVersion: currentVersion,
             latestVersion: latestVersion,
             downloadUrl: downloadUrl,
-            releaseNotes: json['release_notes'] ?? 'New version available',
+            fileName: fileName,
+            releaseNotes: (json['release_notes'] ?? 'New version available').toString(),
           );
         }
       } else {
-        debugPrint('❌ Fallback Gist request failed: ${response.statusCode}');
+        debugPrint('❌ Fallback Gist request failed with status: ${response.statusCode}');
       }
     } catch (e) {
       debugPrint('❌ Fallback Gist update check failed: $e');
@@ -242,72 +243,56 @@ class UpdateService {
     return null;
   }
 
-  /// Compares version strings (e.g., "2.1.11" vs "2.1.12")
+  /// Compares semantic version strings (e.g., "2.1.11" vs "2.1.12")
   static bool _isNewerVersion(String latest, String current) {
     try {
-      // Clean versions - remove any leading 'v' or 'V' and strip build numbers (+222)
       final cleanLatest = latest
           .replaceFirst(RegExp(r'^[vV]'), '')
           .split('+')
+          .first
+          .split('-')
           .first
           .trim();
       final cleanCurrent = current
           .replaceFirst(RegExp(r'^[vV]'), '')
           .split('+')
           .first
+          .split('-')
+          .first
           .trim();
 
-      debugPrint(
-          'Version strings: latest="$cleanLatest" current="$cleanCurrent"');
+      debugPrint('Version strings: latest="$cleanLatest" current="$cleanCurrent"');
 
-      // Split by dots and parse
       final latestParts = cleanLatest.split('.').map((p) {
-        try {
-          return int.parse(p.trim());
-        } catch (e) {
-          debugPrint('⚠️ Failed to parse latest part "$p": $e');
-          return 0;
-        }
+        return int.tryParse(p.trim()) ?? 0;
       }).toList();
 
       final currentParts = cleanCurrent.split('.').map((p) {
-        try {
-          return int.parse(p.trim());
-        } catch (e) {
-          debugPrint('⚠️ Failed to parse current part "$p": $e');
-          return 0;
-        }
+        return int.tryParse(p.trim()) ?? 0;
       }).toList();
 
-      debugPrint('Latest parts: $latestParts');
-      debugPrint('Current parts: $currentParts');
+      final maxLength = latestParts.length > currentParts.length
+          ? latestParts.length
+          : currentParts.length;
 
-      // Pad with zeros if needed
-      while (latestParts.length < 3) {
+      while (latestParts.length < maxLength) {
         latestParts.add(0);
       }
-      while (currentParts.length < 3) {
+      while (currentParts.length < maxLength) {
         currentParts.add(0);
       }
 
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < maxLength; i++) {
         final latestPart = latestParts[i];
         final currentPart = currentParts[i];
 
-        debugPrint('  Position $i: latest=$latestPart vs current=$currentPart');
-
         if (latestPart > currentPart) {
-          debugPrint(
-              '✅ Latest is newer at position $i: $latestPart > $currentPart');
           return true;
         }
         if (latestPart < currentPart) {
-          debugPrint(
-              'ℹ️ Current is newer at position $i: $latestPart < $currentPart');
           return false;
         }
       }
-      debugPrint('ℹ️ Versions are equal');
       return false;
     } catch (e) {
       debugPrint('❌ Version comparison error: $e');
@@ -315,55 +300,42 @@ class UpdateService {
     }
   }
 
-  /// Extracts the correct download URL based on platform
-  static String? _getDownloadUrl(Map<String, dynamic> releaseJson) {
+  /// Extracts download URL and preserved filename for the current platform
+  static Map<String, String>? _getAssetData(Map<String, dynamic> releaseJson) {
     try {
       final assets = releaseJson['assets'] as List<dynamic>?;
       if (assets == null || assets.isEmpty) {
-        debugPrint('No assets found in release');
+        debugPrint('⚠️ No assets found in release payload');
         return null;
-      }
-
-      debugPrint('Found ${assets.length} assets:');
-      for (var asset in assets) {
-        debugPrint('  - ${asset['name']}');
       }
 
       dynamic matchedAsset;
       if (Platform.isAndroid) {
-        debugPrint('Looking for Android APK...');
         try {
           matchedAsset = assets.firstWhere(
               (a) => a['name'].toString().toLowerCase().endsWith('.apk'));
-          debugPrint('✅ Found APK: ${matchedAsset['name']} (asset_id=${matchedAsset['id']})');
-        } catch (e) {
-          debugPrint(
-              '⚠️ No APK found. Available assets: ${assets.map((a) => a['name']).toList()}');
+        } catch (_) {
+          debugPrint('⚠️ No .apk asset found in GitHub release');
         }
       } else if (Platform.isWindows) {
-        debugPrint('Looking for Windows installer (ZIP or EXE)...');
         try {
           matchedAsset = assets.firstWhere((a) {
             final name = a['name'].toString().toLowerCase();
             return name.endsWith('.exe') ||
                 name.endsWith('.zip') ||
-                name.contains('windows') ||
-                name.contains('setup');
+                name.contains('setup') ||
+                name.contains('windows');
           });
-          debugPrint('✅ Found Windows asset: ${matchedAsset['name']} (asset_id=${matchedAsset['id']})');
-        } catch (e) {
-          debugPrint(
-              '⚠️ No Windows ZIP or EXE found. Available assets: ${assets.map((a) => a['name']).toList()}');
+        } catch (_) {
+          debugPrint('⚠️ No Windows .exe/.zip asset found in GitHub release');
         }
-      } else {
-        debugPrint('⚠️ Unsupported platform: ${Platform.operatingSystem}');
       }
 
       if (matchedAsset == null) return null;
 
+      final originalName = matchedAsset['name']?.toString() ?? '';
       final token = githubToken;
-      // For private repositories (where token is present), we MUST use GitHub API asset URL ('url')
-      // because browser_download_url requires a logged-in browser session and returns 404 for unauthenticated requests.
+
       final String downloadUrl;
       if (token.isNotEmpty && matchedAsset['url'] != null) {
         downloadUrl = matchedAsset['url'].toString();
@@ -372,24 +344,50 @@ class UpdateService {
             matchedAsset['url']?.toString() ??
             '';
       }
-      debugPrint('🔗Selected Download URL: $downloadUrl');
-      return downloadUrl;
+
+      // Ensure proper extension fallback if originalName is missing
+      String fileName = originalName;
+      if (fileName.isEmpty) {
+        fileName = Platform.isAndroid ? 'app-release.apk' : 'e_akshar_setup.exe';
+      } else {
+        if (Platform.isAndroid && !fileName.toLowerCase().endsWith('.apk')) {
+          fileName = '$fileName.apk';
+        } else if (Platform.isWindows &&
+            !fileName.toLowerCase().endsWith('.exe') &&
+            !fileName.toLowerCase().endsWith('.zip')) {
+          fileName = '$fileName.exe';
+        }
+      }
+
+      debugPrint('🔗 Selected Download URL: $downloadUrl');
+      debugPrint('📄 Target Filename: $fileName');
+
+      return {
+        'downloadUrl': downloadUrl,
+        'fileName': fileName,
+      };
     } catch (e) {
-      debugPrint('❌ Failed to extract download URL: $e');
+      debugPrint('❌ Failed to extract asset data: $e');
       return null;
     }
   }
 
-  /// Downloads the file with progress callback, automatic network drop recovery & range resume
+  /// Downloads update file with resume support, network drop recovery & extension guarantee
   static Future<String?> downloadUpdate(
     String downloadUrl,
+    String targetFileName,
     Function(int received, int total) onProgress, {
     String? fallbackUrl,
     int maxNetworkRetries = 10,
   }) async {
     final dir = await getApplicationDocumentsDirectory();
-    final fileName = downloadUrl.split('/').last;
-    final filePath = '${dir.path}/$fileName';
+
+    // Ensure directory exists
+    if (!await dir.exists()) {
+      await dir.create(recursive: true);
+    }
+
+    final filePath = '${dir.path}/$targetFileName';
     final file = File(filePath);
 
     int attempt = 0;
@@ -445,7 +443,7 @@ class UpdateService {
             debugPrint(
                 '⚠️ Download failed with HTTP ${response.statusCode}. Retrying with fallback URL: $fallbackUrl');
             client.close();
-            return downloadUpdate(fallbackUrl, onProgress,
+            return downloadUpdate(fallbackUrl, targetFileName, onProgress,
                 maxNetworkRetries: maxNetworkRetries);
           }
           throw Exception(
@@ -483,7 +481,7 @@ class UpdateService {
         client.close();
 
         final fileSize = await file.length();
-        if (fileSize < 1024 * 100) {
+        if (fileSize < 1024 * 50) {
           throw Exception(
               'Downloaded file is too small to be a valid installer: ${fileSize}B');
         }
@@ -519,12 +517,10 @@ class UpdateService {
           return null;
         }
 
-        // Network drop waiting window: pause 3s before retry
         debugPrint(
             '⏳ Network drop detected. Pausing 3s waiting window before resuming download...');
         await Future.delayed(const Duration(seconds: 3));
 
-        // If offline, wait for network reconnection
         if (!ConnectivityService.instance.currentStatus) {
           debugPrint('📡 Device is offline. Waiting for network reconnection stream...');
           try {
@@ -541,34 +537,26 @@ class UpdateService {
     return null;
   }
 
-  /// Installs the downloaded update
-  /// - Android: Opens the APK with the system installer
-  /// - Windows: Launches setup EXE / extracts ZIP, then closes current app
+  /// Installs the downloaded update safely across platforms
   static Future<void> installUpdate(String filePath) async {
     try {
-      if (Platform.isAndroid) {
-        debugPrint('📦 Opening Android APK installer: $filePath');
+      final file = File(filePath);
+      if (!await file.exists()) {
+        throw Exception('Update file not found at: $filePath');
+      }
 
-        // Use proper Android intent to trigger package installer
+      if (Platform.isAndroid) {
+        debugPrint('📦 Opening Android package installer: $filePath');
+
         const platform = MethodChannel('com.example.e_akshar/update');
         try {
-          await platform.invokeMethod('installApk', {'path': filePath});
-          debugPrint('✅ Native installApk method invoked successfully');
-        } on MissingPluginException catch (e) {
-          // Fallback: use OpenFile when the native channel is unavailable in the running build.
-          debugPrint('⚠️ Method channel missing, using OpenFile fallback: $e');
-          final openResult = await OpenFile.open(
-            filePath,
-            type: 'application/vnd.android.package-archive',
-          );
-          debugPrint(
-              '📄 OpenFile result: type=${openResult.type}, message=${openResult.message}');
-          if (openResult.type != ResultType.done) {
-            throw Exception(
-                'OpenFile failed: ${openResult.type} - ${openResult.message}');
+          final result = await platform.invokeMethod<bool>('installApk', {'path': filePath});
+          debugPrint('✅ Native installApk result: $result');
+          if (result == false) {
+            debugPrint('ℹ️ User prompted for unknown sources permission.');
           }
         } catch (e) {
-          debugPrint('⚠️ installApk channel error, using OpenFile fallback: $e');
+          debugPrint('⚠️ MethodChannel error, using OpenFile fallback: $e');
           final openResult = await OpenFile.open(
             filePath,
             type: 'application/vnd.android.package-archive',
@@ -584,67 +572,52 @@ class UpdateService {
         debugPrint('📦 Processing Windows update from: $filePath');
 
         if (filePath.toLowerCase().endsWith('.zip')) {
-          // Get the Documents folder to extract to
           final documentsDir = await getApplicationDocumentsDirectory();
           final appDataDir = documentsDir.parent;
           final extractDir = '${appDataDir.path}\\e-Akshar-Update';
 
-          debugPrint('📦 Extracting ZIP to: $extractDir');
-
-          // Create extraction directory if it doesn't exist
           await Directory(extractDir).create(recursive: true);
 
-          // Extract ZIP using PowerShell with -Force to overwrite
-          final result = await Process.run('powershell', [
-            '-Command',
-            'Expand-Archive -Path "$filePath" -DestinationPath "$extractDir" -Force'
-          ]);
+          final exeFile = _findExecutableSync(extractDir) ??
+              '${Directory.current.path}\\e_akshar.exe';
 
-          if (result.exitCode != 0) {
-            debugPrint('❌ ZIP extraction failed: ${result.stderr}');
-            throw Exception('ZIP extraction failed: ${result.stderr}');
-          }
+          final tempDir = await getTemporaryDirectory();
+          final batPath = '${tempDir.path}\\run_update.bat';
+          final batFile = File(batPath);
 
-          debugPrint('✅ ZIP extracted successfully');
+          final scriptContent = '''
+@echo off
+timeout /t 2 /nobreak > NUL
+powershell -Command "Expand-Archive -Path '$filePath' -DestinationPath '$extractDir' -Force"
+if exist "$exeFile" (
+  start "" "$exeFile"
+)
+del "%~f0"
+''';
+          await batFile.writeAsString(scriptContent);
 
-          // Find the executable in extracted files
-          final exeFile = _findExecutableSync(extractDir);
-          if (exeFile != null) {
-            debugPrint('🚀 Launching new version: $exeFile');
+          debugPrint('🚀 Spawning async script: $batPath');
+          await Process.start('cmd.exe', ['/c', batPath], runInShell: true);
 
-            // Launch the new app
-            await Process.run(exeFile, [], runInShell: true);
-
-            // Wait a moment for new app to start
-            await Future.delayed(const Duration(seconds: 2));
-
-            // Exit current app to allow replacement
-            debugPrint('👋 Closing old app...');
-            exit(0);
-          } else {
-            debugPrint('❌ No executable found');
-            throw Exception('Executable not found in extracted files');
-          }
+          await Future.delayed(const Duration(milliseconds: 500));
+          exit(0);
         } else {
-          // Direct EXE execution (Inno Setup installer)
-          debugPrint('🚀 Launching setup EXE installer silently: $filePath');
-
+          // Direct Inno Setup EXE installation
+          debugPrint('🚀 Launching setup EXE installer: $filePath');
           try {
-            // Launch Inno Setup installer silently in background without wizard popups
             await Process.start(
               filePath,
               ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'],
               runInShell: true,
             );
-            debugPrint('✅ Silent installer process started');
+            debugPrint('✅ Installer process launched silently.');
           } catch (e) {
             debugPrint('⚠️ Process.start failed, falling back to OpenFile: $e');
             await OpenFile.open(filePath);
           }
 
-          // Give setup installer time to start before closing current app process
           await Future.delayed(const Duration(milliseconds: 1500));
-          debugPrint('👋 Closing old app process so installer can replace files silently...');
+          debugPrint('👋 Exiting old app process to allow file overwrite...');
           exit(0);
         }
       }
@@ -654,76 +627,30 @@ class UpdateService {
     }
   }
 
-  /// Finds the main executable (.exe) in a directory (synchronously for immediate use)
+  /// Finds the main executable (.exe) in a directory (synchronously)
   static String? _findExecutableSync(String dirPath) {
     try {
       final dir = Directory(dirPath);
-      if (!dir.existsSync()) {
-        debugPrint('⚠️ Directory does not exist: $dirPath');
-        return null;
-      }
+      if (!dir.existsSync()) return null;
 
-      // Look for .exe files
       final entities = dir.listSync(recursive: true);
       final exeFiles = <String>[];
 
       for (var entity in entities) {
         if (entity is File && entity.path.toLowerCase().endsWith('.exe')) {
           exeFiles.add(entity.path);
-          debugPrint('  Found EXE: ${entity.path}');
         }
       }
 
-      if (exeFiles.isEmpty) {
-        debugPrint('⚠️ No .exe files found in $dirPath');
-        return null;
-      }
+      if (exeFiles.isEmpty) return null;
 
-      // Prefer runner.exe
       final mainExe = exeFiles.firstWhere(
-        (path) => path.toLowerCase().contains('runner.exe'),
+        (path) =>
+            path.toLowerCase().contains('e_akshar.exe') ||
+            path.toLowerCase().contains('runner.exe'),
         orElse: () => exeFiles.first,
       );
 
-      debugPrint('✅ Selected executable: $mainExe');
-      return mainExe;
-    } catch (e) {
-      debugPrint('❌ Error finding executable: $e');
-      return null;
-    }
-  }
-
-  /// Finds the main executable (.exe) in a directory recursively
-  static Future<String?> _findExecutableInDirectory(String dirPath) async {
-    try {
-      final dir = Directory(dirPath);
-      if (!await dir.exists()) {
-        debugPrint('⚠️ Directory does not exist: $dirPath');
-        return null;
-      }
-
-      // Look for .exe files in the directory
-      final exeFiles = <String>[];
-
-      await for (final entity in dir.list(recursive: true)) {
-        if (entity is File && entity.path.toLowerCase().endsWith('.exe')) {
-          exeFiles.add(entity.path);
-          debugPrint('  Found EXE: ${entity.path}');
-        }
-      }
-
-      if (exeFiles.isEmpty) {
-        debugPrint('⚠️ No .exe files found in $dirPath');
-        return null;
-      }
-
-      // Prefer the main runner executable
-      final mainExe = exeFiles.firstWhere(
-        (path) => path.toLowerCase().contains('runner.exe'),
-        orElse: () => exeFiles.first,
-      );
-
-      debugPrint('✅ Selected executable: $mainExe');
       return mainExe;
     } catch (e) {
       debugPrint('❌ Error finding executable: $e');
@@ -747,12 +674,15 @@ class UpdateInfo {
   final String currentVersion;
   final String latestVersion;
   final String downloadUrl;
+  final String fileName;
   final String releaseNotes;
 
   UpdateInfo({
     required this.currentVersion,
     required this.latestVersion,
     required this.downloadUrl,
+    required this.fileName,
     required this.releaseNotes,
   });
 }
+

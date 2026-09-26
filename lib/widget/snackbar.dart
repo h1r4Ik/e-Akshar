@@ -14,6 +14,7 @@ class CustomSnackBar {
     VoidCallback? action,
     Color? foreground,
     Color? backgroundColor,
+    bool showProgressBar = false,
   }) {
     final overlay = Overlay.of(context);
     late OverlayEntry overlayEntry;
@@ -28,6 +29,7 @@ class CustomSnackBar {
         action: action,
         foreground: foreground,
         backgroundColor: backgroundColor,
+        showProgressBar: showProgressBar,
         onDismiss: () {
           overlayEntry.remove();
         },
@@ -62,6 +64,7 @@ class _AnimatedSnackBar extends StatefulWidget {
   final VoidCallback? action;
   final Color? foreground;
   final Color? backgroundColor;
+  final bool showProgressBar;
   final VoidCallback onDismiss;
 
   const _AnimatedSnackBar({
@@ -73,6 +76,7 @@ class _AnimatedSnackBar extends StatefulWidget {
     this.action,
     this.foreground,
     this.backgroundColor,
+    this.showProgressBar = false,
     required this.onDismiss,
   });
 
@@ -83,7 +87,7 @@ class _AnimatedSnackBar extends StatefulWidget {
 class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
     with TickerProviderStateMixin {
   late AnimationController _controller;
-  late AnimationController _progressController;
+  AnimationController? _progressController;
   late Animation<Offset> _slideAnimation;
   late Animation<double> _fadeAnimation;
 
@@ -95,10 +99,13 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
       vsync: this,
     );
 
-    _progressController = AnimationController(
-      duration: widget.duration,
-      vsync: this,
-    );
+    if (widget.showProgressBar) {
+      _progressController = AnimationController(
+        duration: widget.duration,
+        vsync: this,
+      );
+      _progressController!.forward();
+    }
 
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, -1),
@@ -117,7 +124,6 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
     ));
 
     _controller.forward();
-    _progressController.forward();
 
     // Auto dismiss animation
     Future.delayed(widget.duration - const Duration(milliseconds: 400), () {
@@ -132,7 +138,7 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
   @override
   void dispose() {
     _controller.dispose();
-    _progressController.dispose();
+    _progressController?.dispose();
     super.dispose();
   }
 
@@ -259,35 +265,35 @@ class _AnimatedSnackBarState extends State<_AnimatedSnackBar>
                           ],
                         ),
                       ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: AnimatedBuilder(
-                          animation: _progressController,
-                          builder: (context, child) {
-                            return FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor: _progressController.value,
-                              child: Container(
-                                height: 2,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(1),
-                                  gradient: LinearGradient(
-                                    begin: Alignment.centerLeft,
-                                    end: Alignment.centerRight,
-                                    colors: [
-                                      Theme.of(context).primaryColor,
-                                      Theme.of(context).colorScheme.secondary,
-                                    ],
+                      if (widget.showProgressBar && _progressController != null)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: AnimatedBuilder(
+                            animation: _progressController!,
+                            builder: (context, child) {
+                              return FractionallySizedBox(
+                                alignment: Alignment.centerLeft,
+                                widthFactor: _progressController!.value,
+                                child: Container(
+                                  height: 2,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(1),
+                                    gradient: LinearGradient(
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
+                                      colors: [
+                                        Theme.of(context).primaryColor,
+                                        Theme.of(context).colorScheme.secondary,
+                                      ],
+                                    ),
                                   ),
                                 ),
-
-                              ),
-                            );
-                          },
+                              );
+                            },
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
