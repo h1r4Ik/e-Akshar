@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:e_akshar/services/biometric_helper.dart';
+import 'package:local_auth_android/local_auth_android.dart';
+import 'package:local_auth_darwin/local_auth_darwin.dart';
 
 class PasskeyLock extends StatefulWidget {
   final VoidCallback onUnlock;
@@ -29,11 +31,13 @@ class _PasskeyLockState extends State<PasskeyLock> {
   Timer? _focusTimer;
   Timer? _errorTimer;
   bool _isDisposed = false;
+  int _passkeyLength = 4;
 
   @override
   void initState() {
     super.initState();
     _passkeyController.addListener(_onPasskeyChanged);
+    _initPasskeyLength();
 
     _checkBiometricAvailability().then((_) {
       if (mounted) {
@@ -42,6 +46,16 @@ class _PasskeyLockState extends State<PasskeyLock> {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusPasskeyField());
+  }
+
+  Future<void> _initPasskeyLength() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedPasskey = prefs.getString('appPasskey') ?? '';
+    if (mounted && savedPasskey.isNotEmpty) {
+      setState(() {
+        _passkeyLength = savedPasskey.length;
+      });
+    }
   }
 
  void _focusPasskeyField() {
@@ -170,8 +184,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
   Widget _buildDotInput() {
     final text = _passkeyController.text;
 
-    // Estimate length: if you want fixed 4‑digit PIN, use 4
-    final int length = 4; // or 6, or text.length + 1 if variable
+    final int length = _passkeyLength;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -225,9 +238,18 @@ class _PasskeyLockState extends State<PasskeyLock> {
     try {
       final bool didAuthenticate = await _localAuth.authenticate(
         localizedReason: 'Unlock e-Akshar',
+        authMessages: const <AuthMessages>[
+          AndroidAuthMessages(
+            signInTitle: 'Unlock e-Akshar',
+            cancelButton: 'Use Passkey',
+          ),
+          IOSAuthMessages(
+            cancelButton: 'Use Passkey',
+          ),
+        ],
         options: const AuthenticationOptions(
           stickyAuth: true,
-          biometricOnly: false,
+          biometricOnly: true,
           useErrorDialogs: true,
         ),
       );
@@ -296,7 +318,16 @@ class _PasskeyLockState extends State<PasskeyLock> {
     final text = _passkeyController.text;
     debugPrint('Passkey changed: $text');
 
-    if (text.isEmpty) return;
+    if (_errorMessage.isNotEmpty) {
+      setState(() {
+        _errorMessage = '';
+      });
+    }
+
+    if (text.isEmpty) {
+      setState(() {});
+      return;
+    }
 
     try {
       final prefs = await SharedPreferences.getInstance();

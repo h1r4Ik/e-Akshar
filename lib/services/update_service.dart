@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:open_file/open_file.dart';
@@ -8,7 +9,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:e_akshar/main.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
-import 'package:e_akshar/services/connectivity_service.dart';
 
 class UpdateService {
   // Global download state notifiers
@@ -73,47 +73,49 @@ class UpdateService {
 
     currentUpdateInfo = updateInfo;
 
-    // Check if the file was already downloaded completely
-    final existingPath = await getExistingDownloadedFilePath(updateInfo);
-    if (existingPath != null) {
-      debugPrint('⚡ Update file is already downloaded ($existingPath). Proceeding directly to installation...');
-      downloadedFilePath = existingPath;
-      downloadProgress.value = 1.0;
-      downloadStatus.value = 'Download complete!';
-      isDownloading.value = false;
+    try {
+      // Check if the file was already downloaded completely
+      final existingPath = await getExistingDownloadedFilePath(updateInfo);
+      if (existingPath != null) {
+        debugPrint('⚡ Update file is already downloaded ($existingPath). Proceeding directly to installation...');
+        downloadedFilePath = existingPath;
+        downloadProgress.value = 1.0;
+        downloadStatus.value = 'Download complete!';
+        isDownloading.value = false;
 
-      // Show completed notification
-      await AppNotificationService.instance.showUpdateCompletedNotification(
+        // Show completed notification
+        await AppNotificationService.instance.showUpdateCompletedNotification(
+          version: updateInfo.latestVersion,
+          filePath: existingPath,
+        );
+
+        // Trigger installation immediately
+        await installUpdate(existingPath);
+        return;
+      }
+
+      isDownloading.value = true;
+      downloadProgress.value = 0.0;
+      downloadStatus.value = 'Starting download...';
+      _lastReportedPercent = -1;
+
+      // Trigger initial notification
+      await AppNotificationService.instance.showUpdateProgressNotification(
+        percent: 0,
         version: updateInfo.latestVersion,
-        filePath: existingPath,
       );
 
-      // Trigger installation immediately
-      await installUpdate(existingPath);
-      return;
-    }
-
-    isDownloading.value = true;
-    downloadProgress.value = 0.0;
-    downloadStatus.value = 'Starting download...';
-    _lastReportedPercent = -1;
-
-    // Trigger initial notification
-    await AppNotificationService.instance.showUpdateProgressNotification(
-      percent: 0,
-      version: updateInfo.latestVersion,
-    );
-
-    try {
       final filePath = await downloadUpdate(
         updateInfo.downloadUrl,
         updateInfo.fileName,
         (received, total) {
-          final progress = total > 0 ? (received / total) : 0.0;
+          final progress = total > 0
+              ? (received / total).clamp(0.0, 1.0)
+              : (received / (20 * 1024 * 1024)).clamp(0.01, 0.95);
+
           final percent = (progress * 100).clamp(0, 100).toInt();
 
           downloadProgress.value = progress;
-          downloadStatus.value = 'Downloading update... $percent%';
 
           if (percent != _lastReportedPercent) {
             _lastReportedPercent = percent;
@@ -134,7 +136,6 @@ class UpdateService {
       downloadedFilePath = filePath;
       downloadProgress.value = 1.0;
       downloadStatus.value = 'Download complete!';
-      isDownloading.value = false;
 
       // Show completed system notification
       await AppNotificationService.instance.showUpdateCompletedNotification(
@@ -146,12 +147,13 @@ class UpdateService {
       await installUpdate(filePath);
     } catch (e) {
       debugPrint('Background update download failed: $e');
-      isDownloading.value = false;
       downloadProgress.value = 0.0;
-      downloadStatus.value = 'Download failed';
+      downloadStatus.value = 'Download failed: ${e.toString().split('\n').first}';
       await AppNotificationService.instance.showUpdateFailedNotification(
         version: updateInfo.latestVersion,
       );
+    } finally {
+      isDownloading.value = false;
     }
   }
 
@@ -184,6 +186,7 @@ class UpdateService {
         'Accept': 'application/vnd.github.v3+json',
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache',
+        'User-Agent': 'e-Akshar-App/1.0',
       };
 
       if (token.isNotEmpty) {
@@ -260,6 +263,7 @@ class UpdateService {
       final response = await http.get(url, headers: {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
         'Pragma': 'no-cache',
+        'User-Agent': 'e-Akshar-App/1.0',
       }).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
@@ -443,11 +447,10 @@ class UpdateService {
     String targetFileName,
     Function(int received, int total) onProgress, {
     String? fallbackUrl,
-    int maxNetworkRetries = 10,
+    int maxNetworkRetries = 3,
   }) async {
     final dir = await getApplicationDocumentsDirectory();
 
-    // Ensure directory exists
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -456,7 +459,6 @@ class UpdateService {
     final file = File(filePath);
 
     int attempt = 0;
-    int knownTotalBytes = 0;
 
     while (attempt < maxNetworkRetries) {
       attempt++;
@@ -468,11 +470,15 @@ class UpdateService {
         final request = http.Request('GET', Uri.parse(downloadUrl))
           ..followRedirects = !isApiUrl;
 
+        request.headers['User-Agent'] = 'e-Akshar-App/1.0';
+
         final token = githubToken;
         if (isApiUrl && token.isNotEmpty) {
           request.headers['Authorization'] = 'token $token';
           request.headers['Accept'] = 'application/octet-stream';
           request.headers['X-GitHub-Api-Version'] = '2022-11-28';
+        } else {
+          request.headers['Accept'] = '*/*';
         }
 
         if (existingBytes > 0 && !isApiUrl) {
@@ -482,7 +488,10 @@ class UpdateService {
         }
 
         client = http.Client();
-        var response = await client.send(request);
+        var response = await client.send(request).timeout(
+              const Duration(seconds: 15),
+              onTimeout: () => throw TimeoutException('Connection timeout to $downloadUrl'),
+            );
 
         // Handle redirect manually for API URLs to avoid leaking Authorization header to AWS S3
         if (isApiUrl && response.statusCode >= 300 && response.statusCode < 400) {
@@ -491,12 +500,17 @@ class UpdateService {
             debugPrint('🔄 Manual redirect to S3 URL: $redirectUrl');
             final redirectRequest = http.Request('GET', Uri.parse(redirectUrl))
               ..followRedirects = true;
+            redirectRequest.headers['User-Agent'] = 'e-Akshar-App/1.0';
+            redirectRequest.headers['Accept'] = '*/*';
 
             if (existingBytes > 0) {
               redirectRequest.headers['Range'] = 'bytes=$existingBytes-';
             }
 
-            response = await client.send(redirectRequest);
+            response = await client.send(redirectRequest).timeout(
+                  const Duration(seconds: 15),
+                  onTimeout: () => throw TimeoutException('Connection timeout on redirect S3 URL'),
+                );
           }
         }
 
@@ -521,11 +535,20 @@ class UpdateService {
           throw Exception('Unexpected content type for update file: $contentType');
         }
 
-        final responseLength = response.contentLength ?? 0;
-        if (isPartial) {
-          knownTotalBytes = existingBytes + responseLength;
-        } else {
-          knownTotalBytes = responseLength;
+        int knownTotalBytes = 0;
+        final contentLengthHeader = response.headers['content-length'];
+        if (contentLengthHeader != null) {
+          final parsed = int.tryParse(contentLengthHeader) ?? 0;
+          if (parsed > 0) {
+            knownTotalBytes = isPartial ? existingBytes + parsed : parsed;
+          }
+        }
+        if (knownTotalBytes == 0 && response.headers['content-range'] != null) {
+          final totalStr = response.headers['content-range']!.split('/').last;
+          knownTotalBytes = int.tryParse(totalStr) ?? 0;
+        }
+        if (knownTotalBytes == 0 && response.contentLength != null && response.contentLength! > 0) {
+          knownTotalBytes = isPartial ? existingBytes + response.contentLength! : response.contentLength!;
         }
 
         final startOffset = isPartial ? existingBytes : 0;
@@ -534,9 +557,24 @@ class UpdateService {
         final sink =
             file.openWrite(mode: isPartial ? FileMode.append : FileMode.write);
 
-        await response.stream.listen(
+        final streamWithTimeout = response.stream.timeout(
+          const Duration(seconds: 15),
+          onTimeout: (EventSink<List<int>> s) {
+            s.addError(TimeoutException('Download stream timed out. No data received for 15s.'));
+          },
+        );
+
+        await streamWithTimeout.listen(
           (chunk) {
             currentBytes += chunk.length;
+            final mbReceived = (currentBytes / (1024 * 1024)).toStringAsFixed(1);
+            if (knownTotalBytes > 0) {
+              final mbTotal = (knownTotalBytes / (1024 * 1024)).toStringAsFixed(1);
+              downloadStatus.value = 'Downloading update... $mbReceived MB / $mbTotal MB';
+            } else {
+              downloadStatus.value = 'Downloading update... $mbReceived MB';
+            }
+
             onProgress(currentBytes, knownTotalBytes);
             sink.add(chunk);
           },
@@ -582,21 +620,8 @@ class UpdateService {
           return null;
         }
 
-        debugPrint(
-            '⏳ Network drop detected. Pausing 3s waiting window before resuming download...');
-        await Future.delayed(const Duration(seconds: 3));
-
-        if (!ConnectivityService.instance.currentStatus) {
-          debugPrint('📡 Device is offline. Waiting for network reconnection stream...');
-          try {
-            await ConnectivityService.instance.connectionStream
-                .firstWhere((online) => online)
-                .timeout(const Duration(seconds: 45));
-            debugPrint('📡 Network reconnected! Resuming update download...');
-          } catch (_) {
-            debugPrint('⏰ Timeout waiting for network reconnection.');
-          }
-        }
+        debugPrint('⏳ Download interrupted. Pausing 2s before retry...');
+        await Future.delayed(const Duration(seconds: 2));
       }
     }
     return null;

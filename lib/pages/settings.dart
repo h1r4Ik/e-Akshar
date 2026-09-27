@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:e_akshar/widget/jumping_dots_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -240,7 +241,10 @@ class _SettingsState extends State<SettingsScreen> {
     );
 
     try {
-      final updateInfo = await UpdateService.checkForUpdates();
+      final updateInfo = await UpdateService.checkForUpdates().timeout(
+        const Duration(seconds: 12),
+        onTimeout: () => throw TimeoutException('Update check timed out. Please check connection.'),
+      );
 
       if (!mounted) return;
       Navigator.of(context).pop();
