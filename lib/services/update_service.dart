@@ -20,17 +20,82 @@ class UpdateService {
 
   static int _lastReportedPercent = -1;
 
-  /// Starts downloading the update in the background and displays system status notifications
+  /// Checks if a valid update file for the given UpdateInfo is already downloaded on disk
+  static Future<String?> getExistingDownloadedFilePath(UpdateInfo updateInfo) async {
+    try {
+      if (downloadedFilePath != null && await File(downloadedFilePath!).exists()) {
+        final f = File(downloadedFilePath!);
+        if (await f.length() >= 1024 * 50) {
+          return downloadedFilePath;
+        }
+      }
+
+      final dir = await getApplicationDocumentsDirectory();
+      final filePath = '${dir.path}/${updateInfo.fileName}';
+      final file = File(filePath);
+
+      if (await file.exists()) {
+        final fileSize = await file.length();
+        if (fileSize >= 1024 * 50) {
+          final raf = await file.open(mode: FileMode.read);
+          final signature = await raf.read(4);
+          await raf.close();
+
+          final isZipContainer = signature.length >= 4 &&
+              signature[0] == 0x50 &&
+              signature[1] == 0x4B &&
+              signature[2] == 0x03 &&
+              signature[3] == 0x04;
+
+          final isExeHeader = signature.length >= 2 &&
+              signature[0] == 0x4D &&
+              signature[1] == 0x5A;
+
+          if (isZipContainer || isExeHeader) {
+            debugPrint('✅ Valid existing update file found on disk: $filePath ($fileSize bytes)');
+            downloadedFilePath = filePath;
+            return filePath;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('⚠️ Error checking existing update file: $e');
+    }
+    return null;
+  }
+
+  /// Starts downloading the update in the background or re-uses an existing download
   static Future<void> startUpdateInBackground(UpdateInfo updateInfo) async {
     if (isDownloading.value) {
       debugPrint('Update download is already running in background.');
       return;
     }
 
+    currentUpdateInfo = updateInfo;
+
+    // Check if the file was already downloaded completely
+    final existingPath = await getExistingDownloadedFilePath(updateInfo);
+    if (existingPath != null) {
+      debugPrint('⚡ Update file is already downloaded ($existingPath). Proceeding directly to installation...');
+      downloadedFilePath = existingPath;
+      downloadProgress.value = 1.0;
+      downloadStatus.value = 'Download complete!';
+      isDownloading.value = false;
+
+      // Show completed notification
+      await AppNotificationService.instance.showUpdateCompletedNotification(
+        version: updateInfo.latestVersion,
+        filePath: existingPath,
+      );
+
+      // Trigger installation immediately
+      await installUpdate(existingPath);
+      return;
+    }
+
     isDownloading.value = true;
     downloadProgress.value = 0.0;
     downloadStatus.value = 'Starting download...';
-    currentUpdateInfo = updateInfo;
     _lastReportedPercent = -1;
 
     // Trigger initial notification

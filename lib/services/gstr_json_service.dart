@@ -88,6 +88,13 @@ class GstrJsonService {
       if (parts.length >= 3) {
         int m = int.parse(parts[1]);
         int y = int.parse(parts[2]);
+        if (month > 100) {
+          int q = month - 100;
+          if (q == 1) return y == year && m >= 4 && m <= 6;
+          if (q == 2) return y == year && m >= 7 && m <= 9;
+          if (q == 3) return y == year && m >= 10 && m <= 12;
+          if (q == 4) return y == year && m >= 1 && m <= 3;
+        }
         return m == month && y == year;
       }
     } catch (e) {}

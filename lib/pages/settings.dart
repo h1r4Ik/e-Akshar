@@ -65,14 +65,37 @@ class _SettingsState extends State<SettingsScreen> {
     }
 
     if (!value) {
-      final didAuthenticate = await _biometricHelper.authenticateUser(
-        reason: 'Authenticate to disable app lock',
-      );
+      bool didAuthenticate = false;
+      final canUseBiometric = await _biometricHelper.isBiometricAvailable();
+
+      if (canUseBiometric) {
+        didAuthenticate = await _biometricHelper.authenticateUser(
+          reason: 'Authenticate to disable app lock',
+        );
+      }
 
       if (!didAuthenticate) {
-        if (!mounted) return;
-        // Keep the switch state unchanged when biometric auth is cancelled.
-        return;
+        final prefs = await SharedPreferences.getInstance();
+        final currentStoredPasskey = prefs.getString('appPasskey') ?? '';
+
+        if (currentStoredPasskey.isNotEmpty) {
+          final passkey = await _showPasskeyDialog(
+            title: 'Disable App Lock',
+            hint: 'Enter your current passkey to disable',
+          );
+          if (passkey == null || !mounted) return;
+          if (passkey != currentStoredPasskey) {
+            CustomSnackBar.show(
+              context,
+              message: 'Incorrect passkey.',
+              type: SnackBarType.error,
+            );
+            return;
+          }
+        } else if (canUseBiometric) {
+          if (!mounted) return;
+          return;
+        }
       }
     }
 
@@ -126,55 +149,9 @@ class _SettingsState extends State<SettingsScreen> {
     return result;
   }
 
-  Future<bool> _verifyBiometricBeforePasskeyChange() async {
-    try {
-      final canUseBiometric = await _biometricHelper.isBiometricAvailable();
-      if (!canUseBiometric) {
-        CustomSnackBar.show(
-          context,
-          message: 'Biometric authentication is not available on this device.',
-          type: SnackBarType.warning,
-        );
-        return false;
-      }
-
-      final authenticated = await _biometricHelper.authenticateUser(
-        reason: 'Verify your identity to change your passkey',
-      );
-
-      if (!authenticated) {
-        CustomSnackBar.show(
-          context,
-          message: 'Biometric verification was cancelled.',
-          type: SnackBarType.warning,
-        );
-        return false;
-      }
-
-      return true;
-    } catch (e) {
-      CustomSnackBar.show(
-        context,
-        message: 'Biometric verification failed: $e',
-        type: SnackBarType.error,
-      );
-      return false;
-    }
-  }
-
   Future<void> _changePasskey() async {
     final prefs = await SharedPreferences.getInstance();
     final currentStoredPasskey = prefs.getString('appPasskey') ?? '';
-
-    final biometricVerified = await _verifyBiometricBeforePasskeyChange();
-    if (!biometricVerified || !mounted) return;
-
-    final currentPasskey = await _showPasskeyDialog(
-      title: 'Current passkey',
-      hint: 'Enter your current passkey',
-    );
-
-    if (currentPasskey == null || !mounted) return;
 
     if (currentStoredPasskey.isEmpty) {
       CustomSnackBar.show(
@@ -185,13 +162,30 @@ class _SettingsState extends State<SettingsScreen> {
       return;
     }
 
-    if (currentPasskey.length < 4 || currentPasskey != currentStoredPasskey) {
-      CustomSnackBar.show(
-        context,
-        message: 'Current passkey is incorrect.',
-        type: SnackBarType.error,
+    bool biometricVerified = false;
+    final canUseBiometric = await _biometricHelper.isBiometricAvailable();
+    if (canUseBiometric) {
+      biometricVerified = await _biometricHelper.authenticateUser(
+        reason: 'Verify your identity to change your passkey',
       );
-      return;
+    }
+
+    if (!biometricVerified) {
+      final currentPasskey = await _showPasskeyDialog(
+        title: 'Current passkey',
+        hint: 'Enter your current passkey',
+      );
+
+      if (currentPasskey == null || !mounted) return;
+
+      if (currentPasskey.length < 4 || currentPasskey != currentStoredPasskey) {
+        CustomSnackBar.show(
+          context,
+          message: 'Current passkey is incorrect.',
+          type: SnackBarType.error,
+        );
+        return;
+      }
     }
 
     final newPasskey = await _showPasskeyDialog(

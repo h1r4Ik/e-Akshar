@@ -10,8 +10,37 @@ class UpdateDialog extends StatefulWidget {
 }
 
 class _UpdateDialogState extends State<UpdateDialog> {
+  bool _isAlreadyDownloaded = false;
+  String? _existingFilePath;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkExistingDownload();
+  }
+
+  Future<void> _checkExistingDownload() async {
+    final path = await UpdateService.getExistingDownloadedFilePath(widget.updateInfo);
+    if (mounted && path != null) {
+      setState(() {
+        _isAlreadyDownloaded = true;
+        _existingFilePath = path;
+      });
+    }
+  }
+
   void _handleUpdate() {
     UpdateService.startUpdateInBackground(widget.updateInfo);
+  }
+
+  Future<void> _handleInstall() async {
+    final path = _existingFilePath ??
+        await UpdateService.getExistingDownloadedFilePath(widget.updateInfo);
+    if (path != null) {
+      await UpdateService.installUpdate(path);
+    } else {
+      UpdateService.startUpdateInBackground(widget.updateInfo);
+    }
   }
 
   @override
@@ -31,10 +60,27 @@ class _UpdateDialogState extends State<UpdateDialog> {
           child: ValueListenableBuilder<bool>(
             valueListenable: UpdateService.isDownloading,
             builder: (context, isDownloading, child) {
+              if (!isDownloading && !_isAlreadyDownloaded) {
+                _checkExistingDownload();
+              }
+
               return ValueListenableBuilder<double>(
                 valueListenable: UpdateService.downloadProgress,
                 builder: (context, progress, child) {
                   final percentInt = (progress * 100).clamp(0, 100).toInt();
+
+                  String titleText = 'Update available';
+                  String subtitleText = 'A new version is ready to install.';
+
+                  if (isDownloading) {
+                    titleText = 'Downloading update';
+                    subtitleText =
+                        'Downloading in background. You can close this dialog anytime.';
+                  } else if (_isAlreadyDownloaded || progress >= 1.0) {
+                    titleText = 'Update ready to install';
+                    subtitleText =
+                        'The update file is ready. Tap install now to apply changes.';
+                  }
 
                   return Column(
                     mainAxisSize: MainAxisSize.min,
@@ -50,7 +96,9 @@ class _UpdateDialogState extends State<UpdateDialog> {
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
-                              Icons.downloading_sharp,
+                              _isAlreadyDownloaded || progress >= 1.0
+                                  ? Icons.system_update_rounded
+                                  : Icons.downloading_sharp,
                               color: theme.iconTheme.color?.withValues(alpha: 0.9),
                               size: 24,
                             ),
@@ -61,7 +109,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  isDownloading ? 'Downloading update' : 'Update available',
+                                  titleText,
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
@@ -69,9 +117,7 @@ class _UpdateDialogState extends State<UpdateDialog> {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  isDownloading
-                                      ? 'Downloading in background. You can close this dialog anytime.'
-                                      : 'A new version is ready to install.',
+                                  subtitleText,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                                   ),
@@ -173,17 +219,27 @@ class _UpdateDialogState extends State<UpdateDialog> {
 
                       const SizedBox(height: 25),
 
-                      // Actions
+                      // Actions: Later button + Update/Install button
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
+                          OutlinedButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Later'),
+                          ),
                           if (!isDownloading) ...[
-                            const SizedBox(width: 8),
-                            FilledButton.icon(
-                              onPressed: _handleUpdate,
-                              icon: const Icon(Icons.download_rounded, size: 18),
-                              label: const Text('Update now'),
-                            ),
+                            if (_isAlreadyDownloaded || progress >= 1.0)
+                              FilledButton.icon(
+                                onPressed: _handleInstall,
+                                icon: const Icon(Icons.system_update_rounded, size: 18),
+                                label: const Text('Install now'),
+                              )
+                            else
+                              FilledButton.icon(
+                                onPressed: _handleUpdate,
+                                icon: const Icon(Icons.download_rounded, size: 18),
+                                label: const Text('Update now'),
+                              ),
                           ],
                         ],
                       ),

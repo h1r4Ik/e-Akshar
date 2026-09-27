@@ -589,10 +589,17 @@ class GstrReportService {
   bool _isDateInPeriod(String? dateStr, int month, int year) {
     if (dateStr == null || dateStr.isEmpty) return false;
     try {
-      final parts = dateStr.split('/');
-      if (parts.length == 3) {
+      final parts = dateStr.split(RegExp(r'[/|-]'));
+      if (parts.length >= 3) {
         final dYear = int.parse(parts[2]);
         final dMonth = int.parse(parts[1]);
+        if (month > 100) {
+          final q = month - 100;
+          if (q == 1) return dYear == year && dMonth >= 4 && dMonth <= 6;
+          if (q == 2) return dYear == year && dMonth >= 7 && dMonth <= 9;
+          if (q == 3) return dYear == year && dMonth >= 10 && dMonth <= 12;
+          if (q == 4) return dYear == year && dMonth >= 1 && dMonth <= 3;
+        }
         return dYear == year && dMonth == month;
       }
     } catch (_) {}
