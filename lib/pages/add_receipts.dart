@@ -451,8 +451,11 @@ String _accountGstin = '';
         // Extract number from formats like "INV001", "001", or "1"
         final match = RegExp(r'\d+').firstMatch(lastVoucherNo);
         if (match != null) {
-          final lastNumber = int.tryParse(match.group(0)!) ?? 0;
-          nextNumber = lastNumber + 1;
+          final matchedStr = match.group(0);
+          if (matchedStr != null) {
+            final lastNumber = int.tryParse(matchedStr) ?? 0;
+            nextNumber = lastNumber + 1;
+          }
         }
       }
 
@@ -818,7 +821,7 @@ String _accountGstin = '';
   }
 
   Future<void> _saveReceipt() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     //  CHECK FOR DUPLICATE VOUCHER NUMBER
     final isDuplicate =
@@ -1825,7 +1828,9 @@ String _accountGstin = '';
                                     ))
                                 .toList(),
                             onChanged: (value) {
-                              setState(() => _selectedReceiptMode = value!);
+                              if (value != null) {
+                                setState(() => _selectedReceiptMode = value);
+                              }
                             },
                           ),
                           const SizedBox(height: 16),

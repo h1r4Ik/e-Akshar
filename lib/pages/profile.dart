@@ -78,6 +78,7 @@ class _ProfileState extends State<Profile> {
       bool isDesktop = constraints.maxWidth > 1024;
       Widget content = Container(
         color: Theme.of(context).scaffoldBackgroundColor,
+        
         child: Column(
           children: [
             if (!isDesktop)
@@ -102,15 +103,16 @@ class _ProfileState extends State<Profile> {
             Expanded(
               child: Padding(
                 padding:
-                    const EdgeInsets.only(left: 16, right: 16, top: 25, bottom: 0),
+                    const EdgeInsets.only(left: 0, right: 0, top: 30, bottom: 0),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Row(
+                    
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        const SizedBox(width: 15),
+                        const SizedBox(width: 30),
                         Row(
                           children: [
                             Text(
@@ -158,9 +160,10 @@ class _ProfileState extends State<Profile> {
                     const SizedBox(height: 30),
                    
                     Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
                       padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 10),
                       decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor.withAlpha(150),
+                      color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(25),
                     ),
                     child: Column(
@@ -382,8 +385,7 @@ Widget _buildFooter(context) {
     }
   return Column(
     children: [
-      const Divider(color: Color.fromARGB(255, 76, 76, 76), thickness: 0.5),
-      Container(height: 120, width: double.infinity, 
+      Container(height: 80, width: double.infinity, 
         decoration: BoxDecoration(
      
       borderRadius: BorderRadius.circular(8),
@@ -399,18 +401,35 @@ Widget _buildFooter(context) {
             color: Theme.of(context).primaryColor),
       ),
       const SizedBox(height:5), 
+                                                                                                                                                                                    
+      Text('v2.5.46  |  ©️ 2026', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
       
-      Text('App Version: v2.5.45', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
-      const SizedBox(height: 3),
-      Text(
-          'Copyright 2026 | Terms & Conditions',
-          style: TextStyle(            color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey
-, fontSize: 12),
-      
-      ),
+    
     ],
       ),
-  ),],
+  ),
+  
+                 Container(
+                  width: double.infinity,
+                padding: EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+
+                 
+                    color: Theme.of(context).colorScheme.secondary.withAlpha(100),
+                  ),
+                 
+                ),
+                const SizedBox(height: 3),
+               Container(
+                width: double.infinity,
+                padding: EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+
+                   
+                    color: Theme.of(context).primaryColor.withAlpha(100),
+                  ),
+                 
+                ),],
   );
       });
 }

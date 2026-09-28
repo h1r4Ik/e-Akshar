@@ -171,7 +171,7 @@ class _HomeState extends State<Home> {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  color: Theme.of(context).scaffoldBackgroundColor,
+                  color: Theme.of(context).cardColor,
                  
                 ),
                 child:Column(children: [

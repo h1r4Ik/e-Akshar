@@ -509,8 +509,14 @@ class ReceiptPdfService {
                     padding: const pw.EdgeInsets.symmetric(
                         vertical: 10, horizontal: 5),
                     child: pw.Text(
-                      DateFormat('dd-MM-yyyy HH:mm:ss')
-                          .format(updatedAt.toDate()),
+                      updatedAt is Timestamp
+                          ? DateFormat('dd-MM-yyyy HH:mm:ss')
+                              .format(updatedAt.toDate())
+                          : updatedAt is DateTime
+                              ? DateFormat('dd-MM-yyyy HH:mm:ss')
+                                  .format(updatedAt)
+                              : DateFormat('dd-MM-yyyy HH:mm:ss')
+                                  .format(DateTime.now()),
                       textAlign: pw.TextAlign.right,
                       style: pw.TextStyle(fontSize: 12),
                     ),

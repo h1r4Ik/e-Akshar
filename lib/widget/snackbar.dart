@@ -16,7 +16,17 @@ class CustomSnackBar {
     Color? backgroundColor,
     bool showProgressBar = false,
   }) {
-    final overlay = Overlay.of(context);
+    final overlay = Overlay.maybeOf(context);
+    if (overlay == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: duration,
+        ),
+      );
+      return;
+    }
+
     late OverlayEntry overlayEntry;
 
     overlayEntry = OverlayEntry(
@@ -31,7 +41,9 @@ class CustomSnackBar {
         backgroundColor: backgroundColor,
         showProgressBar: showProgressBar,
         onDismiss: () {
-          overlayEntry.remove();
+          if (overlayEntry.mounted) {
+            overlayEntry.remove();
+          }
         },
       ),
     );

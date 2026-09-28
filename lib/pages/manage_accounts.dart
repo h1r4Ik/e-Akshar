@@ -262,21 +262,7 @@ class AccountDetailsPage extends StatelessWidget {
               },
             ),
             title: Text(accountName),
-            actions: [
-              IconButton(
-                onPressed: () async {
-                  Platform.Platform.isAndroid || Platform.Platform.isIOS
-                      ? await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AccountFormPage(account: account),
-                          ),
-                        )
-                      : context.read<NavProvider>().openEditAccount(accountId);
-                },
-                icon: const Icon(Icons.edit_outlined),
-              ),
-            ],
+          
           ),
           body: ListView(
             padding: const EdgeInsets.all(16),
@@ -384,9 +370,41 @@ class AccountDetailsPage extends StatelessWidget {
                       );
                     }
                   },
-                  child: Text(entryFlow ? 'Continue to App' : 'Open Account'),
+                  child: Text('Continue with this Account >'),
                 ),
               ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 52,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Theme.of(context).cardColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.primary,
+                        width: 0.5,
+                      ),
+                    ),
+                    elevation: 2,
+                  ),
+                 onPressed: () async {
+                  Platform.Platform.isAndroid || Platform.Platform.isIOS
+                      ? await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AccountFormPage(account: account),
+                          ),
+                        )
+                      : context.read<NavProvider>().openEditAccount(accountId);
+                },
+                  child: Text(
+                    'Edit Account',
+                    style: TextStyle(color: Theme.of(context).primaryColor),
+                  ),
+                ),
+              ),
+           
               const SizedBox(height: 10),
               SizedBox(
                 height: 52,
@@ -590,7 +608,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor.withAlpha(100),
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
@@ -1231,7 +1249,7 @@ class _InfoCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor.withAlpha(100),
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
