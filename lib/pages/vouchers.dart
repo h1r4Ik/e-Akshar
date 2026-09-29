@@ -182,6 +182,24 @@ class _VouchersState extends State<Vouchers>
 
   final ScrollController scrollController = ScrollController();
   final ScrollController _voucherTypeScrollController = ScrollController();
+  late PageController _pageController;
+
+  void _scrollToFilterChip(int index) {
+    if (!_voucherTypeScrollController.hasClients) return;
+    const double chipEstimatedWidth = 90.0;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final targetOffset =
+        (index * chipEstimatedWidth) - (screenWidth / 2) + (chipEstimatedWidth / 2);
+    _voucherTypeScrollController.animateTo(
+      targetOffset.clamp(
+        0.0,
+        _voucherTypeScrollController.position.maxScrollExtent,
+      ),
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
   double topOpacity = 0.0;
   double bottomOpacity = 0.0;
   bool showTotal = false;
@@ -244,9 +262,11 @@ class _VouchersState extends State<Vouchers>
   }
 
   List<Map<String, dynamic>> _applyVoucherFilters(
-    List<Map<String, dynamic>> allVouchers,
-  ) {
+    List<Map<String, dynamic>> allVouchers, [
+    String? filterType,
+  ]) {
     var filtered = List<Map<String, dynamic>>.from(allVouchers);
+    final targetType = filterType ?? selectedVoucherType;
 
     // Business Year Filter
     final accountProvider =
@@ -270,12 +290,11 @@ class _VouchersState extends State<Vouchers>
       }
     }
 
-    if (selectedVoucherType != 'All') {
+    if (targetType != 'All') {
       filtered = filtered
           .where(
             (voucher) =>
-                (voucher['voucherType'] ?? '').toString() ==
-                selectedVoucherType,
+                (voucher['voucherType'] ?? '').toString() == targetType,
           )
           .toList();
     }
@@ -565,9 +584,19 @@ class _VouchersState extends State<Vouchers>
                       final isSelected = selectedVoucherType == type;
                       return GestureDetector(
                         onTap: () {
+                          final index = voucherTypes.indexOf(type);
                           setState(() {
                             selectedVoucherType = type;
                           });
+                          if (_pageController.hasClients &&
+                              _pageController.page?.round() != index) {
+                            _pageController.animateToPage(
+                              index,
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.easeInOut,
+                            );
+                          }
+                          _scrollToFilterChip(index);
                         },
                         child: Container(
                           margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -824,6 +853,10 @@ class _VouchersState extends State<Vouchers>
   @override
   void initState() {
     super.initState();
+    final initialIndex = voucherTypes.indexOf(selectedVoucherType);
+    _pageController = PageController(
+      initialPage: initialIndex >= 0 ? initialIndex : 0,
+    );
     _keyboardFocusNode = FocusNode();
     _searchFocusNode = FocusNode();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -839,6 +872,7 @@ class _VouchersState extends State<Vouchers>
     _keyboardFocusNode.dispose();
     _searchFocusNode.dispose();
     _voucherTypeScrollController.dispose();
+    _pageController.dispose();
     //  Dispose focus node
     super.dispose();
   }
@@ -1408,15 +1442,29 @@ class _VouchersState extends State<Vouchers>
           body: Stack(
             children: [
               Container(
-                  margin:  isMobile
-                              ? const EdgeInsets.only(top: 0)
-                              : const EdgeInsets.only(top: 130),
-                  decoration: BoxDecoration(
-                      // borderRadius: isMobile
-                      //     ? BorderRadius.circular(15)
-                      //     : BorderRadius.circular(30),
-                      ),
-                  child: _buildBillsList()),
+                margin: isMobile
+                    ? const EdgeInsets.only(top: 0)
+                    : const EdgeInsets.only(top: 130),
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: voucherTypes.length,
+                  onPageChanged: (index) {
+                    if (selectedVoucherType != voucherTypes[index]) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) {
+                          setState(() {
+                            selectedVoucherType = voucherTypes[index];
+                          });
+                          _scrollToFilterChip(index);
+                        }
+                      });
+                    }
+                  },
+                  itemBuilder: (context, index) {
+                    return _buildBillsList(filterType: voucherTypes[index]);
+                  },
+                ),
+              ),
               Positioned(
                 top: 0,
                 right: 0,
@@ -1664,8 +1712,8 @@ class _VouchersState extends State<Vouchers>
     return null;
   }
 
-  Widget _buildBillsList() {
-    final ScrollController localScrollController = ScrollController();
+  Widget _buildBillsList({String? filterType}) {
+    final targetType = filterType ?? selectedVoucherType;
     final isMobile = MediaQuery.of(context).size.width <= 800;
     return ClipRRect(
       child: Container(
@@ -1675,7 +1723,6 @@ class _VouchersState extends State<Vouchers>
             if (snapshot.connectionState == ConnectionState.waiting) {
               return ListView.builder(
                 padding: const EdgeInsets.only(top: 130),
-                controller: localScrollController,
                 itemCount: 8,
                 itemBuilder: (context, index) {
                   return ShimmerCard();
@@ -1700,15 +1747,15 @@ class _VouchersState extends State<Vouchers>
             }
 
             if (allVouchers.isEmpty) return _buildEmptyState();
-            final filtered = _applyVoucherFilters(allVouchers);
+            final filtered = _applyVoucherFilters(allVouchers, targetType);
             _syncVoucherLookup(filtered);
 
             if (filtered.isEmpty) {
               return Center(
                 child: Text(
-                  selectedVoucherType == 'All'
+                  targetType == 'All'
                       ? 'No vouchers match your search'
-                      : 'No $selectedVoucherType vouchers found',
+                      : 'No $targetType vouchers found',
                   style: TextStyle(color: Colors.grey[600]),
                 ),
               );
@@ -1720,7 +1767,6 @@ class _VouchersState extends State<Vouchers>
                   padding: isMobile
                               ? const EdgeInsets.only(top: 130)
                               : const EdgeInsets.only(top: 0),
-                  controller: localScrollController,
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final voucher = filtered[index];

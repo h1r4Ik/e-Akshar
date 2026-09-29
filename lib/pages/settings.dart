@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:e_akshar/widget/jumping_dots_loader.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/services/update_service.dart';
@@ -80,10 +81,41 @@ class _SettingsState extends State<SettingsScreen> {
         final currentStoredPasskey = prefs.getString('appPasskey') ?? '';
 
         if (currentStoredPasskey.isNotEmpty) {
-          final passkey = await _showPasskeyDialog(
-            title: 'Disable App Lock',
-            hint: 'Enter your current passkey to disable',
+          final controller = TextEditingController();
+          final passkey = await showDialog<String>(
+            context: context,
+            barrierDismissible: false,
+            builder: (dialogContext) {
+              return AlertDialog(
+                title: const Text('Disable App Lock'),
+                content: TextField(
+                  controller: controller,
+                  autofocus: true,
+                  obscureText: true,
+                  maxLength: 4,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    hintText: 'Enter 4-digit passkey to disable',
+                    border: OutlineInputBorder(),
+                    counterText: '',
+                  ),
+                  onSubmitted: (val) => Navigator.pop(dialogContext, val.trim()),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Cancel'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+                    child: const Text('Disable'),
+                  ),
+                ],
+              );
+            },
           );
+          controller.dispose();
           if (passkey == null || !mounted) return;
           if (passkey != currentStoredPasskey) {
             CustomSnackBar.show(
@@ -106,113 +138,131 @@ class _SettingsState extends State<SettingsScreen> {
     setState(() => _passkeyEnabled = value);
   }
 
-  Future<String?> _showPasskeyDialog({
-    required String title,
-    required String hint,
-    String? initialValue,
-  }) async {
-    final controller = TextEditingController(text: initialValue ?? '');
-    final result = await showDialog<String>(
+
+
+  Future<void> _changePasskey() async {
+    final prefs = await SharedPreferences.getInstance();
+    final currentStoredPasskey = prefs.getString('appPasskey') ?? '';
+
+    bool biometricVerified = false;
+    if (currentStoredPasskey.isNotEmpty) {
+      final canUseBiometric = await _biometricHelper.isBiometricAvailable();
+      if (canUseBiometric) {
+        biometricVerified = await _biometricHelper.authenticateUser(
+          reason: 'Verify identity to change passkey',
+        );
+      }
+    }
+
+    final requiresCurrent = currentStoredPasskey.isNotEmpty && !biometricVerified;
+
+    if (!mounted) return;
+
+    final currentController = TextEditingController();
+    final newController = TextEditingController();
+    final confirmController = TextEditingController();
+
+    final isConfirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(title),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            obscureText: true,
-            enableSuggestions: false,
-            autocorrect: false,
-            keyboardType: TextInputType.visiblePassword,
-            decoration: InputDecoration(
-              hintText: hint,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+          title: Text(currentStoredPasskey.isEmpty ? 'Set Passkey' : 'Change Passkey'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (requiresCurrent)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12.0),
+                    child: TextField(
+                      controller: currentController,
+                      autofocus: true,
+                      obscureText: true,
+                      maxLength: 4,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      decoration: const InputDecoration(
+                        labelText: 'Current Passkey (4 digits)',
+                        border: OutlineInputBorder(),
+                        counterText: '',
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12.0),
+                  child: TextField(
+                    controller: newController,
+                    autofocus: !requiresCurrent,
+                    obscureText: true,
+                    maxLength: 4,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'New Passkey (4 digits)',
+                      border: OutlineInputBorder(),
+                      counterText: '',
+                    ),
+                  ),
+                ),
+                TextField(
+                  controller: confirmController,
+                  obscureText: true,
+                  maxLength: 4,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm New Passkey',
+                    border: OutlineInputBorder(),
+                    counterText: '',
+                  ),
+                ),
+              ],
             ),
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-              child: const Text('Continue'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Save'),
             ),
           ],
         );
       },
     );
 
-    controller.dispose();
-    return result;
-  }
+    final currentVal = currentController.text.trim();
+    final newVal = newController.text.trim();
+    final confirmVal = confirmController.text.trim();
 
-  Future<void> _changePasskey() async {
-    final prefs = await SharedPreferences.getInstance();
-    final currentStoredPasskey = prefs.getString('appPasskey') ?? '';
+    currentController.dispose();
+    newController.dispose();
+    confirmController.dispose();
 
-    if (currentStoredPasskey.isEmpty) {
+    if (isConfirmed != true || !mounted) return;
+
+    if (requiresCurrent && currentVal != currentStoredPasskey) {
       CustomSnackBar.show(
         context,
-        message: 'No passkey is currently set. Set one from the lock screen first.',
+        message: 'Current passkey is incorrect.',
+        type: SnackBarType.error,
+      );
+      return;
+    }
+
+    if (newVal.length != 4) {
+      CustomSnackBar.show(
+        context,
+        message: 'New passkey must be exactly 4 digits.',
         type: SnackBarType.warning,
       );
       return;
     }
 
-    bool biometricVerified = false;
-    final canUseBiometric = await _biometricHelper.isBiometricAvailable();
-    if (canUseBiometric) {
-      biometricVerified = await _biometricHelper.authenticateUser(
-        reason: 'Verify your identity to change your passkey',
-      );
-    }
-
-    if (!biometricVerified) {
-      final currentPasskey = await _showPasskeyDialog(
-        title: 'Current passkey',
-        hint: 'Enter your current passkey',
-      );
-
-      if (currentPasskey == null || !mounted) return;
-
-      if (currentPasskey.length < 4 || currentPasskey != currentStoredPasskey) {
-        CustomSnackBar.show(
-          context,
-          message: 'Current passkey is incorrect.',
-          type: SnackBarType.error,
-        );
-        return;
-      }
-    }
-
-    final newPasskey = await _showPasskeyDialog(
-      title: 'New passkey',
-      hint: 'Enter a new passkey (min 4 characters)',
-    );
-
-    if (newPasskey == null || !mounted) return;
-
-    if (newPasskey.length < 4) {
-      CustomSnackBar.show(
-        context,
-        message: 'Passkey must be at least 4 characters long.',
-        type: SnackBarType.warning,
-      );
-      return;
-    }
-
-    final confirmPasskey = await _showPasskeyDialog(
-      title: 'Confirm new passkey',
-      hint: 'Re-enter the new passkey',
-    );
-
-    if (confirmPasskey == null || !mounted) return;
-
-    if (newPasskey != confirmPasskey) {
+    if (newVal != confirmVal) {
       CustomSnackBar.show(
         context,
         message: 'New passkey and confirmation do not match.',
@@ -221,12 +271,12 @@ class _SettingsState extends State<SettingsScreen> {
       return;
     }
 
-    await prefs.setString('appPasskey', newPasskey.trim());
+    await prefs.setString('appPasskey', newVal);
 
     if (!mounted) return;
     CustomSnackBar.show(
       context,
-      message: 'Passkey updated successfully.',
+      message: 'Passkey saved successfully.',
       type: SnackBarType.success,
     );
   }
@@ -298,7 +348,7 @@ class _SettingsState extends State<SettingsScreen> {
           margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 20),
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
                       decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor.withAlpha(150),
+                      color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(25),
                     ),
           child: Column(
@@ -332,6 +382,11 @@ class _SettingsState extends State<SettingsScreen> {
                         GestureDetector(
                           onTap: () {
                             Provider.of<ThemeProvider>(context, listen: false).setDarkMode(true);
+                            CustomSnackBar.show(
+                              context,
+                              message: 'Dark Mode Enabled',
+                              type: SnackBarType.success,
+                            );
                           },
                           child:
                        Container(
@@ -378,7 +433,12 @@ class _SettingsState extends State<SettingsScreen> {
                             //     ],
                             //   ),
                             // );
-                         Provider.of<ThemeProvider>(context, listen: false).setDarkMode(false);
+                            CustomSnackBar.show(
+                              context,
+                              message: 'Light Mode Enabled',
+                              type: SnackBarType.success,
+                            );
+                            Provider.of<ThemeProvider>(context, listen: false).setDarkMode(false);
                           },
                           child:
                        Container(
@@ -417,52 +477,52 @@ class _SettingsState extends State<SettingsScreen> {
                 ),
               ),
               // Spoken notifications toggle
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
-                decoration: BoxDecoration(
+          //     Container(
+          //       padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
+          //       decoration: BoxDecoration(
                  
-                   border: Border(bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
-          ),
-                ),
-                child: Row(
-                  children: [
-                     Expanded(
+          //          border: Border(bottom: BorderSide(
+          //   color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
+          // ),
+          //       ),
+          //       child: Row(
+          //         children: [
+          //            Expanded(
 
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                        Text(
-                        'Voice Notifications',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.color),
-                      ),
-                      const SizedBox(height: 4),
-                              Text(
-                                'Enable voice notifications for receipt creation',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(100)),
-                              )],),
-                    ),
-                   Transform.scale(
-                      scale: 0.8,
-                      child: Switch(
-                        value: _speechEnabled,
-                        activeThumbColor:
-                           Theme.of(context).colorScheme.secondary,
-                        onChanged: (v) => _updateSpeechPref(v),
-                      ),
-                    ),
+          //             child: Column(
+          //               crossAxisAlignment: CrossAxisAlignment.start,
+          //               children: [
+          //               Text(
+          //               'Voice Notifications',
+          //               style: Theme.of(context)
+          //                   .textTheme
+          //                   .titleMedium
+          //                   ?.copyWith(
+          //                       color: Theme.of(context)
+          //                           .textTheme
+          //                           .bodySmall
+          //                           ?.color),
+          //             ),
+          //             const SizedBox(height: 4),
+          //                     Text(
+          //                       'Enable voice notifications for receipt creation',
+          //                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(100)),
+          //                     )],),
+          //           ),
+          //          Transform.scale(
+          //             scale: 0.8,
+          //             child: Switch(
+          //               value: _speechEnabled,
+          //               activeThumbColor:
+          //                  Theme.of(context).colorScheme.secondary,
+          //               onChanged: (v) => _updateSpeechPref(v),
+          //             ),
+          //           ),
                   
-                  ],
-                ),
-              ),
-              // Passkey lock toggle
+          //         ],
+          //       ),
+          //     ),
+          // Passkey lock toggle
               Container(
 
                 padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
@@ -541,7 +601,7 @@ class _SettingsState extends State<SettingsScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Verify with biometrics and your current passkey',
+                              'Set a new passkey for unlock method',
                               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 color: Theme.of(context)
                                     .textTheme
@@ -553,10 +613,7 @@ class _SettingsState extends State<SettingsScreen> {
                           ],
                         ),
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.lock_reset_rounded),
-                        onPressed: _changePasskey,
-                      ),
+                     
                     ],
                   ),
                 ),

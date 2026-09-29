@@ -31,13 +31,12 @@ class _PasskeyLockState extends State<PasskeyLock> {
   Timer? _focusTimer;
   Timer? _errorTimer;
   bool _isDisposed = false;
-  int _passkeyLength = 4;
+  final int _passkeyLength = 4;
 
   @override
   void initState() {
     super.initState();
     _passkeyController.addListener(_onPasskeyChanged);
-    _initPasskeyLength();
 
     _checkBiometricAvailability().then((_) {
       if (mounted) {
@@ -46,16 +45,6 @@ class _PasskeyLockState extends State<PasskeyLock> {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) => _focusPasskeyField());
-  }
-
-  Future<void> _initPasskeyLength() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedPasskey = prefs.getString('appPasskey') ?? '';
-    if (mounted && savedPasskey.isNotEmpty) {
-      setState(() {
-        _passkeyLength = savedPasskey.length;
-      });
-    }
   }
 
  void _focusPasskeyField() {
@@ -97,38 +86,43 @@ class _PasskeyLockState extends State<PasskeyLock> {
       final savedPasskey = prefs.getString('appPasskey');
       final input = _passkeyController.text.trim();
 
-      if (input.length < 4) {
+      if (input.length != 4) {
         setState(() {
-          _errorMessage = 'Passkey must be at least 4 characters';
+          _errorMessage = 'Passkey must be exactly 4 digits';
           _isLoading = false;
         });
         return;
       }
 
       if (savedPasskey == null || savedPasskey.isEmpty) {
-        await prefs.setString('appPasskey', input);
-        if (mounted) widget.onUnlock();
+        setState(() {
+          _errorMessage = 'No passkey set. Enable it in Settings.';
+          _passkeyController.clear();
+          _isLoading = false;
+        });
         return;
       }
 
       if (input == savedPasskey) {
         if (mounted) widget.onUnlock();
       } else {
+        // Automatically reset text value and selection to empty so no manual backspace is needed
+        _passkeyController.value = TextEditingValue.empty;
+
         setState(() {
           _errorMessage = 'Incorrect passkey';
-          _passkeyController.clear();
           _isLoading = false;
         });
 
-        // Keep focus so user can retry immediately
+        // Keep focus active so user can retype immediately from digit 1
         _focusTimer?.cancel();
-        _focusTimer = Timer(const Duration(milliseconds: 100), () {
+        _focusTimer = Timer(const Duration(milliseconds: 50), () {
           if (mounted) {
             _focusPasskeyField();
           }
         });
 
-        // Remove error after 2 seconds
+        // Remove error message after 2 seconds
         _errorTimer?.cancel();
         _errorTimer = Timer(const Duration(seconds: 2), () {
           if (mounted && _errorMessage == 'Incorrect passkey') {
@@ -141,6 +135,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
     } catch (e) {
       setState(() {
         _errorMessage = 'Error occurred. Try again';
+        _passkeyController.clear();
         _isLoading = false;
       });
     }
@@ -324,27 +319,15 @@ class _PasskeyLockState extends State<PasskeyLock> {
       });
     }
 
-    if (text.isEmpty) {
-      setState(() {});
-      return;
-    }
-
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedPasskey = prefs.getString('appPasskey') ?? '';
-
-      final requiredLen = savedPasskey.isEmpty ? 4 : savedPasskey.length;
-
-      if (text.length >= requiredLen) {
+      if (text.length >= 4) {
         await _verifyPasskey();
+      } else {
+        setState(() {});
       }
     } catch (e) {
       debugPrint('Error in _onPasskeyChanged: $e');
     }
-
-    setState(() {
-      // Trigger UI update when passkey changes
-    });
   }
 
   @override
@@ -407,8 +390,10 @@ class _PasskeyLockState extends State<PasskeyLock> {
                       controller: _passkeyController,
                       focusNode: _passkeyFocusNode,
                       autofocus: true,
+                      maxLength: 4,
                       cursorColor: Colors.transparent,
-                      keyboardType: TextInputType.visiblePassword,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       textInputAction: TextInputAction.done,
                       obscureText: true,
                       autocorrect: false,
@@ -417,6 +402,7 @@ class _PasskeyLockState extends State<PasskeyLock> {
                         border: InputBorder.none,
                         isCollapsed: true,
                         contentPadding: EdgeInsets.zero,
+                        counterText: '',
                       ),
                       onSubmitted: (_) => _verifyPasskey(),
                     ),
@@ -454,9 +440,8 @@ class _PasskeyLockState extends State<PasskeyLock> {
                             backgroundColor: Theme.of(context).cardColor,
                             side: BorderSide(
                                 color: Theme.of(context)
-                                        .secondaryHeaderColor
-                                        .withAlpha(180) ??
-                                    Colors.grey,
+                                    .secondaryHeaderColor
+                                    .withAlpha(180),
                                 width: 0.5),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12)),
