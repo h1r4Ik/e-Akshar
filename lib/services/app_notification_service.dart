@@ -523,6 +523,11 @@ Future<void> _saveDeviceToken(String? token) async {
 
     if (data == null) return;
 
+    final payloadId = data['notification_id']?.toString() ?? data['id']?.toString();
+    if (payloadId != null && payloadId.isNotEmpty) {
+      await markAsRead(payloadId);
+    }
+
     final action = data['action']?.toString();
     if (action == 'install_update') {
       final filePath = data['filePath']?.toString();
@@ -877,7 +882,7 @@ Future<void> _saveDeviceToken(String? token) async {
 
   Future<void> markAsRead(String id) async {
     await initialize();
-    if (id.isEmpty || _readIds.contains(id)) return;
+    if (id.isEmpty) return;
     _readIds.add(id);
 
     notifications.value =
@@ -899,33 +904,7 @@ Future<void> _saveDeviceToken(String? token) async {
     await _persistReadIds();
   }
 
-@pragma('vm:entry-point')
-  static void notificationTapBackground(NotificationResponse response) async {
-  if (response.actionId == 'mark_as_read') {
-    final payload = response.payload;
-    if (payload != null && payload.isNotEmpty) {
-      try {
-        final data = jsonDecode(payload);
-        final id = data['notification_id'] ?? data['id'];
-        if (id != null) {
-          final prefs = await SharedPreferences.getInstance();
-          final readRaw = prefs.getString('app_notifications_read_v1');
-          final Set<String> readIds = <String>{};
-          if (readRaw != null && readRaw.isNotEmpty) {
-            final decoded = jsonDecode(readRaw);
-            if (decoded is List) {
-              readIds.addAll(decoded.map((e) => e.toString()));
-            }
-          }
-          readIds.add(id.toString());
-          await prefs.setString('app_notifications_read_v1', jsonEncode(readIds.toList()));
-        }
-      } catch (e) {
-        if (kDebugMode) debugPrint('Error in notificationTapBackground markAsRead: $e');
-      }
-    }
-  }
-}
+
 
   Future<void> _showSystemNotification(AppNotificationItem item) async {
     await initializeSystemNotifications();
@@ -942,19 +921,10 @@ Future<void> _saveDeviceToken(String? token) async {
       final notification = LocalNotification(
         title: item.title,
         body: item.body,
-        actions: [
-          LocalNotificationAction(text: 'Mark as Read'),
-        ],
       );
 
       notification.onClick = () {
         onNotificationTap?.call(jsonPayload);
-      };
-
-      notification.onClickAction = (actionIndex) {
-        if (actionIndex == 0) {
-          markAsRead(item.id);
-        }
       };
 
       await notification.show();
@@ -969,13 +939,6 @@ Future<void> _saveDeviceToken(String? token) async {
       importance: Importance.high,
       priority: Priority.high,
       playSound: true,
-      actions: <AndroidNotificationAction>[
-        AndroidNotificationAction(
-          'mark_as_read',
-          'Mark as Read',
-          cancelNotification: true,
-        ),
-      ],
     );
 
     const details = NotificationDetails(
@@ -1013,24 +976,8 @@ Future<void> _saveDeviceToken(String? token) async {
     await _plugin.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (response) {
-        if (response.actionId == 'mark_as_read') {
-          final payload = response.payload;
-          if (payload != null && payload.isNotEmpty) {
-            try {
-              final data = jsonDecode(payload);
-              final id = data['notification_id'] ?? data['id'];
-              if (id != null) {
-                markAsRead(id.toString());
-              }
-            } catch (e) {
-              if (kDebugMode) debugPrint('Error marking notification as read from response: $e');
-            }
-          }
-        } else {
-          onNotificationTap?.call(response.payload);
-        }
+        onNotificationTap?.call(response.payload);
       },
-      onDidReceiveBackgroundNotificationResponse: notificationTapBackground,
     );
 
     final androidImplementation =

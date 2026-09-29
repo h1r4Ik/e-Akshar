@@ -1326,64 +1326,64 @@ class _HomeState extends State<Home> {
               ),
             ),
 
-            GestureDetector(
-              onTap: () {
-                _markGstrNewTagSeen();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const GstrReportsPage()),
-                );
-              },
-              child: Container(
-                margin: const EdgeInsets.symmetric(
-                  horizontal: 10.0,
-                  vertical: 0.0,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
-                  vertical: 10.0,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(20.0),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            _HoverGradientTitle(
-                              time: 600,
-                              text: 'Generate GST Returns',
-                              color1: isDark ? const Color.fromARGB(255, 255, 255, 255) : const Color.fromARGB(255, 0, 0, 0), // Primary Blue
-                              color2: isDark ? const Color(0xFF8DDEFB) : const Color.fromARGB(255, 92, 172, 225), // Secondary Cyan
-                              color3: isDark ? const Color.fromARGB(255, 255, 255, 255) : const Color.fromARGB(255, 0, 0, 0), // Primary Blue
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16.0, fontWeight: FontWeight.w600),
-                            ),
-                            if (_showGstrNewTag) ...[
-                              const SizedBox(width: 10.0),
-                              const _HoveringBlueGradientNewTag(),
-                            ],
-                          ],
-                        ),
-                        IconButton(
-                          onPressed: () {
-                            _markGstrNewTagSeen();
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (context) => const GstrReportsPage()),
-                            );
-                          },
-                          icon: const Icon(Icons.arrow_forward_ios_outlined, size: 15.0),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            // GestureDetector(
+            //   onTap: () {
+            //     _markGstrNewTagSeen();
+            //     Navigator.push(
+            //       context,
+            //       MaterialPageRoute(builder: (context) => const GstrReportsPage()),
+            //     );
+            //   },
+            //   child: Container(
+            //     margin: const EdgeInsets.symmetric(
+            //       horizontal: 10.0,
+            //       vertical: 0.0,
+            //     ),
+            //     padding: const EdgeInsets.symmetric(
+            //       horizontal: 16.0,
+            //       vertical: 10.0,
+            //     ),
+            //     decoration: BoxDecoration(
+            //       color: Theme.of(context).cardColor,
+            //       borderRadius: BorderRadius.circular(20.0),
+            //     ),
+            //     child: Column(
+            //       children: [
+            //         Row(
+            //           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            //           children: [
+            //             Row(
+            //               children: [
+            //                 _HoverGradientTitle(
+            //                   time: 600,
+            //                   text: 'Generate GST Returns',
+            //                   color1: isDark ? const Color.fromARGB(255, 255, 255, 255) : const Color.fromARGB(255, 0, 0, 0), // Primary Blue
+            //                   color2: isDark ? const Color(0xFF8DDEFB) : const Color.fromARGB(255, 92, 172, 225), // Secondary Cyan
+            //                   color3: isDark ? const Color.fromARGB(255, 255, 255, 255) : const Color.fromARGB(255, 0, 0, 0), // Primary Blue
+            //                   style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 16.0, fontWeight: FontWeight.w600),
+            //                 ),
+            //                 if (_showGstrNewTag) ...[
+            //                   const SizedBox(width: 10.0),
+            //                   const _HoveringBlueGradientNewTag(),
+            //                 ],
+            //               ],
+            //             ),
+            //             IconButton(
+            //               onPressed: () {
+            //                 _markGstrNewTagSeen();
+            //                 Navigator.push(
+            //                   context,
+            //                   MaterialPageRoute(builder: (context) => const GstrReportsPage()),
+            //                 );
+            //               },
+            //               icon: const Icon(Icons.arrow_forward_ios_outlined, size: 15.0),
+            //             ),
+            //           ],
+            //         ),
+            //       ],
+            //     ),
+            //   ),
+            // ),
 
             //   Container(
             //     margin: const EdgeInsets.symmetric(
