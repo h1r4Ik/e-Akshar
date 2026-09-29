@@ -900,7 +900,7 @@ Future<void> _saveDeviceToken(String? token) async {
   }
 
 @pragma('vm:entry-point')
-void notificationTapBackground(NotificationResponse response) async {
+  static void notificationTapBackground(NotificationResponse response) async {
   if (response.actionId == 'mark_as_read') {
     final payload = response.payload;
     if (payload != null && payload.isNotEmpty) {
