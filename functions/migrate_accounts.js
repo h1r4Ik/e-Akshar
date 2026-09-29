@@ -66,7 +66,7 @@ async function migrateCollection(collectionName, dateRange) {
   let batch = db.batch();
   let batchSize = 0;
   let migratedCount = 0;
-
+  
   for (const doc of snapshot.docs) {
     const data = doc.data();
 
