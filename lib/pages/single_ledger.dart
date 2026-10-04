@@ -843,148 +843,335 @@ class _SingleLedgerScreenState extends State<SingleLedgerScreen> {
                               return name.contains(searchQuery);
                             }).toList();
           final totalLedgers = filteredDocs.length;
-                          return     Expanded(
-                        child:
-                
-                  SingleChildScrollView(
-                   child: Container(
+                          return Expanded(
+                            child: Builder(
+                              builder: (context) {
+                                final isDesktop = !isMobile;
+                                if (isDesktop && selectedLedgerId != null && selectedLedgerId!.isNotEmpty) {
+                                  final selectedIndex = filteredDocs.indexWhere((doc) => doc.id == selectedLedgerId);
+                                  if (selectedIndex != -1) {
+                                    final selectedDoc = filteredDocs[selectedIndex];
+                                    final otherDocs = List<QueryDocumentSnapshot>.from(filteredDocs)..removeAt(selectedIndex);
 
-  margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
-  decoration: BoxDecoration(
-    color: Theme.of(context).cardColor.withAlpha(150),
-    borderRadius: BorderRadius.circular(25),
-  ),
-  child: ListView.builder(
-    shrinkWrap: true,
-    padding: EdgeInsets.zero,
-                                  physics: const NeverScrollableScrollPhysics(),
-    itemCount: filteredDocs.length,
-    itemBuilder: (context, index) {
-      final doc = filteredDocs[index];
-      final data = doc.data() as Map<String, dynamic>;
+                                    Widget buildLedgerTile(QueryDocumentSnapshot doc, {required bool isSelected, bool isSticky = false}) {
+                                      final data = doc.data() as Map<String, dynamic>;
+                                      final String ledgerName = data['name'] ?? 'Unnamed Ledger';
+                                      final String parentFolder = data['parentFolder'] ?? '';
+                                      final String contact = data['contact'] ?? '';
+                                      final String openingBalance = (data['openingBalance'] ?? 0).toString();
 
-      final bool isLastItem = index == filteredDocs.length - 1;
-      final bool isFirstItem = index == 0;
-      final bool isSelected = selectedLedgerId == doc.id;
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? Theme.of(context).secondaryHeaderColor.withAlpha(30)
+                                              : null,
+                                          border: isSticky
+                                              ? Border(
+                                                  bottom: BorderSide(
+                                                    color: Theme.of(context).primaryColor.withAlpha(150),
+                                                    width: 2,
+                                                  ),
+                                                )
+                                              : Border(
+                                                  bottom: BorderSide(
+                                                    color: Theme.of(context).secondaryHeaderColor.withAlpha(150),
+                                                    width: 1,
+                                                  ),
+                                                ),
+                                        ),
+                                        child: ListTile(
+                                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          title: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  ledgerName,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.normal,
+                                                    fontSize: 17,
+                                                    color: Theme.of(context).textTheme.bodySmall?.color,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (openingBalance != '0' && openingBalance != '0.0')
+                                                Material(
+                                                  elevation: 2,
+                                                  color: Colors.black,
+                                                  borderRadius: BorderRadius.circular(10),
+                                                  shadowColor: Colors.black,
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                                    decoration: BoxDecoration(
+                                                      color: Theme.of(context).scaffoldBackgroundColor,
+                                                      borderRadius: BorderRadius.circular(10),
+                                                    ),
+                                                    child: Text(
+                                                      openingBalance,
+                                                      style: TextStyle(
+                                                        fontSize: 12,
+                                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                                        fontWeight: FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          subtitle: Padding(
+                                            padding: const EdgeInsets.only(top: 4),
+                                            child: Row(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  parentFolder.isNotEmpty ? parentFolder : 'No Parent',
+                                                  style: TextStyle(
+                                                    color: Theme.of(context).textTheme.bodyLarge?.color,
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
+                                                if (contact.isNotEmpty) const SizedBox(width: 10),
+                                                if (contact.isNotEmpty)
+                                                  Text(
+                                                    '|',
+                                                    style: TextStyle(
+                                                      color: Theme.of(context).textTheme.bodySmall?.color,
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                if (contact.isNotEmpty) const SizedBox(width: 10),
+                                                if (contact.isNotEmpty)
+                                                  Expanded(
+                                                    child: Text(
+                                                      contact,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        color: Theme.of(context).textTheme.bodyLarge?.color,
+                                                        fontSize: 14,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                          onTap: () {
+                                            setState(() {
+                                              selectedLedgerId = doc.id;
+                                              rightPaneMode = RightPaneMode.details;
+                                            });
+                                          },
+                                        ),
+                                      );
+                                    }
 
-      final String ledgerName = data['name'] ?? 'Unnamed Ledger';
-      final String parentFolder = data['parentFolder'] ?? '';
-      final String contact = data['contact'] ?? '';
-      final String openingBalance =
-          (data['openingBalance'] ?? 0).toString();
+                                    return Column(
+                                      children: [
+                                        Container(
+                                          margin: const EdgeInsets.only(left: 16, right: 16, bottom: 8),
+                                          decoration: BoxDecoration(
+                                            color: Theme.of(context).cardColor,
+                                            borderRadius: BorderRadius.circular(16),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: Colors.black.withValues(alpha: 0.15),
+                                                blurRadius: 6,
+                                                offset: const Offset(0, 3),
+                                              ),
+                                            ],
+                                          ),
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                                                decoration: BoxDecoration(
+                                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    Icon(
+                                                      Icons.push_pin,
+                                                      size: 14,
+                                                      color: Theme.of(context).colorScheme.primary,
+                                                    ),
+                                                    const SizedBox(width: 6),
+                                                    Text(
+                                                      'SELECTED LEDGER',
+                                                      style: TextStyle(
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.bold,
+                                                        letterSpacing: 0.8,
+                                                        color: Theme.of(context).colorScheme.primary,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              buildLedgerTile(selectedDoc, isSelected: true, isSticky: true),
+                                            ],
+                                          ),
+                                        ),
+                                        Expanded(
+                                          child: Container(
+                                            margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+                                            decoration: BoxDecoration(
+                                              color: Theme.of(context).cardColor.withAlpha(150),
+                                              borderRadius: BorderRadius.circular(25),
+                                            ),
+                                            child: ListView.builder(
+                                              padding: EdgeInsets.zero,
+                                              itemCount: otherDocs.length,
+                                              itemBuilder: (context, index) {
+                                                final doc = otherDocs[index];
+                                                return buildLedgerTile(doc, isSelected: false);
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  }
+                                }
 
-    
-      return Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 5,horizontal: 10),
+                                return SingleChildScrollView(
+                                  child: Container(
+                                    margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).cardColor.withAlpha(150),
+                                      borderRadius: BorderRadius.circular(25),
+                                    ),
+                                    child: ListView.builder(
+                                      shrinkWrap: true,
+                                      padding: EdgeInsets.zero,
+                                      physics: const NeverScrollableScrollPhysics(),
+                                      itemCount: filteredDocs.length,
+                                      itemBuilder: (context, index) {
+                                        final doc = filteredDocs[index];
+                                        final data = doc.data() as Map<String, dynamic>;
 
-                             
-                                  decoration: BoxDecoration(
-                                    color: isSelected? Theme.of(context).secondaryHeaderColor.withAlpha(30):null,
-                                    borderRadius:isLastItem ? BorderRadius.only(bottomLeft: Radius.circular(25), bottomRight: Radius.circular(25)): isFirstItem? BorderRadius.only(topLeft: Radius.circular(25), topRight: Radius.circular(25)): null,
-                                  border:isLastItem ? null : Border(bottom: BorderSide(
-                                                                          color:Theme.of(context).secondaryHeaderColor.withAlpha(150),
+                                        final bool isLastItem = index == filteredDocs.length - 1;
+                                        final bool isFirstItem = index == 0;
+                                        final bool isSelected = selectedLedgerId == doc.id;
 
-   width: isSelected ? 1 : 1,
-                                    ))
+                                        final String ledgerName = data['name'] ?? 'Unnamed Ledger';
+                                        final String parentFolder = data['parentFolder'] ?? '';
+                                        final String contact = data['contact'] ?? '';
+                                        final String openingBalance = (data['openingBalance'] ?? 0).toString();
+
+                                        return Container(
+                                          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 10),
+                                          decoration: BoxDecoration(
+                                            color: isSelected ? Theme.of(context).secondaryHeaderColor.withAlpha(30) : null,
+                                            borderRadius: isLastItem
+                                                ? const BorderRadius.only(bottomLeft: Radius.circular(25), bottomRight: Radius.circular(25))
+                                                : isFirstItem
+                                                    ? const BorderRadius.only(topLeft: Radius.circular(25), topRight: Radius.circular(25))
+                                                    : null,
+                                            border: isLastItem
+                                                ? null
+                                                : Border(
+                                                    bottom: BorderSide(
+                                                      color: Theme.of(context).secondaryHeaderColor.withAlpha(150),
+                                                      width: 1,
+                                                    ),
+                                                  ),
+                                          ),
+                                          child: ListTile(
+                                            contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                            title: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    ledgerName,
+                                                    style: TextStyle(
+                                                      fontWeight: FontWeight.normal,
+                                                      fontSize: 17,
+                                                      color: Theme.of(context).textTheme.bodySmall?.color,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (openingBalance != '0' && openingBalance != '0.0')
+                                                  Material(
+                                                    elevation: 2,
+                                                    color: Colors.black,
+                                                    borderRadius: BorderRadius.circular(10),
+                                                    shadowColor: Colors.black,
+                                                    child: Container(
+                                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                                      decoration: BoxDecoration(
+                                                        color: Theme.of(context).scaffoldBackgroundColor,
+                                                        borderRadius: BorderRadius.circular(10),
+                                                      ),
+                                                      child: Text(
+                                                        openingBalance,
+                                                        style: TextStyle(
+                                                          fontSize: 12,
+                                                          color: Theme.of(context).textTheme.bodySmall?.color,
+                                                          fontWeight: FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            subtitle: Padding(
+                                              padding: const EdgeInsets.only(top: 4),
+                                              child: Row(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    parentFolder.isNotEmpty ? parentFolder : 'No Parent',
+                                                    style: TextStyle(
+                                                      color: Theme.of(context).textTheme.bodyLarge?.color,
+                                                      fontSize: 14,
+                                                    ),
+                                                  ),
+                                                  if (contact.isNotEmpty) const SizedBox(width: 10),
+                                                  if (contact.isNotEmpty)
+                                                    Text(
+                                                      '|',
+                                                      style: TextStyle(
+                                                        color: Theme.of(context).textTheme.bodySmall?.color,
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                  if (contact.isNotEmpty) const SizedBox(width: 10),
+                                                  if (contact.isNotEmpty)
+                                                    Expanded(
+                                                      child: Text(
+                                                        contact,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: TextStyle(
+                                                          color: Theme.of(context).textTheme.bodyLarge?.color,
+                                                          fontSize: 14,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                            onTap: () {
+                                              setState(() {
+                                                selectedLedgerId = doc.id;
+                                                rightPaneMode = RightPaneMode.details;
+                                              });
+                                            },
+                                          ),
+                                        );
+                                      },
+                                    ),
                                   ),
-                                  child: 
-      ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          title: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  ledgerName,
-                  style: TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 17,
-                    color: Theme.of(context).textTheme.bodySmall?.color,
-                  ),
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (openingBalance != '0' && openingBalance != '0.0')
-                Material(
-                  elevation: 2,
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(10),
-                  shadowColor: Colors.black,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      openingBalance,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color:
-                            Theme.of(context).textTheme.bodySmall?.color,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  parentFolder.isNotEmpty ? parentFolder : 'No Parent',
-                  style: TextStyle(
-                    color: Theme.of(context).textTheme.bodyLarge?.color,
-                    fontSize: 14,
-                  ),
-                ),
-                if (contact.isNotEmpty) const SizedBox(width: 10),
-                if (contact.isNotEmpty)
-                  Text(
-                    '|',
-                    style: TextStyle(
-                      color: Theme.of(context).textTheme.bodySmall?.color,
-                      fontSize: 13,
-                    ),
-                  ),
-                if (contact.isNotEmpty) const SizedBox(width: 10),
-                if (contact.isNotEmpty)
-                  Expanded(
-                    child: Text(
-                      contact,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color:Theme.of(context).textTheme.bodyLarge?.color,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          onTap: () {
-            setState(() {
-              selectedLedgerId = doc.id;
-              rightPaneMode = RightPaneMode.details;
-             
-
-            });
-          },
-        ),
-      );
-    },
-  ),),),
-); },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
               ),
               // Right pane
               if (!isMobile)

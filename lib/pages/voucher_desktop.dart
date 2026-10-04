@@ -80,6 +80,7 @@ class _VoucherDesktopScreenState extends State<VoucherDesktopScreen> {
 
               if (!hasPdf) {
                 return _VoucherPane(
+                  selectedDocId: selectedPdf?.docId,
                   onOpenPdf: (pdfUrl, title, docId, voucherType, voucherData) {
                     leftPaneWidth = totalWidth * 0.4;
                     _openPdfInPane(pdfUrl, title, docId, voucherType);
@@ -106,6 +107,7 @@ return Row(
       width: safeLeftWidth,
       child: showVoucherContent
           ? _VoucherPane(
+              selectedDocId: selectedPdf.docId,
               onOpenPdf: (pdfUrl, title, docId, voucherType, voucherData) {
                 _openPdfInPane(pdfUrl, title, docId, voucherType);
               },
@@ -113,7 +115,7 @@ return Row(
           : const SizedBox.expand(), // blank area while dragging
     ),
 
-  
+
       MouseRegion(
         cursor: SystemMouseCursors.resizeLeftRight,
         child: GestureDetector(
@@ -160,6 +162,7 @@ return Row(
 }
 
 class _VoucherPane extends StatelessWidget {
+  final String? selectedDocId;
   final void Function(
     String pdfUrl,
     String title,
@@ -168,11 +171,17 @@ class _VoucherPane extends StatelessWidget {
     Map<String, dynamic>? voucherData,
   ) onOpenPdf;
 
-  const _VoucherPane({required this.onOpenPdf});
+  const _VoucherPane({
+    this.selectedDocId,
+    required this.onOpenPdf,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Vouchers(onOpenPdf: onOpenPdf);
+    return Vouchers(
+      selectedDocId: selectedDocId,
+      onOpenPdf: onOpenPdf,
+    );
   }
 }
 

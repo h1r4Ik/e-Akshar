@@ -98,6 +98,7 @@ class _LedgerDesktopScreenState extends State<LedgerDesktopScreen> {
                   openingBalance: widget.openingBalance,
                   autoAction: widget.autoAction,
                   onBack: widget.onBack,
+                  selectedDocId: selectedPdf?.docId,
                   onOpenPdf: (pdfUrl, title, docId, voucherType, voucherData) {
                     leftPaneWidth = totalWidth * 0.4;
                     _openPdfInPane(pdfUrl, title, docId, voucherType);
@@ -129,6 +130,7 @@ return Row(
               openingBalance: widget.openingBalance,
               autoAction: widget.autoAction,
               onBack: widget.onBack,
+              selectedDocId: selectedPdf?.docId,
               onOpenPdf: (pdfUrl, title, docId, voucherType, voucherData) {
                 _openPdfInPane(pdfUrl, title, docId, voucherType);
               },
@@ -197,6 +199,7 @@ class _LedgerPane extends StatelessWidget {
   final double openingBalance;
   final dynamic autoAction; 
   final VoidCallback? onBack;
+  final String? selectedDocId;
 
   const _LedgerPane({
     required this.onOpenPdf,
@@ -205,6 +208,7 @@ class _LedgerPane extends StatelessWidget {
     required this.openingBalance,
     this.autoAction,
     this.onBack,
+    this.selectedDocId,
   });
 
   @override
@@ -216,6 +220,7 @@ class _LedgerPane extends StatelessWidget {
       onOpenPdf: onOpenPdf,
       autoAction: autoAction,
       onBack: onBack,
+      selectedDocId: selectedDocId,
     ); }
 }
 

@@ -10,6 +10,7 @@ import 'package:e_akshar/services/biometric_helper.dart';
 import 'package:e_akshar/widget/update_dialog.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:e_akshar/providers/theme_provider.dart';
+import 'package:e_akshar/providers/nav_provider.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -646,6 +647,68 @@ class _SettingsState extends State<SettingsScreen> {
                       onPressed: _checkForUpdates,
                     ),  
             ],),),),
+              // Keyboard Shortcuts row — desktop only
+              if (MediaQuery.of(context).size.width >= 1024)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                      ),
+                    ),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      // Navigate to shortcuts screen via NavProvider
+                      try {
+                        final navProvider = Provider.of<NavProvider>(context, listen: false);
+                        navProvider.setIndex(15);
+                      } catch (_) {
+                        // NavProvider not available (mobile context) — no-op
+                      }
+                    },
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Keyboard Shortcuts',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(
+                                        color: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.color),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'View and customize keyboard shortcuts (F1)',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.color
+                                      ?.withAlpha(100),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Iconsax.keyboard,
+                          color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(120),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
             
              
             ],

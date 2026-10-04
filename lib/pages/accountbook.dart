@@ -419,6 +419,272 @@ class _AccountBookState extends State<AccountBook> {
               );
             }
 
+            final isDesktop = MediaQuery.of(context).size.width > 800;
+            final activeSelectedLedgerId = selectedLedgerIds.isNotEmpty ? selectedLedgerIds.last : null;
+
+            if (isDesktop && activeSelectedLedgerId != null) {
+              final selectedIndex = filteredLedgers.indexWhere(
+                (l) => (l['docId']?.toString() ?? '') == activeSelectedLedgerId,
+              );
+
+              if (selectedIndex != -1) {
+                final selectedLedger = filteredLedgers[selectedIndex];
+                final otherLedgers = List<Map<String, dynamic>>.from(filteredLedgers)
+                  ..removeAt(selectedIndex);
+
+                return Stack(
+                  children: [
+                    Column(
+                      children: [
+                        const SizedBox(height: 60),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.15),
+                                blurRadius: 8,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16, vertical: 6),
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.15),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.push_pin,
+                                      size: 14,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'SELECTED LEDGER',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.8,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _buildLedgerDetailsCard(selectedLedger),
+                            ],
+                          ),
+                        ),
+                        const Divider(height: 1, thickness: 1),
+                        Expanded(
+                          child: ListView.builder(
+                            padding: const EdgeInsets.only(top: 0, bottom: 20),
+                            itemCount: otherLedgers.length,
+                            itemBuilder: (context, index) {
+                              final ledger = otherLedgers[index];
+                              return _buildLedgerDetailsCard(ledger);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      left: 0,
+                      child: ClipRRect(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 0, vertical: 15),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(0),
+                              color: const Color.fromARGB(8, 192, 190, 190),
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: Theme.of(context).dividerColor.withAlpha(50),
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 20),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.start,
+                                  children: [
+                                    ...groupFilters.map((group) {
+                                      final isSelected =
+                                          _selectedGroupFilter == group;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(right: 8),
+                                        child: GestureDetector(
+                                          onTap: () {
+                                            setState(() {
+                                              _selectedGroupFilter = group;
+                                            });
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 13, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: Theme.of(context).cardColor.withAlpha(100),
+                                              border: Border.all(
+                                                color: isSelected
+                                                    ? (Theme.of(context)
+                                                            .textTheme
+                                                            .bodySmall
+                                                            ?.color ??
+                                                        Theme.of(context).colorScheme.onSurface)
+                                                    : Theme.of(context).dividerColor.withAlpha(70),
+                                                width: 1,
+                                              ),
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              displayFilters[groupFilters.indexOf(group)],
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500,
+                                                color: isSelected
+                                                    ? Theme.of(context)
+                                                        .textTheme
+                                                        .bodySmall
+                                                        ?.color
+                                                    : Theme.of(context)
+                                                        .textTheme
+                                                        .bodySmall
+                                                        ?.color
+                                                        ?.withAlpha(160),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 0, vertical: 7),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context).cardColor,
+                                        border: Border.all(
+                                          color:
+                                              const Color.fromARGB(255, 67, 67, 67),
+                                          width: 1,
+                                        ),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceEvenly,
+                                        children: [
+                                          GestureDetector(
+                                            onTap: () {
+                                              setState(() {
+                                                if (_sortBalance) {
+                                                  _sortAscending = false;
+                                                  _sortDescending = true;
+                                                } else {
+                                                  _sortAscending = true;
+                                                  _sortDescending = false;
+                                                }
+                                                _sortBalance = !_sortBalance;
+                                              });
+                                            },
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 5),
+                                              decoration: BoxDecoration(
+                                                border: Border(
+                                                    right: BorderSide(
+                                                        color: const Color.fromARGB(
+                                                            255, 67, 67, 67),
+                                                        width: 1)),
+                                              ),
+                                              child: Row(
+                                                children: [
+                                                  Icon(Icons.arrow_upward,
+                                                      size: 14,
+                                                      color: Theme.of(context)
+                                                          .iconTheme
+                                                          .color
+                                                          ?.withAlpha(_sortAscending
+                                                              ? 255
+                                                              : _sortDescending
+                                                                  ? 100
+                                                                  : 100)),
+                                                  if (_sortAscending)
+                                                    const SizedBox(width: 4),
+                                                  if (_sortAscending)
+                                                    Text(
+                                                      'Balance',
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .bodySmall
+                                                          ?.copyWith(fontSize: 14),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          GestureDetector(
+                                            onTap: () {
+                                              setState(() {
+                                                if (_sortBalance) {
+                                                  _sortAscending = false;
+                                                  _sortDescending = true;
+                                                } else {
+                                                  _sortAscending = true;
+                                                  _sortDescending = false;
+                                                }
+                                                _sortBalance = !_sortBalance;
+                                              });
+                                            },
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                  horizontal: 8),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Icon(Icons.arrow_downward,
+                                                      size: 14,
+                                                      color: Theme.of(context)
+                                                          .iconTheme
+                                                          .color),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
+            }
+
             return Stack(
               children: [
                 ListView.builder(
@@ -854,6 +1120,23 @@ class _AccountBookState extends State<AccountBook> {
                   type: SnackBarType.warning,
                 );
               } },
+          onSecondaryTap: () {
+            if (ledger['docId']?.toString().isNotEmpty == true) {
+              _selectLedger(ledger['docId']?.toString() ?? '');
+            } else {
+              CustomSnackBar.show(
+                context,
+                message: 'Cannot show menu: missing document id',
+                type: SnackBarType.warning,
+              );
+            }
+          },
+          onSecondaryTapDown: (details) {
+            _tapPosition = details.globalPosition;
+            if (ledger['docId']?.toString().isNotEmpty == true) {
+              _selectLedger(ledger['docId']?.toString() ?? '');
+            }
+          },
           behavior: HitTestBehavior.opaque,
           child: Container(
             decoration: BoxDecoration(

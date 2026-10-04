@@ -112,23 +112,12 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
           child: LayoutBuilder(
             builder: (context, constraints) {
               bool isDesktop = constraints.maxWidth > 1024;
-              Widget logo = Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                     
-                      
-                    ),
-                    child: Image.asset('assets/logo_tr.png',
-                        width: isDesktop ? 200 : 250),
-                  ),
-                 ],
+              Widget logo = Image.asset(
+                'assets/logo_tr.png',
+                width: isDesktop ? 220 : 250,
               );
               Widget card = Container(
-                width: isDesktop ? 500 : double.infinity,
+                width: isDesktop ? 450 : double.infinity,
                 height: isDesktop ? constraints.maxHeight * 0.7 : null,
                 margin: EdgeInsets.symmetric(
                     horizontal: isDesktop ? 0 : 10.0,
@@ -157,41 +146,37 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                                 .color!
                                 .withValues(alpha: 0.7)),
                         filled: false,
-                    
-                      
                       ),
                     ),
                     const SizedBox(height: 16),
                     TextField(
                       controller: passwordController,
                       obscureText: obscureText,
-                      
                       style: TextStyle(
                           color: Theme.of(context).textTheme.labelSmall!.color),
                       decoration: InputDecoration(
                         prefixIcon: Icon(Icons.password_outlined,
                             color: Theme.of(context).iconTheme.color),
-                      hintText: "Password",
-                      hintStyle: TextStyle(
+                        hintText: "Password",
+                        hintStyle: TextStyle(
                             color: Theme.of(context)
                                 .textTheme
                                 .labelSmall!
                                 .color!
                                 .withValues(alpha: 0.7)),
                         filled: false,
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          obscureText ? Iconsax.eye : Iconsax.eye_slash,
-                          color: Theme.of(context).iconTheme.color,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            obscureText ? Iconsax.eye : Iconsax.eye_slash,
+                            color: Theme.of(context).iconTheme.color,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              obscureText = !obscureText;
+                            });
+                          },
                         ),
-                        onPressed: () {
-                          setState(() {
-                            // Toggle password visibility
-                            obscureText = !obscureText;
-                          });
-                        },),
                       ),
-                      
                     ),
                     const SizedBox(height: 30),
                     if (_status.isNotEmpty) ...[
@@ -205,76 +190,84 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                         ),
                       ),
                     ],
-
                     const SizedBox(height: 10),
-                      Align(
+                    Align(
                       alignment: Alignment.centerLeft,
-                      child:
-                   SizedBox(
-                           width: 130,
-                            height: 20,
-                            child: 
-                            GestureDetector(
-                              onTap: () => _forgotPassword(context),
-                              child:  Container(
-                                
-                              
-                              child:
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    "Forgot Password?",
-                                    style: TextStyle(
+                      child: SizedBox(
+                        width: 130,
+                        height: 20,
+                        child: GestureDetector(
+                          onTap: () => _forgotPassword(context),
+                          child: Container(
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "Forgot Password?",
+                                  style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Theme.of(context).textTheme.bodySmall?.color
-                                  ),
-                                  )
-                                ],
-                              ),
+                                      color: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.color),
+                                )
+                              ],
                             ),
-                          ),),),
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 24),
                     Align(
                       alignment: Alignment.centerRight,
-                      child:
-                    _isLoading
-                        ? JumpingDotsLoader()
-                        : SizedBox(
-                           width: 130,
-                            height: 50,
-                            child: 
-                            GestureDetector(
-                              onTap: _submit,
-                              child:  Container(
-                                decoration: BoxDecoration(
-                                  border: Border(bottom: BorderSide(
-                                    color: Theme.of(context).textTheme.titleLarge!.color!,
-                                    width: 1.0,
-                                  )),
+                      child: _isLoading
+                          ? JumpingDotsLoader()
+                          : SizedBox(
+                              width: 130,
+                              height: 50,
+                              child: GestureDetector(
+                                onTap: _submit,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    border: Border(
+                                        bottom: BorderSide(
+                                      color: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge!
+                                          .color!,
+                                      width: 1.0,
+                                    )),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        "Sign In",
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                          color: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge!
+                                              .color,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        Icons.arrow_forward,
+                                        size: 20,
+                                        color: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge!
+                                            .color,
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              
-                              child:
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    "Sign In",
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w600,
-                                      color: Theme.of(context).textTheme.titleLarge!.color,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Icon(Icons.arrow_forward, size: 20,
-                                      color: Theme.of(context).textTheme.titleLarge!.color,
-                                  ),
-                                ],
                               ),
                             ),
-                          ),),),
+                    ),
                     const SizedBox(height: 24),
                   ],
                 ),
@@ -283,10 +276,7 @@ class _LogInState extends State<LogIn> with SingleTickerProviderStateMixin {
                 return Row(
                   children: [
                     Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.all(40),
-                        child: logo,
-                      ),
+                      child: Center(child: logo),
                     ),
                     Expanded(
                       child: Center(child: card),

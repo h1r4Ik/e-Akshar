@@ -30,6 +30,7 @@ class AccountLedger extends StatefulWidget {
   final String ledgerName;
   final double openingBalance;
   final VoidCallback? onBack;
+  final String? selectedDocId;
 
   const AccountLedger({
     super.key,
@@ -39,6 +40,7 @@ class AccountLedger extends StatefulWidget {
     this.onOpenPdf,
     this.autoAction,
     this.onBack,
+    this.selectedDocId,
   });
 
   @override
@@ -2304,15 +2306,95 @@ class _AccountLedgerState extends State<AccountLedger> {
                                         ],
                                       ),
                                     )
-                                  : ListView.builder(
-                                      itemCount: displayTransactions.length,
-                                      itemBuilder: (context, index) {
-                                        final transaction =
-                                            displayTransactions[index];
-                                        return _buildTransactionCard(
-                                            transaction, index);
-                                      },
-                                    ),
+                                  : () {
+                                      final isDesktop = MediaQuery.of(context).size.width > 800;
+                                      final activeSelectedDocId = widget.selectedDocId;
+
+                                      if (isDesktop && activeSelectedDocId != null && activeSelectedDocId.isNotEmpty) {
+                                        final selectedIndex = displayTransactions.indexWhere(
+                                          (t) => (t['docId']?.toString() ?? '') == activeSelectedDocId,
+                                        );
+
+                                        if (selectedIndex != -1) {
+                                          final selectedTransaction = displayTransactions[selectedIndex];
+                                          final otherTransactions = List<Map<String, dynamic>>.from(displayTransactions)
+                                            ..removeAt(selectedIndex);
+
+                                          return Column(
+                                            children: [
+                                              Container(
+                                                decoration: BoxDecoration(
+                                                  color: Theme.of(context).cardColor,
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: Colors.black.withValues(alpha: 0.15),
+                                                      blurRadius: 8,
+                                                      offset: const Offset(0, 4),
+                                                    ),
+                                                  ],
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  children: [
+                                                    Container(
+                                                      padding: const EdgeInsets.symmetric(
+                                                          horizontal: 16, vertical: 6),
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .primary
+                                                          .withValues(alpha: 0.15),
+                                                      child: Row(
+                                                        children: [
+                                                          Icon(
+                                                            Icons.push_pin,
+                                                            size: 14,
+                                                            color: Theme.of(context).colorScheme.primary,
+                                                          ),
+                                                          const SizedBox(width: 6),
+                                                          Text(
+                                                            'SELECTED TRANSACTION',
+                                                            style: TextStyle(
+                                                              fontSize: 11,
+                                                              fontWeight: FontWeight.bold,
+                                                              letterSpacing: 0.8,
+                                                              color: Theme.of(context)
+                                                                  .colorScheme
+                                                                  .primary,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    _buildTransactionCard(selectedTransaction, selectedIndex),
+                                                  ],
+                                                ),
+                                              ),
+                                              const Divider(height: 1, thickness: 1),
+                                              Expanded(
+                                                child: ListView.builder(
+                                                  padding: const EdgeInsets.only(top: 0, bottom: 20),
+                                                  itemCount: otherTransactions.length,
+                                                  itemBuilder: (context, index) {
+                                                    final transaction = otherTransactions[index];
+                                                    return _buildTransactionCard(transaction, index);
+                                                  },
+                                                ),
+                                              ),
+                                            ],
+                                          );
+                                        }
+                                      }
+
+                                      return ListView.builder(
+                                        itemCount: displayTransactions.length,
+                                        itemBuilder: (context, index) {
+                                          final transaction =
+                                              displayTransactions[index];
+                                          return _buildTransactionCard(
+                                              transaction, index);
+                                        },
+                                      );
+                                    }(),
                             ),
                           ],
                         ),
@@ -2787,6 +2869,17 @@ class _AccountLedgerState extends State<AccountLedger> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTapDown: (details) => _tapPosition = details.globalPosition,
+        onSecondaryTapDown: (details) {
+          _tapPosition = details.globalPosition;
+          if (docId.isNotEmpty) {
+            _showVoucherActionMenu(
+              context,
+              details.globalPosition,
+              docId,
+              transaction,
+            );
+          }
+        },
         child: 
       Container(
         decoration: BoxDecoration(

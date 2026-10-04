@@ -155,6 +155,7 @@ class _ConfirmDeleteDialogState extends State<_ConfirmDeleteDialog> {
 }
 
 class Vouchers extends StatefulWidget {
+  final String? selectedDocId;
   final void Function(
     String pdfUrl,
     String title,
@@ -162,7 +163,7 @@ class Vouchers extends StatefulWidget {
     String? voucherType,
     Map<String, dynamic>? voucherData,
   )? onOpenPdf;
-  const Vouchers({super.key, this.onOpenPdf});
+  const Vouchers({super.key, this.selectedDocId, this.onOpenPdf});
 
   @override
   State<Vouchers> createState() => _VouchersState();
@@ -173,6 +174,7 @@ class _VouchersState extends State<Vouchers>
   static const String _defaultAccountId = '';
   String accountName = '';
   String _accountId = _defaultAccountId;
+  String? _selectedDesktopDocId;
   TextEditingController searchController = TextEditingController();
   String searchQuery = '';
   String selectedVoucherType = 'All';
@@ -1761,6 +1763,89 @@ class _VouchersState extends State<Vouchers>
               );
             }
 
+            final activeSelectedDocId = widget.selectedDocId ?? _selectedDesktopDocId;
+            final isDesktop = !isMobile;
+
+            if (isDesktop && activeSelectedDocId != null && activeSelectedDocId.isNotEmpty) {
+              final selectedIndex = filtered.indexWhere(
+                (v) => (v['docId']?.toString() ?? '') == activeSelectedDocId,
+              );
+
+              if (selectedIndex != -1) {
+                final selectedVoucher = filtered[selectedIndex];
+                final otherVouchers = List<Map<String, dynamic>>.from(filtered)
+                  ..removeAt(selectedIndex);
+
+                return Column(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.15),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 6),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.15),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.push_pin,
+                                      size: 14,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'SELECTED VOUCHER',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.8,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          _buildVoucherCard(selectedVoucher, isSticky: true),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, thickness: 1),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.only(top: 0, bottom: 20),
+                        itemCount: otherVouchers.length,
+                        itemBuilder: (context, index) {
+                          final voucher = otherVouchers[index];
+                          return _buildVoucherCard(voucher);
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              }
+            }
+
             return Stack(
               children: [
                 ListView.builder(
@@ -1859,44 +1944,8 @@ class _VouchersState extends State<Vouchers>
     }
   }
 
-//   Widget _buildStatusChip(String receiptStatus) {
-//   final isPaid = status == 'paid';
-
-//   return GestureDetector(
-//     onTap: () async {
-//   if (receiptStatus == 'Unpaid') {
-//     final pickedDate = await showDatePicker(
-//       context: context,
-//       initialDate: DateTime.now(),
-//       firstDate: DateTime(2020),
-//       lastDate: DateTime.now(),
-//     );
-
-//     if (pickedDate != null) {
-//       await _updatereceiptStatus(
-//         collection: collection,
-//         docId: docId,
-//         newStatus: 'Paid',
-//         paidDate: pickedDate,
-//       );
-//     }
-//   }
-//    },
-//   child: Container(
-
-//     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-
-//     child: Text(
-//       isPaid ? 'Paid' : 'Unpaid',
-//       style: isPaid? Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 11):Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 11),
-//       ),
-//   ),
-
-//   );
-// }
-
   //  FIXED: No overflow Row with Swipe Actions
-  Widget _buildVoucherCard(Map<String, dynamic> voucher) {
+  Widget _buildVoucherCard(Map<String, dynamic> voucher, {bool isSticky = false}) {
     final docId = voucher['docId']?.toString() ?? '';
     final formatter = NumberFormat('#,##,##0.00', 'en_IN');
     final voucherType = voucher['voucherType']?.toString();
@@ -1917,24 +1966,45 @@ class _VouchersState extends State<Vouchers>
         voucher['amount']?.toString() ??
         voucher['total']?.toString() ??
         '0';
-    final isCardSelected = selectedVoucherIds.contains(docId);
+    final isCardSelected = isSticky || selectedVoucherIds.contains(docId);
 
     // Card content widget
     final cardContent = Material(
-      elevation: 3,
+      elevation: isSticky ? 4 : 3,
       borderRadius: BorderRadius.circular(0),
       shadowColor: Colors.transparent,
-      color: isCardSelected
-          ? Theme.of(context).primaryColor.withAlpha(10)
-          : Theme.of(context).scaffoldBackgroundColor,
+      color: isSticky
+          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+          : isCardSelected
+              ? Theme.of(context).primaryColor.withAlpha(10)
+              : Theme.of(context).scaffoldBackgroundColor,
       child: Container(
         decoration: BoxDecoration(
-          color: isCardSelected
-              ? Theme.of(context).colorScheme.secondary.withAlpha(40)
-              : Theme.of(context).scaffoldBackgroundColor,
+          color: isSticky
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
+              : isCardSelected
+                  ? Theme.of(context).colorScheme.secondary.withAlpha(40)
+                  : Theme.of(context).scaffoldBackgroundColor,
+          border: isSticky
+              ? Border.all(
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.6),
+                  width: 1.5,
+                )
+              : null,
           borderRadius: BorderRadius.circular(0),
         ),
         child: GestureDetector(
+          onSecondaryTap: () {
+            if (docId.isNotEmpty) {
+              _selectVoucher(docId);
+            } else {
+              CustomSnackBar.show(
+                context,
+                message: 'Cannot show menu: missing document id',
+                type: SnackBarType.warning,
+              );
+            }
+          },
           child: ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -2044,6 +2114,9 @@ class _VouchersState extends State<Vouchers>
 
               if (pdfUrl.isNotEmpty) {
                 if (widget.onOpenPdf != null) {
+                  setState(() {
+                    _selectedDesktopDocId = docId;
+                  });
                   // Desktop path: delegate to parent to handle showing in pane
                   widget.onOpenPdf!(
                     pdfUrl,

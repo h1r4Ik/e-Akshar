@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/providers/nav_provider.dart';
+import 'package:e_akshar/providers/shortcut_provider.dart';
 import 'package:e_akshar/widget/sidebar.dart';
+import 'package:e_akshar/widget/shortcut_wrapper.dart';
 import 'package:e_akshar/pages/pdfview_screen.dart';
 import 'package:jumping_dot/jumping_dot.dart';
 import 'package:e_akshar/pages/accountbook.dart';
@@ -20,14 +22,22 @@ import 'package:e_akshar/providers/account_provider.dart';
 import 'package:e_akshar/pages/ledger_desktop.dart';
 import 'package:e_akshar/pages/accountledger.dart';
 import 'package:e_akshar/pages/notification.dart';
+import 'package:e_akshar/pages/shortcuts_screen.dart';
 
 class DesktopHome extends StatelessWidget {
   const DesktopHome({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<NavProvider>(
-      create: (_) => NavProvider(),
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<NavProvider>(create: (_) => NavProvider()),
+        ChangeNotifierProvider<ShortcutProvider>(create: (_) {
+          final provider = ShortcutProvider();
+          provider.init();
+          return provider;
+        }),
+      ],
       child: const _DesktopHomeShell(),
     );
   }
@@ -123,6 +133,13 @@ case 14:
     onBack: () => navProvider.setIndex(13),
   );
   break;
+
+      case 15:
+        content = ShortcutsScreen(
+          onBack: () => navProvider.setIndex(14),
+        );
+        break;
+
       case 30:
         content = const ManageAccountsPage();
         break;
@@ -236,11 +253,13 @@ case 14:
     }
 
     return Scaffold(
-      body: Row(
-        children: [
-          const DesktopSidebar(),
-          Expanded(child: content),
-        ],
+      body: DesktopShortcutWrapper(
+        child: Row(
+          children: [
+            const DesktopSidebar(),
+            Expanded(child: content),
+          ],
+        ),
       ),
     );
   }

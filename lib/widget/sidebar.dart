@@ -21,32 +21,6 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
   late NavProvider _navProvider;
   bool isCollapsed = false; // For future use if you want to implement collapsible sidebar
 
-
-  // Map of first letters to navigation indices
-  final Map<String, int> _keyboardShortcuts = {
-    'a': 0, // Accounts Info (dropdown index)
-    'g': 1, // Groups (dropdown index)
-    'l': 2, // Ledgers (dropdown index)
-    'v': 3, // Billing (dropdown index)
-    
-    'c': 6,
-    'd': 7,
-    
-
-    // Vouchers
-    'o': 10, //voucher types
-    't': 11, // Transactions
-    'b': 12, // Account Books
-    'n': 22, // Notifications
-    'p': 13, // Profile
-    'e': 14, // Settings
-
-    's': 4,
-    'm': 5,
-    'i': 8,
-    'u': 9,
-  };
-
   @override
   void initState() {
     super.initState();
@@ -57,24 +31,6 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
   void dispose() {
     _focusNode.dispose();
     super.dispose();
-  }
-
-  void _handleKeyPress(RawKeyEvent event) {
-    if (event is RawKeyDownEvent) {
-      final String key = event.logicalKey.keyLabel.toLowerCase();
-      if (_keyboardShortcuts.containsKey(key)) {
-        final int targetIndex = _keyboardShortcuts[key]!;
-
-        // If it's a dropdown, toggle it
-        if (key == 'a' || key == 'v') {
-          _navProvider.toggleDropdown(targetIndex, isMainDropdown: true);
-        } else if (key == 'g' || key == 'l') {
-          _navProvider.toggleDropdown(targetIndex, isMainDropdown: false);
-        } else {
-          _navProvider.setIndex(targetIndex);
-        }
-      }
-    }
   }
 
   @override
@@ -231,6 +187,11 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
                 ],
               ),
             ),
+             _buildNavItem(
+               Iconsax.keyboard,
+               'Shortcuts',
+               index: 15,
+             ),
              Container(
               margin: const EdgeInsets.only(bottom: 5),
               child: _buildNavItem(

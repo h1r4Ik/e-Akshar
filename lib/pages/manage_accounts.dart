@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:e_akshar/providers/account_provider.dart';
 import 'package:e_akshar/widget/responsive_home.dart';
 import 'package:e_akshar/widget/snackbar.dart';
+import 'package:e_akshar/widget/sidebar.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
@@ -12,183 +13,17 @@ import 'package:e_akshar/providers/nav_provider.dart';
 import 'dart:io' as Platform;
 import 'package:e_akshar/widget/jumping_dots_loader.dart';
 
-class ManageAccountsPage extends StatelessWidget {
+class ManageAccountsPage extends StatefulWidget {
   final bool entryFlow;
 
   const ManageAccountsPage({super.key, this.entryFlow = false});
 
   @override
-  Widget build(BuildContext context) {
-    return Consumer<AccountProvider>(
-      builder: (context, accountProvider, child) {
-        final accounts = accountProvider.accounts;
+  State<ManageAccountsPage> createState() => _ManageAccountsPageState();
+}
 
-        return Scaffold(
-          appBar: AppBar(
-            automaticallyImplyLeading: !entryFlow,
-            title: Text(entryFlow ? 'Choose Account' : 'Manage Accounts'),
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () {
-              Platform.Platform.isAndroid || Platform.Platform.isIOS
-                  ? _openAccountForm(context)
-                  : context.read<NavProvider>().openCreateAccount();
-            },
-            icon: const Icon(Icons.add),
-            label: const Text('Add Account'),
-          ),
-          body: accountProvider.isLoading
-              ? const Center(child: JumpingDotsLoader())
-              : accounts.isEmpty
-                  ? _EmptyAccountsState(
-                      entryFlow: entryFlow,
-                      onAdd: () => _openAccountForm(context),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: accounts.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final account = accounts[index];
-                        final accountId = account['id']?.toString() ?? '';
-                        final accountName = (account['name'] ??
-                                account['displayName'] ??
-                                accountId)
-                            .toString();
-                        final isActive =
-                            accountId == accountProvider.activeAccountId;
-
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: () async {
-                            await accountProvider.setActiveAccount(accountId);
-
-                            // 1. Show the non-dismissible loading dialog with jumping dots
-                            showDialog(
-                              context: context,
-                              barrierDismissible:
-                                  false, // Prevents user from dismissing it by tapping outside
-                              builder: (BuildContext context) {
-                                return const Center(
-                                  child: JumpingDotsLoader(),
-                                );
-                              },
-                            );
-
-                            // 2. Delay execution for 10 seconds
-                            await Future.delayed(const Duration(seconds: 3));
-
-                            // 3. Ensure the context is still valid/mounted before navigating
-                            if (context.mounted) {
-                              // Dismiss the loading dialog
-                              Navigator.of(context).pop();
-
-                              // Redirect to ResponsiveHome
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const ResponsiveHome(),
-                                ),
-                              );
-
-                              // Show confirmation snackbar
-                              CustomSnackBar.show(
-                                context,
-                                message: 'Active Account : $accountName',
-                                type: SnackBarType.info,
-                              );
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).cardColor,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: isActive
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(context)
-                                        .dividerColor
-                                        .withValues(alpha: 0.2),
-                                width: isActive ? 1 : 0.6,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.04),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                _AccountLogoAvatar(
-                                    account: account, radius: 28),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        accountName,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                              color: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall
-                                                  ?.color,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        _subtitleFor(account),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: Theme.of(context)
-                                                  .secondaryHeaderColor,
-                                              fontSize: 13,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => AccountDetailsPage(
-                                          accountId: accountId,
-                                          entryFlow: entryFlow,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  icon: Icon(
-                                    Icons.arrow_forward_ios,
-                                    size: 20,
-                                    color: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.color,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-        );
-      },
-    );
-  }
+class _ManageAccountsPageState extends State<ManageAccountsPage> {
+  String? _selectedAccountId;
 
   static String _subtitleFor(Map<String, dynamic> account) {
     final gstin = (account['gstin'] ?? account['salesTaxNo'] ?? '').toString();
@@ -212,6 +47,470 @@ class ManageAccountsPage extends StatelessWidget {
       ),
     );
   }
+
+  void _openAccountFormDesktop(
+    BuildContext context, {
+    Map<String, dynamic>? account,
+  }) {
+    try {
+      final nav = context.read<NavProvider>();
+      if (account != null) {
+        nav.openEditAccount(account['id'].toString());
+      } else {
+        nav.openCreateAccount();
+      }
+    } catch (_) {
+      _openAccountForm(context, account: account);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AccountProvider>(
+      builder: (context, accountProvider, child) {
+        final accounts = accountProvider.accounts;
+        final activeId = accountProvider.activeAccountId;
+        final selectedId = _selectedAccountId ??
+            (accounts.any((a) => a['id'] == activeId)
+                ? activeId
+                : (accounts.isNotEmpty ? accounts.first['id']?.toString() : null));
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            bool isDesktop = constraints.maxWidth > 800;
+
+            Widget bodyWidget = accountProvider.isLoading
+                ? const Center(child: JumpingDotsLoader())
+                : accounts.isEmpty
+                    ? _EmptyAccountsState(
+                        entryFlow: widget.entryFlow,
+                        onAdd: () => _openAccountForm(context),
+                      )
+                    : isDesktop
+                        ? _buildDesktopSplitView(
+                            context,
+                            accountProvider,
+                            accounts,
+                            selectedId,
+                          )
+                        : _buildMobileList(
+                            context,
+                            accountProvider,
+                            accounts,
+                          );
+
+            bool hasSidebarAncestor = false;
+            try {
+              Provider.of<NavProvider>(context, listen: false);
+              if (ModalRoute.of(context)?.canPop != true) {
+                hasSidebarAncestor = true;
+              }
+            } catch (_) {
+              hasSidebarAncestor = false;
+            }
+
+            if (isDesktop && !hasSidebarAncestor) {
+              Widget desktopContent = Scaffold(
+                body: Row(
+                  children: [
+                    const DesktopSidebar(),
+                    Expanded(
+                      child: Scaffold(
+                        appBar: AppBar(
+                          automaticallyImplyLeading: !widget.entryFlow,
+                          title: Text(widget.entryFlow ? 'Choose Account' : 'Manage Accounts'),
+                        ),
+                        body: bodyWidget,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+
+              try {
+                Provider.of<NavProvider>(context, listen: false);
+                return desktopContent;
+              } catch (_) {
+                return ChangeNotifierProvider<NavProvider>(
+                  create: (_) => NavProvider(),
+                  child: desktopContent,
+                );
+              }
+            }
+
+            return Scaffold(
+              appBar: AppBar(
+                automaticallyImplyLeading: !widget.entryFlow,
+                title: Text(widget.entryFlow ? 'Choose Account' : 'Manage Accounts'),
+              ),
+              floatingActionButton: isDesktop
+                  ? null
+                  : FloatingActionButton.extended(
+                      onPressed: () {
+                        Platform.Platform.isAndroid || Platform.Platform.isIOS
+                            ? _openAccountForm(context)
+                            : _openAccountFormDesktop(context);
+                      },
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Account'),
+                    ),
+              body: bodyWidget,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildDesktopSplitView(
+    BuildContext context,
+    AccountProvider accountProvider,
+    List<Map<String, dynamic>> accounts,
+    String? selectedId,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Left Column: Account Selection List
+        SizedBox(
+          width: 380,
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Accounts List',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).textTheme.bodySmall?.color,
+                          ),
+                    ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () {
+                        Platform.Platform.isAndroid || Platform.Platform.isIOS
+                            ? _openAccountForm(context)
+                            : _openAccountFormDesktop(context);
+                      },
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add Account', style: TextStyle(fontSize: 13)),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: accounts.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final account = accounts[index];
+                    final accountId = account['id']?.toString() ?? '';
+                    final accountName = (account['name'] ??
+                            account['displayName'] ??
+                            accountId)
+                        .toString();
+                    final isSelected = accountId == selectedId;
+                    final isActive = accountId == accountProvider.activeAccountId;
+
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        setState(() {
+                          _selectedAccountId = accountId;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
+                              : Theme.of(context).cardColor,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isSelected
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(context)
+                                    .dividerColor
+                                    .withValues(alpha: 0.2),
+                            width: isSelected ? 2.0 : 0.6,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: isSelected
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.2)
+                                  : Colors.black.withValues(alpha: 0.04),
+                              blurRadius: isSelected ? 10 : 6,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            _AccountLogoAvatar(account: account, radius: 26),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          accountName,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                                color: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall
+                                                    ?.color,
+                                              ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (isActive) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary
+                                                .withValues(alpha: 0.2),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            'Active',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _subtitleFor(account),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .secondaryHeaderColor,
+                                          fontSize: 12,
+                                        ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.arrow_forward_ios,
+                              size: 16,
+                              color: isSelected
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.color
+                                      ?.withValues(alpha: 0.4),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          width: 1,
+          color: Theme.of(context).dividerColor.withValues(alpha: 0.15),
+        ),
+        // Right Column: Highlighted Active Account Details View
+        Expanded(
+          child: selectedId == null
+              ? const Center(child: Text('Select an account to view details'))
+              : AccountDetailsViewContent(
+                  accountId: selectedId,
+                  entryFlow: widget.entryFlow,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMobileList(
+    BuildContext context,
+    AccountProvider accountProvider,
+    List<Map<String, dynamic>> accounts,
+  ) {
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: accounts.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final account = accounts[index];
+        final accountId = account['id']?.toString() ?? '';
+        final accountName = (account['name'] ??
+                account['displayName'] ??
+                accountId)
+            .toString();
+        final isActive = accountId == accountProvider.activeAccountId;
+
+        return InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () async {
+            await accountProvider.setActiveAccount(accountId);
+
+            showDialog(
+              context: context,
+              barrierDismissible: false,
+              builder: (BuildContext context) {
+                return const Center(
+                  child: JumpingDotsLoader(),
+                );
+              },
+            );
+
+            await Future.delayed(const Duration(seconds: 3));
+
+            if (context.mounted) {
+              Navigator.of(context).pop();
+
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ResponsiveHome(),
+                ),
+              );
+
+              CustomSnackBar.show(
+                context,
+                message: 'Active Account : $accountName',
+                type: SnackBarType.info,
+              );
+            }
+          },
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isActive
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context)
+                        .dividerColor
+                        .withValues(alpha: 0.2),
+                width: isActive ? 1 : 0.6,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                _AccountLogoAvatar(account: account, radius: 28),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        accountName,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.color,
+                            ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _subtitleFor(account),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(
+                              color: Theme.of(context)
+                                  .secondaryHeaderColor,
+                              fontSize: 13,
+                            ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AccountDetailsPage(
+                          accountId: accountId,
+                          entryFlow: widget.entryFlow,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: Icon(
+                    Icons.arrow_forward_ios,
+                    size: 20,
+                    color: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.color,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class AccountDetailsPage extends StatelessWidget {
@@ -229,12 +528,48 @@ class AccountDetailsPage extends StatelessWidget {
     return Consumer<AccountProvider>(
       builder: (context, accountProvider, child) {
         final account = accountProvider.getAccountById(accountId);
+        final accountName = account != null
+            ? (account['name'] ?? account['displayName'] ?? accountId).toString()
+            : 'Account Details';
+
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () {
+                Navigator.pop(context);
+              },
+            ),
+            title: Text(accountName),
+          ),
+          body: AccountDetailsViewContent(
+            accountId: accountId,
+            entryFlow: entryFlow,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class AccountDetailsViewContent extends StatelessWidget {
+  final String accountId;
+  final bool entryFlow;
+
+  const AccountDetailsViewContent({
+    super.key,
+    required this.accountId,
+    this.entryFlow = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AccountProvider>(
+      builder: (context, accountProvider, child) {
+        final account = accountProvider.getAccountById(accountId);
 
         if (account == null) {
-          return Scaffold(
-            appBar: AppBar(title: const Text('Account Details')),
-            body: const Center(child: Text('Account not found')),
-          );
+          return const Center(child: Text('Account not found'));
         }
 
         final accountName =
@@ -253,105 +588,97 @@ class AccountDetailsPage extends StatelessWidget {
         final address =
             (account['address'] ?? account['location'] ?? '').toString();
 
-        return Scaffold(
-          appBar: AppBar(
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: () {
-                Navigator.pop(context);
-              },
-            ),
-            title: Text(accountName),
-          
-          ),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).cardColor,
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 16,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    _AccountLogoAvatar(account: account, radius: 42),
-                    const SizedBox(height: 14),
-                    Text(
-                      accountName,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).textTheme.bodySmall?.color,
-                          ),
-                    ),
-                    if (address.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        address,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              _InfoCard(
-                title: 'Business Details',
-                children: [
-                  _InfoRow(label: 'GSTIN', value: gstin),
-                  _InfoRow(label: 'Contact No.', value: contactNo),
-                ],
-              ),
-              const SizedBox(height: 16),
-              _InfoCard(
-                title: 'Bank Details',
-                children: [
-                  _InfoRow(label: 'Bank', value: bank),
-                  _InfoRow(label: 'Account No.', value: bankAc),
-                  _InfoRow(label: 'IFSC', value: ifsc),
-                ],
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                height: 52,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).cardColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.primary,
-                        width: 0.5,
-                      ),
-                    ),
-                    elevation: 2,
+        return ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 16,
+                    offset: const Offset(0, 5),
                   ),
-                  onPressed: () async {
-                    await accountProvider.setActiveAccount(accountId);
-                    if (!context.mounted) return;
-                     // 1. Show the non-dismissible loading dialog with jumping dots
-                            showDialog(
-                              context: context,
-                              barrierDismissible:
-                                  false, // Prevents user from dismissing it by tapping outside
-                              builder: (BuildContext context) {
-                                return const Center(
-                                  child: JumpingDotsLoader(),
-                                );
-                              },
-                            );
+                ],
+              ),
+              child: Column(
+                children: [
+                  _AccountLogoAvatar(account: account, radius: 42),
+                  const SizedBox(height: 14),
+                  Text(
+                    accountName,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Theme.of(context).textTheme.bodySmall?.color,
+                        ),
+                  ),
+                  if (address.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      address,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            _InfoCard(
+              title: 'Business Details',
+              children: [
+                _InfoRow(label: 'GSTIN', value: gstin),
+                _InfoRow(label: 'Contact No.', value: contactNo),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _InfoCard(
+              title: 'Bank Details',
+              children: [
+                _InfoRow(label: 'Bank', value: bank),
+                _InfoRow(label: 'Account No.', value: bankAc),
+                _InfoRow(label: 'IFSC', value: ifsc),
+              ],
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 52,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.primary,
+                      width: 0.5,
+                    ),
+                  ),
+                  elevation: 2,
+                ),
+                onPressed: () async {
+                  await accountProvider.setActiveAccount(accountId);
+                  if (!context.mounted) return;
 
-                            // 2. Delay execution for 10 seconds
-                            await Future.delayed(const Duration(seconds: 5));
+                  showDialog(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (BuildContext context) {
+                      return const Center(
+                        child: JumpingDotsLoader(),
+                      );
+                    },
+                  );
+
+                  await Future.delayed(const Duration(seconds: 3));
+
+                  if (context.mounted) {
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    }
 
                     if (entryFlow) {
                       Navigator.pushAndRemoveUntil(
@@ -369,26 +696,33 @@ class AccountDetailsPage extends StatelessWidget {
                         ),
                       );
                     }
-                  },
-                  child: Text('Continue with this Account >'),
-                ),
+
+                    CustomSnackBar.show(
+                      context,
+                      message: 'Active Account : $accountName',
+                      type: SnackBarType.info,
+                    );
+                  }
+                },
+                child: const Text('Continue with this Account >'),
               ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 52,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).cardColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.primary,
-                        width: 0.5,
-                      ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 52,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.primary,
+                      width: 0.5,
                     ),
-                    elevation: 2,
                   ),
-                 onPressed: () async {
+                  elevation: 2,
+                ),
+                onPressed: () async {
                   Platform.Platform.isAndroid || Platform.Platform.isIOS
                       ? await Navigator.push(
                           context,
@@ -396,46 +730,61 @@ class AccountDetailsPage extends StatelessWidget {
                             builder: (_) => AccountFormPage(account: account),
                           ),
                         )
-                      : context.read<NavProvider>().openEditAccount(accountId);
+                      : _openEditDesktop(context, accountId, account);
                 },
-                  child: Text(
-                    'Edit Account',
-                    style: TextStyle(color: Theme.of(context).primaryColor),
-                  ),
+                child: Text(
+                  'Edit Account',
+                  style: TextStyle(color: Theme.of(context).primaryColor),
                 ),
               ),
-           
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 52,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Theme.of(context).cardColor,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(
-                        color: Theme.of(context).colorScheme.primary,
-                        width: 0.5,
-                      ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 52,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).cardColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.primary,
+                      width: 0.5,
                     ),
-                    elevation: 2,
                   ),
-                  onPressed: () async {
-                    await accountProvider.setActiveAccount(accountId);
-                    if (!context.mounted) return;
-                    _deleteAccount(context, account);
-                  },
-                  child: Text(
-                    'Delete Account',
-                    style: TextStyle(color: Colors.red),
-                  ),
+                  elevation: 2,
+                ),
+                onPressed: () async {
+                  await accountProvider.setActiveAccount(accountId);
+                  if (!context.mounted) return;
+                  _deleteAccount(context, account);
+                },
+                child: const Text(
+                  'Delete Account',
+                  style: TextStyle(color: Colors.red),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
+  }
+
+  void _openEditDesktop(
+    BuildContext context,
+    String accountId,
+    Map<String, dynamic> account,
+  ) {
+    try {
+      context.read<NavProvider>().openEditAccount(accountId);
+    } catch (_) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => AccountFormPage(account: account),
+        ),
+      );
+    }
   }
 
   Future<void> _deleteAccount(
@@ -486,7 +835,6 @@ class AccountDetailsPage extends StatelessWidget {
           message: 'Account $accountName deleted',
           type: SnackBarType.success,
         );
-        Navigator.pop(context);
       }
     } catch (e) {
       if (context.mounted) {
