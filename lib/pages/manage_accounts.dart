@@ -588,6 +588,8 @@ class AccountDetailsViewContent extends StatelessWidget {
         final address =
             (account['address'] ?? account['location'] ?? '').toString();
 
+        final phone = (account['phone'] ?? '').toString();
+
         return ListView(
           padding: const EdgeInsets.all(24),
           children: [
@@ -632,7 +634,8 @@ class AccountDetailsViewContent extends StatelessWidget {
               title: 'Business Details',
               children: [
                 _InfoRow(label: 'GSTIN', value: gstin),
-                _InfoRow(label: 'Contact No.', value: contactNo),
+                _InfoRow(label: 'Primary Contact', value: contactNo),
+                if (phone.isNotEmpty) _InfoRow(label: 'Secondary Contact', value: phone),
               ],
             ),
             const SizedBox(height: 16),
@@ -867,6 +870,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
   late final TextEditingController _bankAcController;
   late final TextEditingController _ifscController;
   late final TextEditingController _contactController;
+  late final TextEditingController _phoneController;
   late final TextEditingController _addressController;
   late final TextEditingController _logoUrlController;
   late final TextEditingController _voucherLogoUrlController;
@@ -903,10 +907,12 @@ class _AccountFormPageState extends State<AccountFormPage> {
         TextEditingController(text: account?['ifsc']?.toString() ?? '');
     _contactController = TextEditingController(
       text: (account?['contactNo'] ??
-              account?['phone'] ??
               account?['mobile'] ??
               '')
           .toString(),
+    );
+    _phoneController = TextEditingController(
+      text: (account?['phone'] ?? '').toString(),
     );
     _addressController = TextEditingController(
         text: (account?['address'] ?? account?['location'] ?? '').toString());
@@ -926,6 +932,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
     _bankAcController.dispose();
     _ifscController.dispose();
     _contactController.dispose();
+    _phoneController.dispose();
     _addressController.dispose();
     _logoUrlController.dispose();
     _voucherLogoUrlController.dispose();
@@ -1019,8 +1026,13 @@ class _AccountFormPageState extends State<AccountFormPage> {
                   ),
                   _field(
                     controller: _contactController,
-                    label: 'Contact Number',
-                    keyboardType: TextInputType.phone,
+                    label: 'Primary Contact (e.g. Pranav - 9879929270)',
+                    keyboardType: TextInputType.text,
+                  ),
+                  _field(
+                    controller: _phoneController,
+                    label: 'Secondary Contact (e.g. Aakash - 9408890989)',
+                    keyboardType: TextInputType.text,
                   ),
                   _field(
                     controller: _addressController,
@@ -1401,7 +1413,7 @@ class _AccountFormPageState extends State<AccountFormPage> {
       'gstin': _gstinController.text.trim(),
       'salesTaxNo': _gstinController.text.trim(),
       'contactNo': _contactController.text.trim(),
-      'phone': _contactController.text.trim(),
+      'phone': _phoneController.text.trim(),
       'mobile': _contactController.text.trim(),
       'address': _addressController.text.trim(),
       'location': _addressController.text.trim(),

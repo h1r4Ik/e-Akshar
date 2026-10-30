@@ -209,11 +209,11 @@ class _AddBillsState extends State<AddBills> {
   final _discountAllController = TextEditingController(text: '0');
   final _discountedAmountController = TextEditingController();
   final _totalController = TextEditingController(text: '0');
-  final _sgstController = TextEditingController(text: '2.5');
+  final _sgstController = TextEditingController(text: '0');
   final _sgstAmountController = TextEditingController();
   final _cgstAmountController = TextEditingController();
   final _igstAmountController = TextEditingController();
-  final _cgstController = TextEditingController(text: '2.5');
+  final _cgstController = TextEditingController(text: '0');
   final _igstController = TextEditingController(text: '0');
   final _roundoffController = TextEditingController(text: '0.00');
   final _grandTotalController = TextEditingController(text: '0');
@@ -749,7 +749,11 @@ class _AddBillsState extends State<AddBills> {
 
     final discountedPercent =
         double.tryParse(product.discountIntController.text) ?? 0;
-    final qty = double.tryParse(product.qtyController.text) ?? 0;
+    final qtyText = product.qtyController.text.trim();
+    // If qty is blank and rate is entered, default effective qty to 1 for commission / service bills
+    final qty = qtyText.isEmpty && rate > 0
+        ? 1.0
+        : (double.tryParse(qtyText) ?? 0);
     final amount = (rate * qty);
     final discountedPAmount = amount - ((amount * discountedPercent) / 100);
 
@@ -775,6 +779,15 @@ class _AddBillsState extends State<AddBills> {
     final accountGstin = _accountGstin.trim();
     final clientGstin = _clientGstinController.text.trim();
 
+    if (accountGstin.isEmpty || clientGstin.isEmpty) {
+      if (!isEditMode) {
+        _sgstController.text = '0';
+        _cgstController.text = '0';
+        _igstController.text = '0';
+      }
+      return;
+    }
+
     if (accountGstin.length >= 2 && clientGstin.length >= 2) {
       final accountStateCode = accountGstin.substring(0, 2);
       final clientStateCode = clientGstin.substring(0, 2);
@@ -783,19 +796,21 @@ class _AddBillsState extends State<AddBills> {
       final currentCgst = double.tryParse(_cgstController.text) ?? 0;
       final currentIgst = double.tryParse(_igstController.text) ?? 0;
       
-      final totalGst = currentSgst + currentCgst + currentIgst;
+      final totalGst = (currentSgst + currentCgst + currentIgst > 0)
+          ? (currentSgst + currentCgst + currentIgst)
+          : 5.0; // Default to standard 5% if it was 0
 
       if (totalGst > 0) {
         if (accountStateCode == clientStateCode) {
           // Intra-state
-          if (currentIgst > 0 || currentSgst != currentCgst) {
+          if (currentIgst > 0 || currentSgst != currentCgst || (currentSgst == 0 && currentCgst == 0)) {
             _sgstController.text = (totalGst / 2).toStringAsFixed(totalGst % 2 == 0 ? 0 : 2);
             _cgstController.text = (totalGst / 2).toStringAsFixed(totalGst % 2 == 0 ? 0 : 2);
             _igstController.text = '0';
           }
         } else {
           // Inter-state
-          if (currentSgst > 0 || currentCgst > 0) {
+          if (currentSgst > 0 || currentCgst > 0 || currentIgst == 0) {
             _sgstController.text = '0';
             _cgstController.text = '0';
             _igstController.text = totalGst.toStringAsFixed(totalGst % 1 == 0 ? 0 : 2);
@@ -2849,8 +2864,8 @@ $pdfText'''
     _sgstAmountController.text = '0';
     _cgstAmountController.text = '0';
     _igstAmountController.text = '0';
-    _sgstController.text = '2.5';
-    _cgstController.text = '2.5';
+    _sgstController.text = '0';
+    _cgstController.text = '0';
     _igstController.text = '0';
     _roundoffController.text = '0.00';
     _grandTotalController.text = '0';
@@ -2931,43 +2946,53 @@ $pdfText'''
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Stack(
+            alignment: Alignment.center,
             children: [
-              Text(
-                'GSTIN: ${_accountGstin.isEmpty ? 'N/A' : _accountGstin}',
-                style: TextStyle(
-                  fontSize: isMobile ? 6 : 11,
-                  fontWeight: FontWeight.bold,
+              if (_accountGstin.trim().isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'GSTIN: ${_accountGstin.trim()}',
+                    style: TextStyle(
+                      fontSize: isMobile ? 6 : 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(
+              Align(
+                alignment: Alignment.center,
+                child: Text(
                   '|| Swami - Shreeji ||',
                   style: TextStyle(
                     fontSize: isMobile ? 8 : 12,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-              ]),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Pranav - 9879929270',
-                    style: TextStyle(
-                      fontSize: isMobile ? 7 : 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Text(
-                    'Aakash - 9408890989',
-                    style: TextStyle(
-                      fontSize: isMobile ? 7 : 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (_accountContactNo.trim().isNotEmpty)
+                      Text(
+                        _accountContactNo.trim(),
+                        style: TextStyle(
+                          fontSize: isMobile ? 7 : 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    if (_accountPhone.trim().isNotEmpty)
+                      Text(
+                        _accountPhone.trim(),
+                        style: TextStyle(
+                          fontSize: isMobile ? 7 : 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -2980,6 +3005,17 @@ $pdfText'''
                   width: isMobile ? 300 : 500,
                   height: isMobile ? 20 : 40,
                   fit: BoxFit.fitHeight,
+                )
+              else if (_accountName.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    _accountName,
+                    style: TextStyle(
+                      fontSize: isMobile ? 12 : 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 )
               else
                 SizedBox(
@@ -2998,7 +3034,9 @@ $pdfText'''
             ),
             child: Center(
               child: Text(
-                'F-135, Sumel-11, Opp. Namaskar Circle, Shahibaug, Ahmedabad-380004.',
+                _accountAddress.isNotEmpty
+                    ? _accountAddress
+                    : 'F-135, Sumel-11, Opp. Namaskar Circle, Shahibaug, Ahmedabad-380004.',
                 style: TextStyle(
                     fontSize: isMobile ? 8 : 13, fontWeight: FontWeight.bold),
               ),

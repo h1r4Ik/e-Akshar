@@ -26,10 +26,11 @@ class ReceiptPdfService {
     static Map<String, dynamic> _resolvedBranding(Map<String, dynamic> accountBranding) {
     final Map<String, dynamic> resolved = {};
     _defaultBranding.forEach((key, defaultValue) {
-      final value = accountBranding[key];
-      resolved[key] = (value != null && value.toString().trim().isNotEmpty)
-          ? value.toString().trim()
-          : defaultValue;
+      if (accountBranding.containsKey(key)) {
+        resolved[key] = accountBranding[key]?.toString().trim() ?? '';
+      } else {
+        resolved[key] = defaultValue;
+      }
     });
     accountBranding.forEach((key, value) {
       if (!resolved.containsKey(key)) {
@@ -63,43 +64,51 @@ class ReceiptPdfService {
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          pw.Stack(
+            alignment: pw.Alignment.center,
             children: [
-              pw.Text(
-                'GSTIN: ${branding['gstin'] ?? '24APMPM3119F1Z2'}',
-                style: pw.TextStyle(
-                  fontSize: 11,
-                  fontWeight: pw.FontWeight.bold,
+              if ((branding['gstin'] ?? '').toString().trim().isNotEmpty)
+                pw.Align(
+                  alignment: pw.Alignment.centerLeft,
+                  child: pw.Text(
+                    'GSTIN: ${branding['gstin']}',
+                    style: pw.TextStyle(
+                      fontSize: 11,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
-              pw.Row(mainAxisAlignment: pw.MainAxisAlignment.center, children: [
-                pw.Text(
+              pw.Align(
+                alignment: pw.Alignment.center,
+                child: pw.Text(
                   '|| Swami-Shreeji ||',
                   style: pw.TextStyle(
                     fontSize: 12,
                     fontWeight: pw.FontWeight.bold,
                   ),
                 ),
-              ]),
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Text(
-                    'Pranav - 9879929270',
-                    style: pw.TextStyle(
-                      fontSize: 11,
-                      fontWeight: pw.FontWeight.bold,
+              ),
+              pw.Align(
+                alignment: pw.Alignment.centerRight,
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Text(
+                      'Pranav - 9879929270',
+                      style: pw.TextStyle(
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
                     ),
-                  ),
-                  pw.Text(
-                    'Aakash - 9408890989',
-                    style: pw.TextStyle(
-                      fontSize: 11,
-                      fontWeight: pw.FontWeight.bold,
+                    pw.Text(
+                      'Aakash - 9408890989',
+                      style: pw.TextStyle(
+                        fontSize: 11,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),

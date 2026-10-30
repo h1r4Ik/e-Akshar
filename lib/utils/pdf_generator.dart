@@ -120,10 +120,11 @@ class PdfGenerator {
       Map<String, dynamic> accountBranding) {
     final Map<String, dynamic> resolved = {};
     _defaultBranding.forEach((key, defaultValue) {
-      final value = accountBranding[key];
-      resolved[key] = (value != null && value.toString().trim().isNotEmpty)
-          ? value.toString().trim()
-          : defaultValue;
+      if (accountBranding.containsKey(key)) {
+        resolved[key] = accountBranding[key]?.toString().trim() ?? '';
+      } else {
+        resolved[key] = defaultValue;
+      }
     });
     accountBranding.forEach((key, value) {
       if (!resolved.containsKey(key)) {
@@ -583,43 +584,53 @@ class PdfGenerator {
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.stretch,
         children: [
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          pw.Stack(
+            alignment: pw.Alignment.center,
             children: [
-              pw.Text(
-                'GSTIN: ${branding['gstin']}',
-                style: pw.TextStyle(
-                  fontSize: 9,
-                  fontWeight: pw.FontWeight.bold,
+              if ((branding['gstin'] ?? '').toString().trim().isNotEmpty)
+                pw.Align(
+                  alignment: pw.Alignment.centerLeft,
+                  child: pw.Text(
+                    'GSTIN: ${branding['gstin']}',
+                    style: pw.TextStyle(
+                      fontSize: 9,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
-              pw.Row(mainAxisAlignment: pw.MainAxisAlignment.center, children: [
-                pw.Text(
+              pw.Align(
+                alignment: pw.Alignment.center,
+                child: pw.Text(
                   '|| Swami-Shreeji ||',
                   style: pw.TextStyle(
                     fontSize: 10,
                     fontWeight: pw.FontWeight.bold,
                   ),
                 ),
-              ]),
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Text(
-                    'Pranav - 9879929270',
-                    style: pw.TextStyle(
-                      fontSize: 9,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                  pw.Text(
-                    'Aakash - 9408890989',
-                    style: pw.TextStyle(
-                      fontSize: 9,
-                      fontWeight: pw.FontWeight.bold,
-                    ),
-                  ),
-                ],
+              ),
+              pw.Align(
+                alignment: pw.Alignment.centerRight,
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    if ((branding['contactNo'] ?? '').toString().trim().isNotEmpty)
+                      pw.Text(
+                        (branding['contactNo'] ?? '').toString().trim(),
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                    if ((branding['phone'] ?? '').toString().trim().isNotEmpty)
+                      pw.Text(
+                        (branding['phone'] ?? '').toString().trim(),
+                        style: pw.TextStyle(
+                          fontSize: 9,
+                          fontWeight: pw.FontWeight.bold,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -730,7 +741,7 @@ class PdfGenerator {
                       maxLines: 1,
                       style: pw.TextStyle(
                           fontSize:
-                              FontWidget.getAddressSize(clientAddress, 8, 6)),
+                              FontWidget.getAddressSize(clientAddress, 12, 9)),
                     ),
                   ),
                   pw.Container(height: 0.5, color: PdfColors.black),
@@ -909,13 +920,16 @@ class PdfGenerator {
         ),
       ));
 
+      final displayHsn = hsn.trim().isEmpty ? '-' : hsn;
+      final displayQty = qty.trim().isEmpty ? '-' : qty;
+
       hsnWidgets.add(pw.Container(
         height: 15,
         alignment: pw.Alignment.center,
         child: pw.Text(
-          hsn,
+          displayHsn,
           style: pw.TextStyle(
-            fontSize: FontWidget.getHSNSize(hsn, 9, 8),
+            fontSize: FontWidget.getHSNSize(displayHsn, 9, 8),
           ),
         ),
       ));
@@ -924,9 +938,9 @@ class PdfGenerator {
         height: 15,
         alignment: pw.Alignment.center,
         child: pw.Text(
-          qty,
+          displayQty,
           style: pw.TextStyle(
-            fontSize: FontWidget.getQtySize(qty, 9, 8),
+            fontSize: FontWidget.getQtySize(displayQty, 9, 8),
           ),
         ),
       ));
@@ -973,23 +987,27 @@ class PdfGenerator {
       productWidgets.add(pw.Container(height: 30));
       hsnWidgets.add(pw.Container(height: 30));
 
-      qtyWidgets.add(pw.Container(
-        margin: const pw.EdgeInsets.symmetric(horizontal: 2),
-        height: 30,
-        alignment: pw.Alignment.center,
-        decoration: const pw.BoxDecoration(
-          border: pw.Border(
-            top: pw.BorderSide(width: 1, color: PdfColors.black),
+      if (totalQtyAllPages > 0) {
+        qtyWidgets.add(pw.Container(
+          margin: const pw.EdgeInsets.symmetric(horizontal: 2),
+          height: 30,
+          alignment: pw.Alignment.center,
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(
+              top: pw.BorderSide(width: 1, color: PdfColors.black),
+            ),
           ),
-        ),
-        child: pw.Text(
-          totalQtyDisplay,
-          style: pw.TextStyle(
-            fontSize: 9,
-            fontWeight: pw.FontWeight.bold,
+          child: pw.Text(
+            totalQtyDisplay,
+            style: pw.TextStyle(
+              fontSize: 9,
+              fontWeight: pw.FontWeight.bold,
+            ),
           ),
-        ),
-      ));
+        ));
+      } else {
+        qtyWidgets.add(pw.Container(height: 30));
+      }
 
       rateWidgets.add(pw.Container(height: 30));
       if (billFormat == 2) {
