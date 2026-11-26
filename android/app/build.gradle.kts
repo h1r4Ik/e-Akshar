@@ -19,8 +19,8 @@ extensions.configure<ApplicationExtension>("android") {
 
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
         isCoreLibraryDesugaringEnabled = true
     }
 
@@ -39,6 +39,10 @@ extensions.configure<ApplicationExtension>("android") {
                 storePassword = keystoreProperties["storePassword"] as String?
             }
         }
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     defaultConfig {
