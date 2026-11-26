@@ -26,6 +26,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsState extends State<SettingsScreen> {
   bool _speechEnabled = false;
   bool _passkeyEnabled = true;
+  UpdateChannel _updateChannel = UpdateChannel.stable;
   final BiometricHelper _biometricHelper = BiometricHelper();
 
   @override
@@ -33,6 +34,17 @@ class _SettingsState extends State<SettingsScreen> {
     super.initState();
     _loadSpeechPref();
     _loadPasskeyPref();
+    _loadUpdateChannel();
+  }
+
+  Future<void> _loadUpdateChannel() async {
+    final channel = await UpdateService.getUpdateChannel();
+    if (mounted) setState(() => _updateChannel = channel);
+  }
+
+  Future<void> _setUpdateChannel(UpdateChannel channel) async {
+    await UpdateService.setUpdateChannel(channel);
+    if (mounted) setState(() => _updateChannel = channel);
   }
 
   Future<void> _loadSpeechPref() async {
@@ -48,10 +60,10 @@ class _SettingsState extends State<SettingsScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('speech_notifications_enabled', value);
     // Inform the notification service
-     await AppNotificationService.instance.setSpeechEnabled(value);
+    await AppNotificationService.instance.setSpeechEnabled(value);
     if (!mounted) return;
     setState(() => _speechEnabled = value);
- }
+  }
 
   Future<void> _loadPasskeyPref() async {
     final prefs = await SharedPreferences.getInstance();
@@ -101,7 +113,8 @@ class _SettingsState extends State<SettingsScreen> {
                     border: OutlineInputBorder(),
                     counterText: '',
                   ),
-                  onSubmitted: (val) => Navigator.pop(dialogContext, val.trim()),
+                  onSubmitted: (val) =>
+                      Navigator.pop(dialogContext, val.trim()),
                 ),
                 actions: [
                   TextButton(
@@ -109,7 +122,8 @@ class _SettingsState extends State<SettingsScreen> {
                     child: const Text('Cancel'),
                   ),
                   FilledButton(
-                    onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+                    onPressed: () =>
+                        Navigator.pop(dialogContext, controller.text.trim()),
                     child: const Text('Disable'),
                   ),
                 ],
@@ -139,8 +153,6 @@ class _SettingsState extends State<SettingsScreen> {
     setState(() => _passkeyEnabled = value);
   }
 
-
-
   Future<void> _changePasskey() async {
     final prefs = await SharedPreferences.getInstance();
     final currentStoredPasskey = prefs.getString('appPasskey') ?? '';
@@ -155,7 +167,8 @@ class _SettingsState extends State<SettingsScreen> {
       }
     }
 
-    final requiresCurrent = currentStoredPasskey.isNotEmpty && !biometricVerified;
+    final requiresCurrent =
+        currentStoredPasskey.isNotEmpty && !biometricVerified;
 
     if (!mounted) return;
 
@@ -168,7 +181,8 @@ class _SettingsState extends State<SettingsScreen> {
       barrierDismissible: false,
       builder: (dialogContext) {
         return AlertDialog(
-          title: Text(currentStoredPasskey.isEmpty ? 'Set Passkey' : 'Change Passkey'),
+          title: Text(
+              currentStoredPasskey.isEmpty ? 'Set Passkey' : 'Change Passkey'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -292,9 +306,12 @@ class _SettingsState extends State<SettingsScreen> {
     );
 
     try {
-      final updateInfo = await UpdateService.checkForUpdates().timeout(
+      final updateInfo = await UpdateService.checkForUpdates(
+        channel: _updateChannel,
+      ).timeout(
         const Duration(seconds: 12),
-        onTimeout: () => throw TimeoutException('Update check timed out. Please check connection.'),
+        onTimeout: () => throw TimeoutException(
+            'Update check timed out. Please check connection.'),
       );
 
       if (!mounted) return;
@@ -347,20 +364,23 @@ class _SettingsState extends State<SettingsScreen> {
       body: SingleChildScrollView(
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 20),
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
-                      decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(25),
-                    ),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(25),
+          ),
           child: Column(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
                 decoration: BoxDecoration(
-                 
-                   border: Border(bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
-          ),
+                  border: Border(
+                    bottom: BorderSide(
+                      color:
+                          Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                    ),
+                  ),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -378,47 +398,71 @@ class _SettingsState extends State<SettingsScreen> {
                                     ?.color),
                       ),
                     ),
-                  Row(
+                    Row(
                       children: [
                         GestureDetector(
                           onTap: () {
-                            Provider.of<ThemeProvider>(context, listen: false).setDarkMode(true);
+                            Provider.of<ThemeProvider>(context, listen: false)
+                                .setDarkMode(true);
                             CustomSnackBar.show(
                               context,
                               message: 'Dark Mode Enabled',
                               type: SnackBarType.success,
                             );
                           },
-                          child:
-                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 10.0),
-                        decoration: BoxDecoration(
-                          color: darkMode ? Theme.of(context).colorScheme.secondary.withAlpha(30) :Theme.of(context).secondaryHeaderColor.withAlpha(40),
-                          borderRadius:BorderRadius.only(
-                            topLeft: Radius.circular(28.0),
-                            bottomLeft: Radius.circular(28.0),
-                          ),
-                          border: Border.all(
-                            color: darkMode ? Theme.of(context).colorScheme.secondary.withAlpha(200) : Colors.transparent,
-                            width: darkMode ?1:0,
-                          ),
-                          boxShadow: [
-                            darkMode ?
-                            BoxShadow(
-                              color:  Theme.of(context).colorScheme.secondary.withAlpha(40) ,
-                              spreadRadius: 3,
-                              blurRadius: 8,
-                            ): BoxShadow(
-                              color: Colors.transparent,
-                             
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10.0, vertical: 10.0),
+                            decoration: BoxDecoration(
+                              color: darkMode
+                                  ? Theme.of(context)
+                                      .colorScheme
+                                      .secondary
+                                      .withAlpha(30)
+                                  : Theme.of(context)
+                                      .secondaryHeaderColor
+                                      .withAlpha(40),
+                              borderRadius: BorderRadius.only(
+                                topLeft: Radius.circular(28.0),
+                                bottomLeft: Radius.circular(28.0),
+                              ),
+                              border: Border.all(
+                                color: darkMode
+                                    ? Theme.of(context)
+                                        .colorScheme
+                                        .secondary
+                                        .withAlpha(200)
+                                    : Colors.transparent,
+                                width: darkMode ? 1 : 0,
+                              ),
+                              boxShadow: [
+                                darkMode
+                                    ? BoxShadow(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .secondary
+                                            .withAlpha(40),
+                                        spreadRadius: 3,
+                                        blurRadius: 8,
+                                      )
+                                    : BoxShadow(
+                                        color: Colors.transparent,
+                                      ),
+                              ],
                             ),
-                          ],
+                            child: FaIcon(
+                              FontAwesomeIcons.moon,
+                              color: darkMode
+                                  ? Theme.of(context).colorScheme.secondary
+                                  : Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.color
+                                      ?.withAlpha(150),
+                              size: 15,
+                            ),
+                          ),
                         ),
-                        child: FaIcon(
-                          FontAwesomeIcons.moon,
-                          color: darkMode ? Theme.of(context).colorScheme.secondary : Theme.of(context).textTheme.bodySmall?.color?.withAlpha(150),
-                          size: 15,
-                        ),),),
                         GestureDetector(
                           onTap: () {
                             // showDialog(
@@ -439,100 +483,124 @@ class _SettingsState extends State<SettingsScreen> {
                               message: 'Light Mode Enabled',
                               type: SnackBarType.success,
                             );
-                            Provider.of<ThemeProvider>(context, listen: false).setDarkMode(false);
+                            Provider.of<ThemeProvider>(context, listen: false)
+                                .setDarkMode(false);
                           },
-                          child:
-                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 10.0),
-                        decoration: BoxDecoration(
-                          color: darkMode ? Theme.of(context).secondaryHeaderColor.withAlpha(80) : Theme.of(context).colorScheme.secondary.withAlpha(150),
-                          borderRadius:BorderRadius.only(
-                            topRight: Radius.circular(28.0),
-                            bottomRight: Radius.circular(28.0),
-                          ),
-                            border: Border.all(
-                            color: !darkMode ? Theme.of(context).colorScheme.secondary.withAlpha(200) : Colors.transparent,
-                            width: !darkMode ?1:0,
-                          ),
-                          boxShadow: [
-                            !darkMode ?
-                            BoxShadow(
-                              color:  Theme.of(context).colorScheme.secondary.withAlpha(40) ,
-                              spreadRadius: 3,
-                              blurRadius: 8,
-                            ): BoxShadow(
-                              color: Colors.transparent,
-                             
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10.0, vertical: 10.0),
+                            decoration: BoxDecoration(
+                              color: darkMode
+                                  ? Theme.of(context)
+                                      .secondaryHeaderColor
+                                      .withAlpha(80)
+                                  : Theme.of(context)
+                                      .colorScheme
+                                      .secondary
+                                      .withAlpha(150),
+                              borderRadius: BorderRadius.only(
+                                topRight: Radius.circular(28.0),
+                                bottomRight: Radius.circular(28.0),
+                              ),
+                              border: Border.all(
+                                color: !darkMode
+                                    ? Theme.of(context)
+                                        .colorScheme
+                                        .secondary
+                                        .withAlpha(200)
+                                    : Colors.transparent,
+                                width: !darkMode ? 1 : 0,
+                              ),
+                              boxShadow: [
+                                !darkMode
+                                    ? BoxShadow(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .secondary
+                                            .withAlpha(40),
+                                        spreadRadius: 3,
+                                        blurRadius: 8,
+                                      )
+                                    : BoxShadow(
+                                        color: Colors.transparent,
+                                      ),
+                              ],
                             ),
-                          ],
+                            child: Icon(
+                              Iconsax.sun_1,
+                              color: !darkMode
+                                  ? Theme.of(context).iconTheme.color
+                                  : Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.color
+                                      ?.withAlpha(150),
+                              size: 17,
+                            ),
+                          ),
                         ),
-                       child:Icon(
-                          Iconsax.sun_1,
-                          color: !darkMode ? Theme.of(context).iconTheme.color : Theme.of(context).textTheme.bodySmall?.color?.withAlpha(150),
-                          size: 17,
-                       ),),),
                       ],
                     )
-                  
                   ],
                 ),
               ),
               // Spoken notifications toggle
-          //     Container(
-          //       padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
-          //       decoration: BoxDecoration(
-                 
-          //          border: Border(bottom: BorderSide(
-          //   color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
-          // ),
-          //       ),
-          //       child: Row(
-          //         children: [
-          //            Expanded(
+              //     Container(
+              //       padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
+              //       decoration: BoxDecoration(
 
-          //             child: Column(
-          //               crossAxisAlignment: CrossAxisAlignment.start,
-          //               children: [
-          //               Text(
-          //               'Voice Notifications',
-          //               style: Theme.of(context)
-          //                   .textTheme
-          //                   .titleMedium
-          //                   ?.copyWith(
-          //                       color: Theme.of(context)
-          //                           .textTheme
-          //                           .bodySmall
-          //                           ?.color),
-          //             ),
-          //             const SizedBox(height: 4),
-          //                     Text(
-          //                       'Enable voice notifications for receipt creation',
-          //                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(100)),
-          //                     )],),
-          //           ),
-          //          Transform.scale(
-          //             scale: 0.8,
-          //             child: Switch(
-          //               value: _speechEnabled,
-          //               activeThumbColor:
-          //                  Theme.of(context).colorScheme.secondary,
-          //               onChanged: (v) => _updateSpeechPref(v),
-          //             ),
-          //           ),
-                  
-          //         ],
-          //       ),
-          //     ),
-          // Passkey lock toggle
+              //          border: Border(bottom: BorderSide(
+              //   color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
+              // ),
+              //       ),
+              //       child: Row(
+              //         children: [
+              //            Expanded(
+
+              //             child: Column(
+              //               crossAxisAlignment: CrossAxisAlignment.start,
+              //               children: [
+              //               Text(
+              //               'Voice Notifications',
+              //               style: Theme.of(context)
+              //                   .textTheme
+              //                   .titleMedium
+              //                   ?.copyWith(
+              //                       color: Theme.of(context)
+              //                           .textTheme
+              //                           .bodySmall
+              //                           ?.color),
+              //             ),
+              //             const SizedBox(height: 4),
+              //                     Text(
+              //                       'Enable voice notifications for receipt creation',
+              //                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(100)),
+              //                     )],),
+              //           ),
+              //          Transform.scale(
+              //             scale: 0.8,
+              //             child: Switch(
+              //               value: _speechEnabled,
+              //               activeThumbColor:
+              //                  Theme.of(context).colorScheme.secondary,
+              //               onChanged: (v) => _updateSpeechPref(v),
+              //             ),
+              //           ),
+
+              //         ],
+              //       ),
+              //     ),
+              // Passkey lock toggle
               Container(
-
-                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
                 decoration: BoxDecoration(
-                   
-                   border: Border(bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.1),),
-          ),
-           
+                  border: Border(
+                    bottom: BorderSide(
+                      color:
+                          Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                    ),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -540,30 +608,39 @@ class _SettingsState extends State<SettingsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                        Text(
-                        'App lock',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.color),
+                          Text(
+                            'App lock',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.color),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Enable biometrics for security',
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.color
+                                        ?.withAlpha(100)),
+                          )
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                              Text(
-                                'Enable biometrics for security',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(100)),
-                              )],),
                     ),
                     Transform.scale(
                       scale: 0.8,
                       child: Switch(
                         value: _passkeyEnabled,
                         activeThumbColor:
-                                                     Theme.of(context).colorScheme.secondary,
-
+                            Theme.of(context).colorScheme.secondary,
                         onChanged: (v) => _updatePasskeyPref(v),
                       ),
                     ),
@@ -571,11 +648,13 @@ class _SettingsState extends State<SettingsScreen> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                      color:
+                          Theme.of(context).dividerColor.withValues(alpha: 0.1),
                     ),
                   ),
                 ),
@@ -603,58 +682,98 @@ class _SettingsState extends State<SettingsScreen> {
                             const SizedBox(height: 4),
                             Text(
                               'Set a new passkey for unlock method',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.color
-                                    ?.withAlpha(100),
-                              ),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.color
+                                        ?.withAlpha(100),
+                                  ),
                             ),
                           ],
                         ),
                       ),
-                     
                     ],
                   ),
                 ),
               ),
               GestureDetector(
                 onTap: _checkForUpdates,
-                child:
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal:15,vertical:20),
-                decoration: BoxDecoration(
-               
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+                  decoration: BoxDecoration(),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Check for Updates',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.color),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.update),
+                        onPressed: _checkForUpdates,
+                      ),
+                    ],
+                  ),
                 ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Text(
-                        'Check for Updates',
+                        'Update Channel',
                         style: Theme.of(context)
                             .textTheme
                             .titleMedium
                             ?.copyWith(
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.color),
-                      ),),
-                    IconButton(
-                      icon: const Icon(Icons.update),
-                      onPressed: _checkForUpdates,
-                    ),  
-            ],),),),
+                              color:
+                                  Theme.of(context).textTheme.bodySmall?.color,
+                            ),
+                      ),
+                    ),
+                    DropdownButton<UpdateChannel>(
+                      value: _updateChannel,
+                      onChanged: (channel) {
+                        if (channel != null) _setUpdateChannel(channel);
+                      },
+                      items: UpdateChannel.values
+                          .map((channel) => DropdownMenuItem(
+                                value: channel,
+                                child: Text(channel.label),
+                              ))
+                          .toList(),
+                    ),
+                  ],
+                ),
+              ),
               // Keyboard Shortcuts row — desktop only
               if (MediaQuery.of(context).size.width >= 1024)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 15, vertical: 20),
                   decoration: BoxDecoration(
                     border: Border(
                       bottom: BorderSide(
-                        color: Theme.of(context).dividerColor.withValues(alpha: 0.1),
+                        color: Theme.of(context)
+                            .dividerColor
+                            .withValues(alpha: 0.1),
                       ),
                     ),
                   ),
@@ -663,7 +782,8 @@ class _SettingsState extends State<SettingsScreen> {
                     onTap: () {
                       // Navigate to shortcuts screen via NavProvider
                       try {
-                        final navProvider = Provider.of<NavProvider>(context, listen: false);
+                        final navProvider =
+                            Provider.of<NavProvider>(context, listen: false);
                         navProvider.setIndex(15);
                       } catch (_) {
                         // NavProvider not available (mobile context) — no-op
@@ -690,27 +810,32 @@ class _SettingsState extends State<SettingsScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 'View and customize keyboard shortcuts (F1)',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color
-                                      ?.withAlpha(100),
-                                ),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.color
+                                          ?.withAlpha(100),
+                                    ),
                               ),
                             ],
                           ),
                         ),
                         Icon(
                           Iconsax.keyboard,
-                          color: Theme.of(context).textTheme.bodySmall?.color?.withAlpha(120),
+                          color: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.color
+                              ?.withAlpha(120),
                         ),
                       ],
                     ),
                   ),
                 ),
-            
-             
             ],
           ),
         ),

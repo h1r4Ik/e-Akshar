@@ -7,23 +7,36 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:e_akshar/main.dart';
 import 'package:e_akshar/services/app_notification_service.dart';
+
+enum UpdateChannel { stable, preview }
+
+extension UpdateChannelLabel on UpdateChannel {
+  String get label => this == UpdateChannel.stable ? 'Stable' : 'Preview';
+}
 
 class UpdateService {
   // Global download state notifiers
   static final ValueNotifier<bool> isDownloading = ValueNotifier<bool>(false);
-  static final ValueNotifier<double> downloadProgress = ValueNotifier<double>(0.0);
-  static final ValueNotifier<String?> downloadStatus = ValueNotifier<String?>(null);
+  static final ValueNotifier<double> downloadProgress =
+      ValueNotifier<double>(0.0);
+  static final ValueNotifier<String?> downloadStatus =
+      ValueNotifier<String?>(null);
   static String? downloadedFilePath;
   static UpdateInfo? currentUpdateInfo;
 
   static int _lastReportedPercent = -1;
 
   /// Checks if a valid update file for the given UpdateInfo is already downloaded on disk
-  static Future<String?> getExistingDownloadedFilePath(UpdateInfo updateInfo) async {
+  static Future<String?> getExistingDownloadedFilePath(
+      UpdateInfo updateInfo) async {
     try {
-      if (downloadedFilePath != null && await File(downloadedFilePath!).exists()) {
+        if (downloadedFilePath != null &&
+          downloadedFilePath!.split(Platform.pathSeparator).last ==
+            updateInfo.fileName &&
+          await File(downloadedFilePath!).exists()) {
         final f = File(downloadedFilePath!);
         if (await f.length() >= 1024 * 50) {
           return downloadedFilePath;
@@ -52,7 +65,8 @@ class UpdateService {
               signature[1] == 0x5A;
 
           if (isZipContainer || isExeHeader) {
-            debugPrint('✅ Valid existing update file found on disk: $filePath ($fileSize bytes)');
+            debugPrint(
+                '✅ Valid existing update file found on disk: $filePath ($fileSize bytes)');
             downloadedFilePath = filePath;
             return filePath;
           }
@@ -77,7 +91,8 @@ class UpdateService {
       // Check if the file was already downloaded completely
       final existingPath = await getExistingDownloadedFilePath(updateInfo);
       if (existingPath != null) {
-        debugPrint('⚡ Update file is already downloaded ($existingPath). Proceeding directly to installation...');
+        debugPrint(
+            '⚡ Update file is already downloaded ($existingPath). Proceeding directly to installation...');
         downloadedFilePath = existingPath;
         downloadProgress.value = 1.0;
         downloadStatus.value = 'Download complete!';
@@ -148,7 +163,8 @@ class UpdateService {
     } catch (e) {
       debugPrint('Background update download failed: $e');
       downloadProgress.value = 0.0;
-      downloadStatus.value = 'Download failed: ${e.toString().split('\n').first}';
+      downloadStatus.value =
+          'Download failed: ${e.toString().split('\n').first}';
       await AppNotificationService.instance.showUpdateFailedNotification(
         version: updateInfo.latestVersion,
       );
@@ -173,13 +189,31 @@ class UpdateService {
   // GitHub API endpoint for latest release
   static const String _githubApiUrl =
       'https://api.github.com/repos/$githubOwner/$githubRepo/releases/latest';
+  static const String _githubReleasesApiUrl =
+      'https://api.github.com/repos/$githubOwner/$githubRepo/releases?per_page=100';
+
+  static const String _updateChannelPreferenceKey = 'updateChannel';
+
+  static Future<UpdateChannel> getUpdateChannel() async {
+    final prefs = await SharedPreferences.getInstance();
+    return UpdateChannel.values.firstWhere(
+      (channel) => channel.name == prefs.getString(_updateChannelPreferenceKey),
+      orElse: () => UpdateChannel.stable,
+    );
+  }
+
+  static Future<void> setUpdateChannel(UpdateChannel channel) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_updateChannelPreferenceKey, channel.name);
+  }
 
   // Public Gist raw URL for unauthenticated / token-expired / fallback clients
   static const String _fallbackGistUrl =
       'https://gist.githubusercontent.com/hardikm1410/db11e45e3eddb3036dc68c135dbf39de/raw/version.json';
 
   /// Fetches the latest release info from GitHub with seamless Gist fallback
-  static Future<UpdateInfo?> checkForUpdates() async {
+  static Future<UpdateInfo?> checkForUpdates({UpdateChannel? channel}) async {
+    final selectedChannel = channel ?? await getUpdateChannel();
     try {
       final token = githubToken;
       final headers = <String, String>{
@@ -193,11 +227,17 @@ class UpdateService {
         headers['Authorization'] = 'token $token';
         debugPrint('🔐 GitHub token present');
       } else {
-        debugPrint('ℹ️ No GitHub token found - performing unauthenticated update check');
+        debugPrint(
+            'ℹ️ No GitHub token found - performing unauthenticated update check');
       }
 
-      final urlWithCacheBust =
-          Uri.parse('$_githubApiUrl?t=${DateTime.now().millisecondsSinceEpoch}');
+      final releasesUrl = selectedChannel == UpdateChannel.stable
+          ? _githubApiUrl
+          : _githubReleasesApiUrl;
+      final separator = releasesUrl.contains('?') ? '&' : '?';
+      final urlWithCacheBust = Uri.parse(
+        '$releasesUrl${separator}t=${DateTime.now().millisecondsSinceEpoch}',
+      );
       debugPrint('🌐 Checking Primary Update URL: $urlWithCacheBust');
 
       final response = await http
@@ -205,17 +245,23 @@ class UpdateService {
           .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
-        final json = jsonDecode(response.body) as Map<String, dynamic>;
+        final decoded = jsonDecode(response.body);
+        final Map<String, dynamic>? json =
+            selectedChannel == UpdateChannel.stable
+                ? decoded as Map<String, dynamic>
+                : selectPreviewRelease(decoded as List<dynamic>);
+        if (json == null) return null;
         final tagName = (json['tag_name'] ?? '').toString();
-        final latestVersion =
-            tagName.replaceFirst(RegExp(r'^[vV]'), '').trim();
+        final latestVersion = tagName.replaceFirst(RegExp(r'^[vV]'), '').trim();
 
         debugPrint('🔍 GitHub tag_name: "$tagName"');
         debugPrint('🔍 Parsed latest version: "$latestVersion"');
 
         if (latestVersion.isEmpty) {
           debugPrint('⚠️ Latest version is empty! Falling back to Gist...');
-          return await _checkGistFallback();
+          return selectedChannel == UpdateChannel.stable
+              ? await _checkGistFallback()
+              : null;
         }
 
         final currentVersion = await _getCurrentAppVersion();
@@ -225,10 +271,13 @@ class UpdateService {
         debugPrint('🔍 Is newer? $isNewer');
 
         if (isNewer) {
-          final assetData = _getAssetData(json);
+          final assetData = _getAssetData(json, selectedChannel);
           if (assetData == null) {
-            debugPrint('⚠️ No suitable asset found for platform. Attempting fallback...');
-            return await _checkGistFallback();
+            debugPrint(
+                '⚠️ No suitable asset found for platform. Attempting fallback...');
+            return selectedChannel == UpdateChannel.stable
+                ? await _checkGistFallback()
+                : null;
           }
 
           debugPrint('✅ Update available: $latestVersion > $currentVersion');
@@ -238,6 +287,7 @@ class UpdateService {
             downloadUrl: assetData['downloadUrl']!,
             fileName: assetData['fileName']!,
             releaseNotes: (json['body'] ?? 'New version available').toString(),
+            channel: selectedChannel,
           );
         } else {
           debugPrint('ℹ️ App is up to date: $latestVersion <= $currentVersion');
@@ -246,18 +296,37 @@ class UpdateService {
       } else {
         debugPrint(
             '⚠️ Primary GitHub API returned status ${response.statusCode}. Executing fallback check...');
+        if (selectedChannel == UpdateChannel.preview) {
+          throw HttpException(
+              'Preview update check failed with HTTP ${response.statusCode}');
+        }
         return await _checkGistFallback();
       }
     } catch (e) {
-      debugPrint('❌ Primary update check failed ($e). Attempting fallback Gist...');
+      if (selectedChannel == UpdateChannel.preview) rethrow;
+      debugPrint(
+          '❌ Primary update check failed ($e). Attempting fallback Gist...');
       return await _checkGistFallback();
     }
+  }
+
+  @visibleForTesting
+  static Map<String, dynamic>? selectPreviewRelease(List<dynamic> releases) {
+    for (final release in releases) {
+      if (release is Map<String, dynamic> &&
+          release['prerelease'] == true &&
+          release['draft'] != true) {
+        return release;
+      }
+    }
+    return null;
   }
 
   /// Fallback update check using public raw Gist JSON
   static Future<UpdateInfo?> _checkGistFallback() async {
     try {
-      final url = Uri.parse('$_fallbackGistUrl?t=${DateTime.now().millisecondsSinceEpoch}');
+      final url = Uri.parse(
+          '$_fallbackGistUrl?t=${DateTime.now().millisecondsSinceEpoch}');
       debugPrint('🌐 Checking Fallback Gist URL: $url');
 
       final response = await http.get(url, headers: {
@@ -284,27 +353,34 @@ class UpdateService {
               : json['android_url']?.toString();
 
           if (downloadUrl == null || downloadUrl.isEmpty) {
-            debugPrint('⚠️ Fallback Gist missing download URL for current platform');
+            debugPrint(
+                '⚠️ Fallback Gist missing download URL for current platform');
             return null;
           }
 
-          final defaultFileName = Platform.isWindows ? 'e_akshar_setup.exe' : 'app-release.apk';
+          final defaultFileName =
+              Platform.isWindows ? 'e_akshar_setup.exe' : 'app-release.apk';
           final fileName = (Platform.isWindows
-                  ? json['windows_filename']
-                  : json['android_filename'])
-              ?.toString() ?? defaultFileName;
+                      ? json['windows_filename']
+                      : json['android_filename'])
+                  ?.toString() ??
+              defaultFileName;
 
-          debugPrint('✅ Update available via Gist: $latestVersion > $currentVersion');
+          debugPrint(
+              '✅ Update available via Gist: $latestVersion > $currentVersion');
           return UpdateInfo(
             currentVersion: currentVersion,
             latestVersion: latestVersion,
             downloadUrl: downloadUrl,
             fileName: fileName,
-            releaseNotes: (json['release_notes'] ?? 'New version available').toString(),
+            releaseNotes:
+                (json['release_notes'] ?? 'New version available').toString(),
+            channel: UpdateChannel.stable,
           );
         }
       } else {
-        debugPrint('❌ Fallback Gist request failed with status: ${response.statusCode}');
+        debugPrint(
+            '❌ Fallback Gist request failed with status: ${response.statusCode}');
       }
     } catch (e) {
       debugPrint('❌ Fallback Gist update check failed: $e');
@@ -330,7 +406,8 @@ class UpdateService {
           .first
           .trim();
 
-      debugPrint('Version strings: latest="$cleanLatest" current="$cleanCurrent"');
+      debugPrint(
+          'Version strings: latest="$cleanLatest" current="$cleanCurrent"');
 
       final latestParts = cleanLatest.split('.').map((p) {
         return int.tryParse(p.trim()) ?? 0;
@@ -370,7 +447,8 @@ class UpdateService {
   }
 
   /// Extracts download URL and preserved filename for the current platform
-  static Map<String, String>? _getAssetData(Map<String, dynamic> releaseJson) {
+  static Map<String, String>? _getAssetData(
+      Map<String, dynamic> releaseJson, UpdateChannel channel) {
     try {
       final assets = releaseJson['assets'] as List<dynamic>?;
       if (assets == null || assets.isEmpty) {
@@ -417,7 +495,8 @@ class UpdateService {
       // Ensure proper extension fallback if originalName is missing
       String fileName = originalName;
       if (fileName.isEmpty) {
-        fileName = Platform.isAndroid ? 'app-release.apk' : 'e_akshar_setup.exe';
+        fileName =
+            Platform.isAndroid ? 'app-release.apk' : 'e_akshar_setup.exe';
       } else {
         if (Platform.isAndroid && !fileName.toLowerCase().endsWith('.apk')) {
           fileName = '$fileName.apk';
@@ -433,12 +512,21 @@ class UpdateService {
 
       return {
         'downloadUrl': downloadUrl,
-        'fileName': fileName,
+        'fileName': channelSpecificFileName(fileName, channel),
       };
     } catch (e) {
       debugPrint('❌ Failed to extract asset data: $e');
       return null;
     }
+  }
+
+  @visibleForTesting
+  static String channelSpecificFileName(String fileName, UpdateChannel channel) {
+    if (channel == UpdateChannel.stable) return fileName;
+    final extensionIndex = fileName.lastIndexOf('.');
+    if (extensionIndex <= 0) return '$fileName-preview';
+    return '${fileName.substring(0, extensionIndex)}-preview'
+        '${fileName.substring(extensionIndex)}';
   }
 
   /// Downloads update file with resume support, network drop recovery & extension guarantee
@@ -490,11 +578,14 @@ class UpdateService {
         client = http.Client();
         var response = await client.send(request).timeout(
               const Duration(seconds: 15),
-              onTimeout: () => throw TimeoutException('Connection timeout to $downloadUrl'),
+              onTimeout: () =>
+                  throw TimeoutException('Connection timeout to $downloadUrl'),
             );
 
         // Handle redirect manually for API URLs to avoid leaking Authorization header to AWS S3
-        if (isApiUrl && response.statusCode >= 300 && response.statusCode < 400) {
+        if (isApiUrl &&
+            response.statusCode >= 300 &&
+            response.statusCode < 400) {
           final redirectUrl = response.headers['location'];
           if (redirectUrl != null) {
             debugPrint('🔄 Manual redirect to S3 URL: $redirectUrl');
@@ -509,7 +600,8 @@ class UpdateService {
 
             response = await client.send(redirectRequest).timeout(
                   const Duration(seconds: 15),
-                  onTimeout: () => throw TimeoutException('Connection timeout on redirect S3 URL'),
+                  onTimeout: () => throw TimeoutException(
+                      'Connection timeout on redirect S3 URL'),
                 );
           }
         }
@@ -532,7 +624,8 @@ class UpdateService {
         final contentType = response.headers['content-type'] ?? '';
         if (contentType.contains('application/json') ||
             contentType.contains('text/html')) {
-          throw Exception('Unexpected content type for update file: $contentType');
+          throw Exception(
+              'Unexpected content type for update file: $contentType');
         }
 
         int knownTotalBytes = 0;
@@ -547,8 +640,12 @@ class UpdateService {
           final totalStr = response.headers['content-range']!.split('/').last;
           knownTotalBytes = int.tryParse(totalStr) ?? 0;
         }
-        if (knownTotalBytes == 0 && response.contentLength != null && response.contentLength! > 0) {
-          knownTotalBytes = isPartial ? existingBytes + response.contentLength! : response.contentLength!;
+        if (knownTotalBytes == 0 &&
+            response.contentLength != null &&
+            response.contentLength! > 0) {
+          knownTotalBytes = isPartial
+              ? existingBytes + response.contentLength!
+              : response.contentLength!;
         }
 
         final startOffset = isPartial ? existingBytes : 0;
@@ -560,17 +657,21 @@ class UpdateService {
         final streamWithTimeout = response.stream.timeout(
           const Duration(seconds: 15),
           onTimeout: (EventSink<List<int>> s) {
-            s.addError(TimeoutException('Download stream timed out. No data received for 15s.'));
+            s.addError(TimeoutException(
+                'Download stream timed out. No data received for 15s.'));
           },
         );
 
         await streamWithTimeout.listen(
           (chunk) {
             currentBytes += chunk.length;
-            final mbReceived = (currentBytes / (1024 * 1024)).toStringAsFixed(1);
+            final mbReceived =
+                (currentBytes / (1024 * 1024)).toStringAsFixed(1);
             if (knownTotalBytes > 0) {
-              final mbTotal = (knownTotalBytes / (1024 * 1024)).toStringAsFixed(1);
-              downloadStatus.value = 'Downloading update... $mbReceived MB / $mbTotal MB';
+              final mbTotal =
+                  (knownTotalBytes / (1024 * 1024)).toStringAsFixed(1);
+              downloadStatus.value =
+                  'Downloading update... $mbReceived MB / $mbTotal MB';
             } else {
               downloadStatus.value = 'Downloading update... $mbReceived MB';
             }
@@ -616,7 +717,8 @@ class UpdateService {
             '⚠️ Network glitch/error during download attempt $attempt/$maxNetworkRetries: $e');
 
         if (attempt >= maxNetworkRetries) {
-          if (kDebugMode) print('All $maxNetworkRetries download attempts failed.');
+          if (kDebugMode)
+            print('All $maxNetworkRetries download attempts failed.');
           return null;
         }
 
@@ -640,7 +742,8 @@ class UpdateService {
 
         const platform = MethodChannel('com.example.e_akshar/update');
         try {
-          final result = await platform.invokeMethod<bool>('installApk', {'path': filePath});
+          final result = await platform
+              .invokeMethod<bool>('installApk', {'path': filePath});
           debugPrint('✅ Native installApk result: $result');
           if (result == false) {
             debugPrint('ℹ️ User prompted for unknown sources permission.');
@@ -766,6 +869,7 @@ class UpdateInfo {
   final String downloadUrl;
   final String fileName;
   final String releaseNotes;
+  final UpdateChannel channel;
 
   UpdateInfo({
     required this.currentVersion,
@@ -773,6 +877,6 @@ class UpdateInfo {
     required this.downloadUrl,
     required this.fileName,
     required this.releaseNotes,
+    this.channel = UpdateChannel.stable,
   });
 }
-
