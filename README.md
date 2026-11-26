@@ -66,36 +66,23 @@ flutter pub get
 1. Download `GoogleService-Info.plist` from Firebase Console
 2. Place it in `ios/Runner/GoogleService-Info.plist`
 
-### 4. Firestore Security Rules
+### 4. Firebase Security Rules
 
-Set up Firestore security rules in Firebase Console:
+Firestore and Storage rules are maintained in `firestore.rules` and
+`storage.rules`, and are configured in `firebase.json`. Deploy them with:
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Allow read/write for authenticated users
-    match /{document=**} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}
+```bash
+firebase deploy --only firestore:rules,storage
 ```
 
-### 5. Firebase Storage Rules
+The current rules require Firebase Authentication, but all authenticated users
+can access every account and its files. The app does not yet associate users
+with specific accounts, so these rules do not provide per-account isolation.
+Add an account-membership model and corresponding rule checks before allowing
+users from different businesses to use the same Firebase project.
 
-Set up Storage rules:
-
-```javascript
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    match /{allPaths=**} {
-      allow read, write: if request.auth != null;
-    }
-  }
-}
-```
+Firebase Admin SDK operations in Cloud Functions bypass these client security
+rules and must be authorized separately in the function code.
 
 ### 6. Environment Configuration
 
