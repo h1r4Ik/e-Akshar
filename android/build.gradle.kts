@@ -23,14 +23,14 @@ subprojects {
                 val getCompileSdk = androidExt.javaClass.getMethod("getCompileSdk")
                 val setCompileSdk = androidExt.javaClass.getMethod("setCompileSdk", Int::class.javaPrimitiveType)
                 val currentSdk = getCompileSdk.invoke(androidExt) as? Int
-                if (currentSdk != null && currentSdk < 34) {
-                    setCompileSdk.invoke(androidExt, 34)
+                if (currentSdk != null && currentSdk < 36) {
+                    setCompileSdk.invoke(androidExt, 36)
                 }
             } catch (_: NoSuchMethodException) {
                 try {
                     val setCompileSdkVersion =
                         androidExt.javaClass.getMethod("setCompileSdkVersion", Int::class.javaPrimitiveType)
-                    setCompileSdkVersion.invoke(androidExt, 34)
+                    setCompileSdkVersion.invoke(androidExt, 36)
                 } catch (_: Exception) {
                 }
             }
