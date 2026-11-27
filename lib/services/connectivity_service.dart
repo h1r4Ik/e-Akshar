@@ -19,11 +19,10 @@ class ConnectivityService with WidgetsBindingObserver {
   final StreamController<bool> _controller = StreamController<bool>.broadcast();
   Stream<bool> get connectionStream => _controller.stream;
 
-  StreamSubscription<ConnectivityResult>? _sub;
-  bool _lastStatus = true;
-  bool? _pendingStatus;
-  Timer? _pendingTimer;
+  StreamSubscription<List<ConnectivityResult>>? _sub;
   Timer? _pollTimer;
+  bool _lastStatus = true;
+  bool _isChecking = false; // <-- 1. Guard flag
   int _consecutiveFailures = 0;
   int _consecutiveSuccesses = 0;
   bool _isAppResumed = true;
@@ -32,41 +31,56 @@ class ConnectivityService with WidgetsBindingObserver {
 
   void _init() {
     // Listen to platform connectivity changes as a heuristic
-    _sub = Connectivity().onConnectivityChanged.listen((_) async {
-      if (!_isAppResumed) return;
-      final online = await _checkInternet();
-      if (kDebugMode) {
-        debugPrint('[ConnectivityService] platform change => online=$online');
-      }
-      _scheduleStatusUpdate(online);
+    _sub = Connectivity().onConnectivityChanged.listen((_) {
+      _runCheck(source: 'platform change');
     });
 
-    // Periodically poll every second to reliably detect changes.
-    _pollTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
-      if (!_isAppResumed) return;
-      final online = await _checkInternet(timeout: const Duration(seconds: 2));
-      if (kDebugMode) {
-        debugPrint('[ConnectivityService] poll => online=$online');
-      }
-      _scheduleStatusUpdate(online);
+    // <-- 2. Increased poll interval from 1s to 5s
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      _runCheck(
+        timeout: const Duration(seconds: 2),
+        source: 'poll',
+      );
     });
 
-    // initial one-time check
+    // Initial one-time check
     () async {
-      final online = await _checkInternet();
-      _lastStatus = online;
-      if (kDebugMode) {
-        debugPrint('[ConnectivityService] initial => online=$online');
+      _isChecking = true;
+      try {
+        final online = await _checkInternet();
+        _lastStatus = online;
+        if (kDebugMode) {
+          debugPrint('[ConnectivityService] initial => online=$online');
+        }
+        _controller.add(online);
+      } finally {
+        _isChecking = false;
       }
-      _controller.add(online);
     }();
+  }
+
+  // <-- 3. Guarded check prevents overlapping DNS lookups
+  Future<void> _runCheck({
+    Duration timeout = const Duration(seconds: 1),
+    required String source,
+  }) async {
+    if (!_isAppResumed || _isChecking) return;
+
+    _isChecking = true;
+    try {
+      final online = await _checkInternet(timeout: timeout);
+      if (!_isAppResumed) return;
+      if (kDebugMode) {
+        debugPrint('[ConnectivityService] $source => online=$online');
+      }
+      _scheduleStatusUpdate(online);
+    } finally {
+      _isChecking = false;
+    }
   }
 
   void _scheduleStatusUpdate(bool online) {
     if (online == _lastStatus) {
-      _pendingTimer?.cancel();
-      _pendingTimer = null;
-      _pendingStatus = null;
       _consecutiveFailures = 0;
       _consecutiveSuccesses = 0;
       return;
@@ -88,9 +102,6 @@ class ConnectivityService with WidgetsBindingObserver {
   }
 
   void _commitStatus(bool online) {
-    _pendingTimer?.cancel();
-    _pendingTimer = null;
-    _pendingStatus = null;
     _consecutiveFailures = 0;
     _consecutiveSuccesses = 0;
     if (online != _lastStatus) {
@@ -99,9 +110,12 @@ class ConnectivityService with WidgetsBindingObserver {
     }
   }
 
-  Future<bool> _checkInternet({Duration timeout = const Duration(seconds: 1)}) async {
+  Future<bool> _checkInternet({
+    Duration timeout = const Duration(seconds: 1),
+  }) async {
     try {
-      final result = await InternetAddress.lookup('example.com').timeout(timeout);
+      final result =
+          await InternetAddress.lookup('example.com').timeout(timeout);
       return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
     } catch (_) {
       return false;
@@ -112,7 +126,6 @@ class ConnectivityService with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     _pollTimer?.cancel();
-    _pendingTimer?.cancel();
     _controller.close();
   }
 
@@ -127,21 +140,10 @@ class ConnectivityService with WidgetsBindingObserver {
     }
 
     if (resumed) {
-      _performImmediateCheck();
+      _runCheck(source: 'resume check');
     } else {
-      _pendingTimer?.cancel();
-      _pendingTimer = null;
-      _pendingStatus = null;
       _consecutiveFailures = 0;
       _consecutiveSuccesses = 0;
     }
-  }
-
-  Future<void> _performImmediateCheck() async {
-    final online = await _checkInternet();
-    if (kDebugMode) {
-      debugPrint('[ConnectivityService] resume check => online=$online');
-    }
-    _scheduleStatusUpdate(online);
   }
 }
