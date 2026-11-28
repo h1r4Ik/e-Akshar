@@ -190,8 +190,9 @@ class _VouchersState extends State<Vouchers>
     if (!_voucherTypeScrollController.hasClients) return;
     const double chipEstimatedWidth = 90.0;
     final screenWidth = MediaQuery.of(context).size.width;
-    final targetOffset =
-        (index * chipEstimatedWidth) - (screenWidth / 2) + (chipEstimatedWidth / 2);
+    final targetOffset = (index * chipEstimatedWidth) -
+        (screenWidth / 2) +
+        (chipEstimatedWidth / 2);
     _voucherTypeScrollController.animateTo(
       targetOffset.clamp(
         0.0,
@@ -361,64 +362,31 @@ class _VouchersState extends State<Vouchers>
 
   Widget _buildSearchContainer() {
     return Container(
-      margin: const EdgeInsets.only(top: 10, left: 12, right: 12, bottom: 3),
-      child: SizedBox(
-        width: double.infinity,
-        child: TextField(
-          controller: searchController,
-          focusNode: _searchFocusNode,
-          style: TextStyle(
-            color: Theme.of(context).textTheme.bodySmall?.color,
-          ),
-          decoration: InputDecoration(
-            hintText: 'Search vouchers',
-            hintStyle: TextStyle(
-              color: Theme.of(context).textTheme.bodySmall?.color,
-            ),
-            suffixIcon: searchQuery.isNotEmpty
-                ? IconButton(
-                    icon: Icon(
-                      Icons.clear,
-                      color: Theme.of(context).secondaryHeaderColor,
-                    ),
-                    onPressed: _clearSearch,
-                  )
-                : null,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                color: Theme.of(context).secondaryHeaderColor,
-              ),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                color: Theme.of(context).secondaryHeaderColor,
-              ),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                color: Theme.of(context).secondaryHeaderColor,
-              ),
-            ),
-            filled: true,
-            fillColor: Theme.of(context).cardColor.withAlpha(100),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          ),
-          onChanged: (value) {
-            if (!mounted) return;
-            if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
-            _debounceTimer = Timer(const Duration(milliseconds: 300), () {
-              setState(() {
-                _showVoucherSearch = true;
-
-                searchQuery = value.trim().toLowerCase();
-              });
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 3),
+      child: SearchBar(
+        controller: searchController,
+        focusNode: _searchFocusNode,
+        hintText: 'Search vouchers',
+        leading: const Icon(Icons.search),
+        trailing: searchQuery.isNotEmpty
+            ? [
+                IconButton(
+                  tooltip: 'Clear search',
+                  icon: const Icon(Icons.clear),
+                  onPressed: _clearSearch,
+                ),
+              ]
+            : null,
+        onChanged: (value) {
+          if (!mounted) return;
+          if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
+          _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+            setState(() {
+              _showVoucherSearch = true;
+              searchQuery = value.trim().toLowerCase();
             });
-          },
-        ),
+          });
+        },
       ),
     );
   }
@@ -584,56 +552,28 @@ class _VouchersState extends State<Vouchers>
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: voucherTypes.map((type) {
                       final isSelected = selectedVoucherType == type;
-                      return GestureDetector(
-                        onTap: () {
-                          final index = voucherTypes.indexOf(type);
-                          setState(() {
-                            selectedVoucherType = type;
-                          });
-                          if (_pageController.hasClients &&
-                              _pageController.page?.round() != index) {
-                            _pageController.animateToPage(
-                              index,
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeInOut,
-                            );
-                          }
-                          _scrollToFilterChip(index);
-                        },
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 13,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).cardColor.withAlpha(100),
-                            border: Border.all(
-                              color: isSelected
-                                  ? (Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.color ??
-                                      Theme.of(context).colorScheme.onSurface)
-                                  :Theme.of(context).dividerColor.withAlpha(70),
-                              width: 1,
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            type,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: isSelected
-                                  ? Theme.of(context).textTheme.bodySmall?.color
-                                  : Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color
-                                      ?.withAlpha(160),
-                            ),
-                          ),
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: ChoiceChip(
+                          label: Text(type),
+                          selected: isSelected,
+                          showCheckmark: false,
+                          onSelected: (selected) {
+                            if (!selected) return;
+                            final index = voucherTypes.indexOf(type);
+                            setState(() {
+                              selectedVoucherType = type;
+                            });
+                            if (_pageController.hasClients &&
+                                _pageController.page?.round() != index) {
+                              _pageController.animateToPage(
+                                index,
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeInOut,
+                              );
+                            }
+                            _scrollToFilterChip(index);
+                          },
                         ),
                       );
                     }).toList(),
@@ -645,7 +585,7 @@ class _VouchersState extends State<Vouchers>
                   left: 0,
                   top: 0,
                   bottom: 0,
-                  width:35,
+                  width: 35,
                   child: IgnorePointer(
                     child: Container(
                       decoration: BoxDecoration(
@@ -1321,29 +1261,29 @@ class _VouchersState extends State<Vouchers>
                   tooltip: 'Clear selection',
                   onPressed: _clearVoucherSelection,
                 ),
-              if(selectedVoucherIds.isEmpty && _showVoucherSearch )
+              if (selectedVoucherIds.isEmpty && _showVoucherSearch)
                 IconButton(
-              icon: Icon(Icons.close ,
+                  icon: Icon(Icons.close,
                       color: Theme.of(context).iconTheme.color),
-              onPressed: () {
-                final willShow = !_showVoucherSearch;
-                setState(() {
-                  _showVoucherSearch = willShow;
-                  if (!willShow) {
-                    searchController.clear();
-                    searchQuery = '';
-                  }
-                });
-                if (willShow) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    _searchFocusNode.requestFocus();
-                  });
-                } else {
-                  _searchFocusNode.unfocus();
-                }
-              },
-            ),
-               
+                  onPressed: () {
+                    final willShow = !_showVoucherSearch;
+                    setState(() {
+                      _showVoucherSearch = willShow;
+                      if (!willShow) {
+                        searchController.clear();
+                        searchQuery = '';
+                      }
+                    });
+                    if (willShow) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        _searchFocusNode.requestFocus();
+                      });
+                    } else {
+                      _searchFocusNode.unfocus();
+                    }
+                  },
+                ),
+
               if (selectedVoucherIds.isEmpty)
                 PopupMenuButton<String>(
                   icon: Icon(Iconsax.calendar_search,
@@ -1519,51 +1459,52 @@ class _VouchersState extends State<Vouchers>
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 320),
                 curve: Curves.easeInOutCubic,
-                bottom: showTotal ? selectedVoucherType == 'All' ? bottomInset + 340 :bottomInset + 80 : bottomInset + 15,
+                bottom: showTotal
+                    ? selectedVoucherType == 'All'
+                        ? bottomInset + 340
+                        : bottomInset + 80
+                    : bottomInset + 15,
                 right: 10,
-                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 10),
-                child:
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(50),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(50),
-                        color:  const Color.fromARGB(15, 192, 190, 190),
-                        border: Border.all(
-                          color: Theme.of(context).dividerColor.withAlpha(50),
-                          width: 2,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(50),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 10,
                         ),
-                      ),
-                      child: GestureDetector(
-                        onTap: () => setState(() {
-                          showTotal = !showTotal;
-                        }),
-                        child: AnimatedRotation(
-                          turns: showTotal ? 0.5 : 0,
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeInOutCubic,
-                          child: Icon(
-                            showTotal
-                                ? Icons.close
-                                : Iconsax.arrow_down_1,
-                            size: 25,
-                            color: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.color,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(50),
+                          color: const Color.fromARGB(15, 192, 190, 190),
+                          border: Border.all(
+                            color: Theme.of(context).dividerColor.withAlpha(50),
+                            width: 2,
+                          ),
+                        ),
+                        child: GestureDetector(
+                          onTap: () => setState(() {
+                            showTotal = !showTotal;
+                          }),
+                          child: AnimatedRotation(
+                            turns: showTotal ? 0.5 : 0,
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeInOutCubic,
+                            child: Icon(
+                              showTotal ? Icons.close : Iconsax.arrow_down_1,
+                              size: 25,
+                              color:
+                                  Theme.of(context).textTheme.bodySmall?.color,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),),
+              ),
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 320),
                 curve: Curves.easeInOutCubic,
@@ -1577,70 +1518,72 @@ class _VouchersState extends State<Vouchers>
                     opacity: showTotal ? 1 : 0,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: ClipRRect(
-                       borderRadius: BorderRadius.circular(50),
-                                      child: BackdropFilter(
-                                        filter: ImageFilter.blur(
-                                            sigmaX: 15, sigmaY: 15),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 0,
-                                            vertical: 5,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(50),
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .secondary
-                                                .withAlpha(30),
-                                            border: Border(
-                                              top: BorderSide(
-                                                color: Theme.of(context)
-                                                    .dividerColor
-                                                    .withAlpha(50),
-                                                width: 2,
-                                              ),
-                                            ),
-                                          ),
-                          child: StreamBuilder<List<QuerySnapshot>>(
-                            stream: _vouchersStream,
-                            builder: (context, snapshot) {
-                              if (!snapshot.hasData) {
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(50),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 0,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(50),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .secondary
+                                  .withAlpha(30),
+                              border: Border(
+                                top: BorderSide(
+                                  color: Theme.of(context)
+                                      .dividerColor
+                                      .withAlpha(50),
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            child: StreamBuilder<List<QuerySnapshot>>(
+                              stream: _vouchersStream,
+                              builder: (context, snapshot) {
+                                if (!snapshot.hasData) {
+                                  if (selectedVoucherType == 'All') {
+                                    return _buildVoucherAllTypeTotalBar(
+                                        const []);
+                                  }
+                                  return _buildVoucherTypeTotalBar(const []);
+                                }
+
+                                final allVouchers = <Map<String, dynamic>>[];
+                                for (final querySnapshot in snapshot.data!) {
+                                  for (final doc in querySnapshot.docs) {
+                                    final data =
+                                        doc.data() as Map<String, dynamic>;
+                                    allVouchers.add({
+                                      ...data,
+                                      'docId': doc.id,
+                                      'collection': _getCollectionName(
+                                          data['voucherType'] ?? ''),
+                                    });
+                                  }
+                                }
+
+                                final filtered =
+                                    _applyVoucherFilters(allVouchers);
+                                _syncVoucherLookup(filtered);
                                 if (selectedVoucherType == 'All') {
-                                  return _buildVoucherAllTypeTotalBar(const []);
+                                  return _buildVoucherAllTypeTotalBar(filtered);
                                 }
-                                return _buildVoucherTypeTotalBar(const []);
-                              }
 
-                              final allVouchers = <Map<String, dynamic>>[];
-                              for (final querySnapshot in snapshot.data!) {
-                                for (final doc in querySnapshot.docs) {
-                                  final data = doc.data() as Map<String, dynamic>;
-                                  allVouchers.add({
-                                    ...data,
-                                    'docId': doc.id,
-                                    'collection': _getCollectionName(
-                                        data['voucherType'] ?? ''),
-                                  });
-                                }
-                              }
-
-                              final filtered = _applyVoucherFilters(allVouchers);
-                              _syncVoucherLookup(filtered);
-                              if (selectedVoucherType == 'All') {
-                                return _buildVoucherAllTypeTotalBar(filtered);
-                              }
-
-                              return _buildVoucherTypeTotalBar(filtered);
-                            },
+                                return _buildVoucherTypeTotalBar(filtered);
+                              },
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),),
+              ),
             ],
           ),
         ),
@@ -1763,10 +1706,13 @@ class _VouchersState extends State<Vouchers>
               );
             }
 
-            final activeSelectedDocId = widget.selectedDocId ?? _selectedDesktopDocId;
+            final activeSelectedDocId =
+                widget.selectedDocId ?? _selectedDesktopDocId;
             final isDesktop = !isMobile;
 
-            if (isDesktop && activeSelectedDocId != null && activeSelectedDocId.isNotEmpty) {
+            if (isDesktop &&
+                activeSelectedDocId != null &&
+                activeSelectedDocId.isNotEmpty) {
               final selectedIndex = filtered.indexWhere(
                 (v) => (v['docId']?.toString() ?? '') == activeSelectedDocId,
               );
@@ -1807,7 +1753,8 @@ class _VouchersState extends State<Vouchers>
                                     Icon(
                                       Icons.push_pin,
                                       size: 14,
-                                      color: Theme.of(context).colorScheme.primary,
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
@@ -1850,8 +1797,8 @@ class _VouchersState extends State<Vouchers>
               children: [
                 ListView.builder(
                   padding: isMobile
-                              ? const EdgeInsets.only(top: 130)
-                              : const EdgeInsets.only(top: 0),
+                      ? const EdgeInsets.only(top: 130)
+                      : const EdgeInsets.only(top: 0),
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final voucher = filtered[index];
@@ -1945,7 +1892,8 @@ class _VouchersState extends State<Vouchers>
   }
 
   //  FIXED: No overflow Row with Swipe Actions
-  Widget _buildVoucherCard(Map<String, dynamic> voucher, {bool isSticky = false}) {
+  Widget _buildVoucherCard(Map<String, dynamic> voucher,
+      {bool isSticky = false}) {
     final docId = voucher['docId']?.toString() ?? '';
     final formatter = NumberFormat('#,##,##0.00', 'en_IN');
     final voucherType = voucher['voucherType']?.toString();
@@ -1968,107 +1916,117 @@ class _VouchersState extends State<Vouchers>
         '0';
     final isCardSelected = isSticky || selectedVoucherIds.contains(docId);
 
-    // Card content widget
-    final cardContent = Material(
-      elevation: isSticky ? 4 : 3,
-      borderRadius: BorderRadius.circular(0),
-      shadowColor: Colors.transparent,
+    final colorScheme = Theme.of(context).colorScheme;
+    final cardContent = Card(
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      elevation: isSticky ? 1 : 0,
+      clipBehavior: Clip.antiAlias,
       color: isSticky
-          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
+          ? colorScheme.primaryContainer
           : isCardSelected
-              ? Theme.of(context).primaryColor.withAlpha(10)
-              : Theme.of(context).scaffoldBackgroundColor,
-      child: Container(
-        decoration: BoxDecoration(
-          color: isSticky
-              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
-              : isCardSelected
-                  ? Theme.of(context).colorScheme.secondary.withAlpha(40)
-                  : Theme.of(context).scaffoldBackgroundColor,
-          border: isSticky
-              ? Border.all(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.6),
-                  width: 1.5,
-                )
-              : null,
-          borderRadius: BorderRadius.circular(0),
-        ),
-        child: GestureDetector(
-          onSecondaryTap: () {
-            if (docId.isNotEmpty) {
-              _selectVoucher(docId);
-            } else {
-              CustomSnackBar.show(
-                context,
-                message: 'Cannot show menu: missing document id',
-                type: SnackBarType.warning,
-              );
-            }
-          },
-          child: ListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-            title: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        clientName,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontSize: 18,
-                            ),
+              ? colorScheme.secondaryContainer
+              : colorScheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: isCardSelected
+            ? BorderSide(color: colorScheme.primary.withValues(alpha: 0.35))
+            : BorderSide.none,
+      ),
+      child: GestureDetector(
+        onSecondaryTap: () {
+          if (docId.isNotEmpty) {
+            _selectVoucher(docId);
+          } else {
+            CustomSnackBar.show(
+              context,
+              message: 'Cannot show menu: missing document id',
+              type: SnackBarType.warning,
+            );
+          }
+        },
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          minVerticalPadding: 12,
+          leading: CircleAvatar(
+            backgroundColor: colorScheme.secondaryContainer,
+            foregroundColor: colorScheme.onSecondaryContainer,
+            child: const Icon(Icons.receipt_long, size: 20),
+          ),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      clientName,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontSize: 18,
+                          ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Text(
+                        voucherNo,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyLarge
+                            ?.copyWith(fontSize: 14),
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    Row(
+                    ],
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(catagory,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontSize: 12)),
+                  Text("₹ ${formatter.format(double.tryParse(amount) ?? 0)}",
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleSmall
+                          ?.copyWith(fontSize: 16)),
+                ],
+              ),
+            ],
+          ),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(date,
+                      style: TextStyle(fontSize: 12, color: Colors.grey[600])),
+                  Container(
+                    padding: EdgeInsets.all(6),
+                    child: Row(
                       children: [
                         Text(
-                          voucherNo,
+                          "$voucherType",
                           style: Theme.of(context)
                               .textTheme
                               .bodyLarge
-                              ?.copyWith(fontSize: 14),
-                          overflow: TextOverflow.ellipsis,
+                              ?.copyWith(
+                                  fontSize: 13,
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .labelLarge
+                                      ?.color),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(catagory,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontSize: 12)),
-                    Text("₹ ${formatter.format(double.tryParse(amount) ?? 0)}",
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleSmall
-                            ?.copyWith(fontSize: 16)),
-                  ],
-                ),
-              ],
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(date,
-                        style:
-                            TextStyle(fontSize: 12, color: Colors.grey[600])),
-                    Container(
-                      padding: EdgeInsets.all(6),
-                      child: Row(
-                        children: [
+                        if (party.isNotEmpty &&
+                            party.toLowerCase() != 'unknown') ...[
+                          const SizedBox(width: 8),
                           Text(
-                            "$voucherType",
+                            "| $party",
                             style: Theme.of(context)
                                 .textTheme
                                 .bodyLarge
@@ -2079,105 +2037,77 @@ class _VouchersState extends State<Vouchers>
                                         .labelLarge
                                         ?.color),
                           ),
-                          if (party.isNotEmpty &&
-                              party.toLowerCase() != 'unknown') ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              "| $party",
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyLarge
-                                  ?.copyWith(
-                                      fontSize: 13,
-                                      color: Theme.of(context)
-                                          .textTheme
-                                          .labelLarge
-                                          ?.color),
-                            ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-              ],
-            ),
-            onTap: () {
-              final pdfUrl = (voucher['url'] ?? '').toString();
-              final docId = voucher['docId']?.toString();
-              final voucherType = voucher['voucherType']?.toString() ?? '';
-
-              if (voucherType == 'Payment') {
-                _showPaymentScreenshot(voucher);
-                return;
-              }
-
-              if (pdfUrl.isNotEmpty) {
-                if (widget.onOpenPdf != null) {
-                  setState(() {
-                    _selectedDesktopDocId = docId;
-                  });
-                  // Desktop path: delegate to parent to handle showing in pane
-                  widget.onOpenPdf!(
-                    pdfUrl,
-                    'Voucher $voucherNo',
-                    docId,
-                    voucherType,
-                    voucher,
-                  );
-                } else {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PdfViewScreen(
-                        pdfUrl: pdfUrl,
-                        title: 'Voucher $voucherNo',
-                        docId: docId,
-                        voucherData: Map<String, dynamic>.from(voucher),
-                      ),
-                    ),
-                  );
-                }
-              } else {
-                CustomSnackBar.show(
-                  context,
-                  message: 'No PDF attached!',
-                  type: SnackBarType.warning,
-                );
-              }
-            },
-            onLongPress: () {
-              if (docId.isNotEmpty) {
-                _selectVoucher(docId);
-              } else {
-                CustomSnackBar.show(
-                  context,
-                  message: 'Cannot show menu: missing document id',
-                  type: SnackBarType.warning,
-                );
-              }
-            },
+                  ),
+                ],
+              ),
+            ],
           ),
+          onTap: () {
+            final pdfUrl = (voucher['url'] ?? '').toString();
+            final docId = voucher['docId']?.toString();
+            final voucherType = voucher['voucherType']?.toString() ?? '';
+
+            if (voucherType == 'Payment') {
+              _showPaymentScreenshot(voucher);
+              return;
+            }
+
+            if (pdfUrl.isNotEmpty) {
+              if (widget.onOpenPdf != null) {
+                setState(() {
+                  _selectedDesktopDocId = docId;
+                });
+                // Desktop path: delegate to parent to handle showing in pane
+                widget.onOpenPdf!(
+                  pdfUrl,
+                  'Voucher $voucherNo',
+                  docId,
+                  voucherType,
+                  voucher,
+                );
+              } else {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => PdfViewScreen(
+                      pdfUrl: pdfUrl,
+                      title: 'Voucher $voucherNo',
+                      docId: docId,
+                      voucherData: Map<String, dynamic>.from(voucher),
+                    ),
+                  ),
+                );
+              }
+            } else {
+              CustomSnackBar.show(
+                context,
+                message: 'No PDF attached!',
+                type: SnackBarType.warning,
+              );
+            }
+          },
+          onLongPress: () {
+            if (docId.isNotEmpty) {
+              _selectVoucher(docId);
+            } else {
+              CustomSnackBar.show(
+                context,
+                message: 'Cannot show menu: missing document id',
+                type: SnackBarType.warning,
+              );
+            }
+          },
         ),
       ),
     );
 
     return Container(
       key: _itemKeys.putIfAbsent(docId, () => GlobalKey()),
-      margin: const EdgeInsets.only(bottom: 0),
+      margin: const EdgeInsets.only(bottom: 2),
       child: Column(
         children: [
-          SizedBox(
-            width: double.infinity,
-            child: Center(
-              child: FractionallySizedBox(
-                widthFactor: 0.9,
-                child: Container(
-                  height: 1,
-                  color: Theme.of(context).dividerColor.withAlpha(50),
-                ),
-              ),
-            ),
-          ),
           cardContent,
         ],
       ),

@@ -402,7 +402,7 @@ Widget _buildFooter(context) {
       ),
       const SizedBox(height:5), 
                                                                                                                                                                                     
-      Text('v2.5.48  |  ©️ 2026', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
+      Text('v2.5.50 |  ©️ 2026', style: TextStyle( color: Theme.of(context).textTheme.titleSmall?.color?.withAlpha(180)??Colors.grey,fontSize: 13)),
       
     
     ],
