@@ -53,7 +53,7 @@ dependencies:
   firebase_messaging: ^16.1.1
   flutter_tts: ^4.2.2
   dropdown_search: ^5.0.6
-  connectivity_plus: ^4.0.1
+  connectivity_plus: ^6.1.5
   timezone: ^0.9.4
   local_notifier: ^0.1.6
   hugeicons: ^1.1.7
