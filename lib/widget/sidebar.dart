@@ -18,7 +18,8 @@ class DesktopSidebar extends StatefulWidget {
 class _DesktopSidebarState extends State<DesktopSidebar> {
   final FocusNode _focusNode = FocusNode();
   late NavProvider _navProvider;
-  bool isCollapsed = false; // For future use if you want to implement collapsible sidebar
+  bool isCollapsed =
+      false; // For future use if you want to implement collapsible sidebar
 
   @override
   void initState() {
@@ -35,206 +36,201 @@ class _DesktopSidebarState extends State<DesktopSidebar> {
   @override
   Widget build(BuildContext context) {
     _navProvider = Provider.of<NavProvider>(context);
-   return Consumer<AccountProvider>(
-      builder: (context, accountProvider, child) {
-        final accounts = accountProvider.accounts;
-        final activeAccount = accounts.firstWhere(
-                (account) => account['id'] == accountProvider.activeAccountId,
-                orElse: () => {},
-              );
-    return RawKeyboardListener(
-      focusNode: _focusNode,
-      // onKey: _handleKeyPress,
-      child: Container(
-        decoration: BoxDecoration(color:Theme.of(context).primaryColorDark, boxShadow: [
-          BoxShadow(
-            color: const Color.fromARGB(255, 0, 0, 0).withAlpha(50),
-            blurRadius: 26,
-            spreadRadius: 10,
-          )
-        ]),
-        width: 300,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 20, bottom: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-            
-            isCollapsed
-                ? SizedBox.shrink()
-                :
-               Text(
-                activeAccount['name'] ?? 'e-Akshar',
-                style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
-                  color: Colors.white,
-                  
-                  fontWeight: FontWeight.w800,
+    return Consumer<AccountProvider>(
+        builder: (context, accountProvider, child) {
+      final accounts = accountProvider.accounts;
+      final activeAccount = accounts.firstWhere(
+        (account) => account['id'] == accountProvider.activeAccountId,
+        orElse: () => {},
+      );
+      final colorScheme = Theme.of(context).colorScheme;
+      return RawKeyboardListener(
+        focusNode: _focusNode,
+        // onKey: _handleKeyPress,
+        child: Container(
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerLow,
+            border: Border(
+              right: BorderSide(color: colorScheme.outlineVariant, width: 1),
+            ),
+          ),
+          width: 300,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 20, bottom: 20),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    isCollapsed
+                        ? SizedBox.shrink()
+                        : Text(
+                            activeAccount['name'] ?? 'e-Akshar',
+                            style: Theme.of(context)
+                                .appBarTheme
+                                .titleTextStyle
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                  ],
                 ),
               ),
+              Expanded(
+                child: ListView(
+                  children: [
+                    _buildDropdownNavItem(
+                      Iconsax.calculator,
+                      'Accounts Info.',
+                      // shortcut: 'A',
+                      dropdownIndex: 0,
 
-               ],
+                      subItems: [
+                        {
+                          'label': 'Groups',
+                          'index': 1,
+                          // 'shortcut': 'G',
+                          'subItems': [
+                            {
+                              'label': 'Single Group',
+                              'index': 4,
+                            },
+                            {
+                              'label': 'Multiple Groups',
+                              'index': 5,
+                            },
+                          ]
+                        },
+                        {
+                          'label': 'Ledgers',
+                          'index': 2,
+                          // 'shortcut': 'L',
+                          'subItems': [
+                            {
+                              'label': 'Single Ledgers',
+                              'index': 8,
+                            },
+                            {
+                              'label': 'Multiple Ledgers',
+                              'index': 9,
+                            },
+                          ]
+                        },
+                        {
+                          'label': 'Voucher Types',
+                          'index': 10,
+                        },
+                      ],
+                    ),
+                    _buildDropdownNavItem(
+                      Iconsax.money_add,
+                      'Ac. Vouchers',
+                      // shortcut: 'V',
+                      dropdownIndex: 4,
+
+                      subItems: [
+                        {
+                          'label': 'Create',
+                          'index': 6,
+                          // 'shortcut': 'C',
+
+                          'subItems': [
+                            {
+                              'label': 'Sales',
+                              'index': 16,
+                            },
+                            {
+                              'label': 'Receipt',
+                              'index': 17,
+                            },
+                            {
+                              'label': 'Payment',
+                              'index': 18,
+                            },
+                            {
+                              'label': 'Purchase',
+                              'index': 19,
+                            },
+                            {
+                              'label': 'Credit Note',
+                              'index': 20,
+                            },
+                            {
+                              'label': 'Debit Note',
+                              'index': 21,
+                            },
+                          ]
+                        },
+                        {
+                          'label': 'Display',
+                          'index': 7,
+                          // 'shortcut': '',
+                        },
+                      ],
+                    ),
+                    // _buildNavItem(Iconsax.profile_2user, 'Clients', index: 1),
+                    // _buildNavItem(Iconsax.briefcase, 'Portfolio', index: 2),
+                    // _buildNavItem(Iconsax.money_recive, 'Transactions',
+                    //     index: 11,  ),
+                    _buildNavItem(
+                      Iconsax.book,
+                      'Account Books',
+                      index: 12,
+                    ),
+
+                    // _buildNavItem(Iconsax.box, 'Inventory', index: 4),
+                    // _buildNavItem(Iconsax.buildings, 'Agencies', index: 5),
+
+                    // _buildNavItem(Iconsax.money_add, 'Salary', index: 10),
+                  ],
+                ),
               ),
-            ),
-            Expanded(
-              child: ListView(
-                children: [
-                  _buildDropdownNavItem(
-                    Iconsax.calculator,
-                    'Accounts Info.',
-                    // shortcut: 'A',
-                    dropdownIndex: 0,
-
-                    subItems: [
-                      {
-                        'label': 'Groups',
-                        'index': 1,
-                        // 'shortcut': 'G',
-                        'subItems': [
-                          {
-                            'label': 'Single Group',
-                            'index': 4,
-                          },
-                          {
-                            'label': 'Multiple Groups',
-                            'index': 5,
-                          },
-                        ]
-                      },
-                      {
-                        'label': 'Ledgers',
-                        'index': 2,
-                        // 'shortcut': 'L',
-                        'subItems': [
-                          {
-                            'label': 'Single Ledgers',
-                            'index': 8,
-                          },
-                          {
-                            'label': 'Multiple Ledgers',
-                            'index': 9,
-                          },
-                        ]
-                      },
-                      {
-                        'label': 'Voucher Types',
-                        'index': 10,
-                      },
-                    ],
-                  ),
-                  _buildDropdownNavItem(
-                    Iconsax.money_add,
-                    'Ac. Vouchers',
-                    // shortcut: 'V',
-                    dropdownIndex: 4,
-
-                    subItems: [
-                      {
-                        'label': 'Create',
-                        'index': 6,
-                        // 'shortcut': 'C',
-                        
-                        'subItems': [
-                          {
-                            'label': 'Sales',
-                            'index': 16,
-                          },
-                          {
-                            'label': 'Receipt',
-                            'index': 17,
-                          },
-                          {
-                            'label': 'Payment',
-                            'index': 18,
-                          },
-                          {
-                            'label': 'Purchase',
-                            'index': 19,
-                          },
-                          {
-                            'label': 'Credit Note',
-                            'index': 20,
-                          },
-                          {
-                            'label': 'Debit Note',
-                            'index': 21,
-                          },
-                        ]
-                      },
-                      {
-                        'label': 'Display',
-                        'index': 7,
-                        // 'shortcut': '',
-                      },
-                    ],
-                  ),
-                  // _buildNavItem(Iconsax.profile_2user, 'Clients', index: 1),
-                  // _buildNavItem(Iconsax.briefcase, 'Portfolio', index: 2),
-                  // _buildNavItem(Iconsax.money_recive, 'Transactions',
-                  //     index: 11,  ),
-                  _buildNavItem(
-                    Iconsax.book,
-                    'Account Books',
-                    index: 12,
-                  ),
-                
-                  // _buildNavItem(Iconsax.box, 'Inventory', index: 4),
-                  // _buildNavItem(Iconsax.buildings, 'Agencies', index: 5),
-
-                  // _buildNavItem(Iconsax.money_add, 'Salary', index: 10),
-                ],
+              _buildNavItem(
+                Iconsax.keyboard,
+                'Shortcuts',
+                index: 15,
               ),
-            ),
-             _buildNavItem(
-               Iconsax.keyboard,
-               'Shortcuts',
-               index: 15,
-             ),
-             Container(
-              margin: const EdgeInsets.only(bottom: 5),
-              child: _buildNavItem(
-                Icons.settings_outlined, // Settings icon
-                'Settings',
-                index: 14,
-              ),
-            ),
-            Container(
-              margin: const EdgeInsets.only(bottom: 5),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-
-                Expanded(
-                  flex: 5,
-                  child:
-               _buildProfileNavItem(
-                _getInitials(), // Profile icon
-                'Profile',
-                index: 13,
-              ),),
-            
-              _buildNotificationNavItem( index:22),
-                ],
-              ),
-            ),
               Container(
-              margin: const EdgeInsets.only(bottom: 20),
-              child: _buildAccountNavItem(
-                activeAccount ?? {},
-                'Manage Accounts',
-                index: 30,
+                margin: const EdgeInsets.only(bottom: 5),
+                child: _buildNavItem(
+                  Icons.settings_outlined, // Settings icon
+                  'Settings',
+                  index: 14,
+                ),
               ),
-            ),
-          ],
+              Container(
+                margin: const EdgeInsets.only(bottom: 5),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: _buildProfileNavItem(
+                        _getInitials(), // Profile icon
+                        'Profile',
+                        index: 13,
+                      ),
+                    ),
+                    _buildNotificationNavItem(index: 22),
+                  ],
+                ),
+              ),
+              Container(
+                margin: const EdgeInsets.only(bottom: 20),
+                child: _buildAccountNavItem(
+                  activeAccount ?? {},
+                  'Manage Accounts',
+                  index: 30,
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-   
-  });
+      );
+    });
   }
 }
-
 
 Widget _buildProfileNavItem(account, String label,
     {required int index, String? shortcut}) {
@@ -256,10 +252,12 @@ Widget _buildProfileNavItem(account, String label,
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30),
                 color: selected
-                    ?Theme.of(context).secondaryHeaderColor.withAlpha(60)
+                    ? Theme.of(context).secondaryHeaderColor.withAlpha(60)
                     : Colors.transparent,
                 border: selected
-                    ? Border.all(color: Theme.of(context).colorScheme.secondary, width: 1.0)
+                    ? Border.all(
+                        color: Theme.of(context).colorScheme.secondary,
+                        width: 1.0)
                     : Border.all(width: 0, color: Colors.transparent),
                 boxShadow: [
                   selected
@@ -276,26 +274,27 @@ Widget _buildProfileNavItem(account, String label,
                         )
                 ]),
             child: ListTile(
-              leading:Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Theme.of(context).colorScheme.secondary.withAlpha(100),
-                                width: 1.0,
-                              ),
-                            ),
-                            child: CircleAvatar(
-                              radius: 18.0,
-                              backgroundColor: Color.fromARGB(92, 18, 81, 120),
-                              child: Text(
-                                _getInitials(),
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15),
-                              ),
-                            ),
-                          ),
+              leading: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color:
+                        Theme.of(context).colorScheme.secondary.withAlpha(100),
+                    width: 1.0,
+                  ),
+                ),
+                child: CircleAvatar(
+                  radius: 18.0,
+                  backgroundColor: Color.fromARGB(92, 18, 81, 120),
+                  child: Text(
+                    _getInitials(),
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15),
+                  ),
+                ),
+              ),
               title: highlightShortcutBold(
                 label,
                 shortcut,
@@ -322,35 +321,33 @@ Widget _buildProfileNavItem(account, String label,
   );
 }
 
-Widget _buildNotificationNavItem(
-    {required int index, String? shortcut}) {
+Widget _buildNotificationNavItem({required int index, String? shortcut}) {
   return Consumer<NavProvider>(
     builder: (context, navProvider, child) {
-  
       //  Only highlight if selected AND no dropdown is expanded
-      final bool selected =
-          navProvider.currentIndex == index ;
+      final bool selected = navProvider.currentIndex == index;
 
       return Tooltip(
         message: shortcut != null ? 'Press "$shortcut" to navigate' : '',
-        child:GestureDetector(
+        child: GestureDetector(
           onTap: () {
             //  Close all dropdowns before navigating
             navProvider.closeAllDropdowns();
             navProvider.setIndex(index); // Navigate!
           },
-        child: 
-        Container(
+          child: Container(
             // ← Wrap in Container for full control
             margin: EdgeInsets.only(left: 5, right: 20, top: 10),
             padding: EdgeInsets.all(10),
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30),
                 color: selected
-                    ?Theme.of(context).secondaryHeaderColor.withAlpha(60)
+                    ? Theme.of(context).secondaryHeaderColor.withAlpha(60)
                     : Colors.transparent,
                 border: selected
-                    ? Border.all(color: Theme.of(context).colorScheme.secondary, width: 1.0)
+                    ? Border.all(
+                        color: Theme.of(context).colorScheme.secondary,
+                        width: 1.0)
                     : Border.all(width: 0, color: Colors.transparent),
                 boxShadow: [
                   selected
@@ -366,38 +363,37 @@ Widget _buildNotificationNavItem(
                           spreadRadius: 8,
                         )
                 ]),
-            child:FaIcon(
+            child: FaIcon(
               FontAwesomeIcons.bell,
-              color:Colors.white,
+              color: Colors.white,
               size: 20,
             ),
-            ),),
+          ),
+        ),
       );
     },
   );
 }
 
- String _getInitials() {
-    final user = FirebaseAuth.instance.currentUser;
-    String name = user?.displayName ?? user?.email ?? 'Demo Account';
-    final trimmed = name.trim();
-    if (trimmed.isEmpty) return '?';
-    final parts = trimmed.split(RegExp(r'\s+'));
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) {
-      final p = parts[0];
-      if (p.isEmpty) return '?';
-      return p.length >= 2
-          ? p.substring(0, 2).toUpperCase()
-          : p.substring(0, 1).toUpperCase();
-    }
-    final a = parts[0].isNotEmpty ? parts[0][0] : '';
-    final b = parts[1].isNotEmpty ? parts[1][0] : '';
-    final initials = (a + b).toUpperCase();
-    return initials.isEmpty ? '?' : initials;
+String _getInitials() {
+  final user = FirebaseAuth.instance.currentUser;
+  String name = user?.displayName ?? user?.email ?? 'Demo Account';
+  final trimmed = name.trim();
+  if (trimmed.isEmpty) return '?';
+  final parts = trimmed.split(RegExp(r'\s+'));
+  if (parts.isEmpty) return '?';
+  if (parts.length == 1) {
+    final p = parts[0];
+    if (p.isEmpty) return '?';
+    return p.length >= 2
+        ? p.substring(0, 2).toUpperCase()
+        : p.substring(0, 1).toUpperCase();
   }
-
-
+  final a = parts[0].isNotEmpty ? parts[0][0] : '';
+  final b = parts[1].isNotEmpty ? parts[1][0] : '';
+  final initials = (a + b).toUpperCase();
+  return initials.isEmpty ? '?' : initials;
+}
 
 Widget _buildAccountNavItem(account, String label,
     {required int index, String? shortcut}) {
@@ -419,10 +415,12 @@ Widget _buildAccountNavItem(account, String label,
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30),
                 color: selected
-                    ?Theme.of(context).secondaryHeaderColor.withAlpha(60)
+                    ? Theme.of(context).secondaryHeaderColor.withAlpha(60)
                     : Colors.transparent,
                 border: selected
-                    ? Border.all(color: Theme.of(context).colorScheme.secondary, width: 1.0)
+                    ? Border.all(
+                        color: Theme.of(context).colorScheme.secondary,
+                        width: 1.0)
                     : Border.all(width: 0, color: Colors.transparent),
                 boxShadow: [
                   selected
@@ -439,7 +437,7 @@ Widget _buildAccountNavItem(account, String label,
                         )
                 ]),
             child: ListTile(
-              leading:_AccountLogoAvatar(account: account, radius: 20),
+              leading: _AccountLogoAvatar(account: account, radius: 20),
               title: highlightShortcutBold(
                 label,
                 shortcut,
@@ -486,10 +484,12 @@ Widget _buildNavItem(IconData icon, String label,
             decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30),
                 color: selected
-                    ?Theme.of(context).secondaryHeaderColor.withAlpha(60)
+                    ? Theme.of(context).secondaryHeaderColor.withAlpha(60)
                     : Colors.transparent,
                 border: selected
-                    ? Border.all(color:Theme.of(context).colorScheme.secondary, width: 1.0)
+                    ? Border.all(
+                        color: Theme.of(context).colorScheme.secondary,
+                        width: 1.0)
                     : Border.all(width: 0, color: Colors.transparent),
                 boxShadow: [
                   selected
@@ -551,14 +551,16 @@ Widget _buildDropdownNavItem(IconData icon, String label,
         child: Column(
           children: [
             Container(
-               margin: EdgeInsets.only(left: 20, right: 20, top: 10),
+              margin: EdgeInsets.only(left: 20, right: 20, top: 10),
               decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(30),
                   color: expanded
                       ? Theme.of(context).secondaryHeaderColor.withAlpha(60)
                       : Colors.transparent,
                   border: expanded
-                      ? Border.all(color: Theme.of(context).colorScheme.secondary, width: 1.0)
+                      ? Border.all(
+                          color: Theme.of(context).colorScheme.secondary,
+                          width: 1.0)
                       : Border.all(width: 0, color: Colors.transparent),
                   boxShadow: [
                     expanded
@@ -689,7 +691,8 @@ Widget _buildNestedDropdownItem(Map<String, dynamic> item,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(0),
                 color: Colors.transparent,
-                border: Border(bottom: BorderSide(width: 0.5, color: Colors.grey)),
+                border:
+                    Border(bottom: BorderSide(width: 0.5, color: Colors.grey)),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.transparent,
@@ -729,8 +732,8 @@ Widget _buildNestedDropdownItem(Map<String, dynamic> item,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(0),
                     color: Colors.transparent,
-                    border:
-                        Border(bottom: BorderSide(width: 0.5, color: Colors.grey)),
+                    border: Border(
+                        bottom: BorderSide(width: 0.5, color: Colors.grey)),
                   ),
                   child: ListTile(
                     title: highlightShortcutBold(
@@ -778,7 +781,6 @@ class _AccountLogoAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: Colors.black.withAlpha(150),
-      
       backgroundImage: imageProvider,
       child: imageProvider == null
           ? Text(

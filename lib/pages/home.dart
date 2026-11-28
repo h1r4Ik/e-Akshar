@@ -171,119 +171,124 @@ class _HomeState extends State<Home> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   color: Theme.of(context).cardColor,
-                 
                 ),
-                child:Column(children: [
-
-                   Container(
-                padding: EdgeInsets.only(left: 25, right: 3, top: 15, bottom: 10),
-                  decoration: BoxDecoration(
-
-                 
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Accounting Vouchers",
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontSize: 20, fontWeight: FontWeight.w600),
-                      ),
-                      IconButton(
-                      color: Theme.of(context).cardColor,
-                      splashColor: Theme.of(context).cardColor,
-                      highlightColor: Theme.of(context).cardColor,
-                      focusColor: Theme.of(context).cardColor,
-                        onPressed: () {
-                          Navigator.pop(context);
-                        },
-                        icon: Icon(
-                          Icons.close,
-                          size: 22,
-                          color: Theme.of(context).iconTheme.color,
-                        ),
-                      )
-                    ],
-                  ),
-                 
-                ),
-                  Expanded(child:
-                 GridView.count(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 30,
-                  crossAxisSpacing: 30,
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                child: Column(
                   children: [
-                    menuItem(Iconsax.receipt, "Sales", context, () { Navigator.pop(context)  ;
-                      Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) => const AddVoucher()));
-                            
-                    }),
-                    menuItem(Iconsax.wallet, "Purchase", context, () {Navigator.pop(context)  ;
-                      Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) =>
-                                  const AddVoucher(startWithPurchase: true))); 
-                    }),
-                    menuItem(Iconsax.moneys, "Receipt", context, () {Navigator.pop(context)  ;
-                      Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) =>
-                                  const AddVoucher(startWithReceipt: true))); 
-                    }),
-                    menuItem(Iconsax.money_send, "Payment", context, () {Navigator.pop(context)  ;
-                      Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) =>
-                                  const AddVoucher(startWithPayment: true))); 
-                    }),
-                    menuItem(Iconsax.ticket, "Credit Note", context, () {Navigator.pop(context)  ;
-                      Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) =>
-                                  const AddVoucher(startWithCreditNote: true))); 
-                    }),
-                    menuItem(Iconsax.ticket_2, "Debit Note", context, () {Navigator.pop(context) ;
-                      Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) =>
-                                  const AddVoucher(startWithDebitNote: true)));  
-                    }),
-                  ],
-                ),),
-                 Container(
-                padding: EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-
-                 
-                    color: Theme.of(context).colorScheme.secondary.withAlpha(200),
-                  ),
-                 
-                ),
-                const SizedBox(height: 3),
-               Container(
-                padding: EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-
-                    borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(20),
-                      bottomRight: Radius.circular(20),
+                    Container(
+                      padding: EdgeInsets.only(
+                          left: 25, right: 3, top: 15, bottom: 10),
+                      decoration: BoxDecoration(),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            "Accounting Vouchers",
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                    fontSize: 20, fontWeight: FontWeight.w600),
+                          ),
+                          IconButton(
+                            color: Theme.of(context).cardColor,
+                            splashColor: Theme.of(context).cardColor,
+                            highlightColor: Theme.of(context).cardColor,
+                            focusColor: Theme.of(context).cardColor,
+                            onPressed: () {
+                              Navigator.pop(context);
+                            },
+                            icon: Icon(
+                              Icons.close,
+                              size: 22,
+                              color: Theme.of(context).iconTheme.color,
+                            ),
+                          )
+                        ],
+                      ),
                     ),
-                    color: Theme.of(context).primaryColor.withAlpha(200),
-                  ),
-                 
+                    Expanded(
+                      child: GridView.count(
+                        crossAxisCount: 3,
+                        mainAxisSpacing: 30,
+                        crossAxisSpacing: 30,
+                        padding:
+                            EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                        children: [
+                          menuItem(Iconsax.receipt, "Sales", context, () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (context) => const AddVoucher()));
+                          }),
+                          menuItem(Iconsax.wallet, "Purchase", context, () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (context) => const AddVoucher(
+                                        startWithPurchase: true)));
+                          }),
+                          menuItem(Iconsax.moneys, "Receipt", context, () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (context) => const AddVoucher(
+                                        startWithReceipt: true)));
+                          }),
+                          menuItem(Iconsax.money_send, "Payment", context, () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (context) => const AddVoucher(
+                                        startWithPayment: true)));
+                          }),
+                          menuItem(Iconsax.ticket, "Credit Note", context, () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (context) => const AddVoucher(
+                                        startWithCreditNote: true)));
+                          }),
+                          menuItem(Iconsax.ticket_2, "Debit Note", context, () {
+                            Navigator.pop(context);
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (context) => const AddVoucher(
+                                        startWithDebitNote: true)));
+                          }),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .secondary
+                            .withAlpha(200),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Container(
+                      padding: EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.only(
+                          bottomLeft: Radius.circular(20),
+                          bottomRight: Radius.circular(20),
+                        ),
+                        color: Theme.of(context).primaryColor.withAlpha(200),
+                      ),
+                    ),
+                  ],
                 ),
-                ],
               ),
             ),
-          ),);
+          );
         });
   }
 
@@ -382,7 +387,7 @@ class _HomeState extends State<Home> {
                   ),
                 ),
                 GestureDetector(
-                  onTap:(){
+                  onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -390,34 +395,45 @@ class _HomeState extends State<Home> {
                       ),
                     );
                   },
-                  child:  Container(
-                  width: 210,
-                  margin: const EdgeInsets.only(top: 40.0,),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _HoverGradientTitle(
-                        text: 'Akshar',
-                        color1: isDark? const Color(0xFF006FC0) :  Color.fromARGB(255, 26, 54, 144), // Primary Blue
-                        color2: isDark? const Color(0xFF8DDEFB) :  Color.fromARGB(255, 92, 172, 225), // Secondary Cyan
-                        color3:isDark? const Color(0xFF006FC0) :  Color.fromARGB(255, 26, 54, 144),
-                        time: 400,
-                        style: Theme.of(context)
-                            .appBarTheme
-                            .titleTextStyle
-                            ?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: Theme.of(context).textTheme.bodySmall?.color,
-                            ),
-                      ),
-                     const SizedBox(width:7),
-                      const _AnimatedAccountPostfix(),
-                    ],
+                  child: Container(
+                    width: 210,
+                    margin: const EdgeInsets.only(
+                      top: 40.0,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _HoverGradientTitle(
+                          text: 'Akshar',
+                          color1: isDark
+                              ? const Color(0xFF006FC0)
+                              : Color.fromARGB(
+                                  255, 26, 54, 144), // Primary Blue
+                          color2: isDark
+                              ? const Color(0xFF8DDEFB)
+                              : Color.fromARGB(
+                                  255, 92, 172, 225), // Secondary Cyan
+                          color3: isDark
+                              ? const Color(0xFF006FC0)
+                              : Color.fromARGB(255, 26, 54, 144),
+                          time: 400,
+                          style: Theme.of(context)
+                              .appBarTheme
+                              .titleTextStyle
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.color,
+                              ),
+                        ),
+                        const SizedBox(width: 7),
+                        const _AnimatedAccountPostfix(),
+                      ],
+                    ),
                   ),
                 ),
-                
-                ),
-               
                 Container(
                   padding: const EdgeInsets.all(3),
                   margin: const EdgeInsets.only(top: 40.0, left: 5.0),
@@ -507,9 +523,9 @@ class _HomeState extends State<Home> {
                                     .textTheme
                                     .titleMedium
                                     ?.copyWith(
-                                    fontSize: 13,
-                                    fontFamily: 'Roboto',
-                                    fontWeight: FontWeight.w800),
+                                        fontSize: 13,
+                                        fontFamily: 'Roboto',
+                                        fontWeight: FontWeight.w800),
                               ),
                               const SizedBox(width: 3),
                               Icon(
@@ -588,50 +604,15 @@ class _HomeState extends State<Home> {
                                   color: Theme.of(context).primaryColor,
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
-                                  Iconsax.wallet,
-                                  color: Colors.white,
-                                  size: 24.0,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                "Purchase",
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(fontSize: 13),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const AddVoucher(startWithReceipt: true),
-                              ),
-                            );
-                          },
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).primaryColor,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Iconsax.moneys,
-                                  color: Colors.white,
-                                  size: 24.0,
+                                child: CircleAvatar(
+                                  radius: 24,
+                                  backgroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer,
+                                  foregroundColor: Theme.of(context)
+                                      .colorScheme
+                                      .onPrimaryContainer,
+                                  child: const Icon(Iconsax.moneys, size: 24),
                                 ),
                               ),
                               const SizedBox(height: 8),
@@ -653,9 +634,8 @@ class _HomeState extends State<Home> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (context) => const AddVoucher(
-                                  startWithPayment: true,
-                                ),
+                                builder: (context) =>
+                                    const AddVoucher(startWithPayment: true),
                               ),
                             );
                           },
@@ -713,79 +693,84 @@ class _HomeState extends State<Home> {
                               builder: (context) => const MobileVouchersPage()),
                         );
                       },
-                      child: Container(
-                        height: 150,
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22.0),
-                          color: Theme.of(context).cardColor,
-                          // optional: light shadow
-
-                          // optional: small background image bottom‑left
+                      child: Card(
+                        elevation: 0,
+                        margin: EdgeInsets.zero,
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            // Title
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.start,
+                        color:
+                            Theme.of(context).colorScheme.surfaceContainerLow,
+                        child: SizedBox(
+                          height: 150,
+                          child: Padding(
+                            padding: const EdgeInsets.all(15),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'Vouchers',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(
-                                          color: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.color),
+                                // Title
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Vouchers',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium
+                                          ?.copyWith(
+                                              color: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.color),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 1),
+
+                                // Subtitle
+                                Row(
+                                  children: [
+                                    Text(
+                                      'Generate, Download\nPrint, Share',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.color
+                                                ?.withValues(alpha: 0.6),
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                                const Spacer(),
+
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Icon(
+                                      Iconsax.receipt_edit,
+                                      color: Theme.of(context)
+                                          .iconTheme
+                                          .color
+                                          ?.withAlpha(150),
+                                      size: 32,
+                                    ),
+                                  ],
+                                ),
+
+                                // Icon bottom‑right
+                                const Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [],
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 1),
-
-                            // Subtitle
-                            Row(
-                              children: [
-                                Text(
-                                  'Generate, Download\nPrint, Share',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.color
-                                            ?.withValues(alpha: 0.6),
-                                      ),
-                                ),
-                              ],
-                            ),
-                            const Spacer(),
-
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Icon(
-                                  Iconsax.receipt_edit,
-                                  color: Theme.of(context)
-                                      .iconTheme
-                                      .color
-                                      ?.withAlpha(150),
-                                  size: 32,
-                                ),
-                              ],
-                            ),
-
-                            // Icon bottom‑right
-                            const Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [],
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -802,7 +787,8 @@ class _HomeState extends State<Home> {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                    builder: (context) => const MobileAccountPage()),
+                                    builder: (context) =>
+                                        const MobileAccountPage()),
                               );
                             },
                             child: Container(
@@ -1154,17 +1140,17 @@ class _HomeState extends State<Home> {
                 children: [
                   Row(
                     children: [
-                     Text(
-                                  'Quick Actions',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(
-                                          color: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.color),
-                                ),
+                      Text(
+                        'Quick Actions',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.color),
+                      ),
                     ],
                   ),
                   SizedBox(height: 30.0),
@@ -1535,35 +1521,35 @@ class _AnimatedAccountPostfixState extends State<_AnimatedAccountPostfix> {
   }
 
   String _toPostfix(String name) {
-  final parts = name.trim().split(RegExp(r'\s+'));
-  if (parts.length <= 1) return parts.first;
-  return parts.sublist(1).join(' ');
-}
-
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.length <= 1) return parts.first;
+    return parts.sublist(1).join(' ');
+  }
 
   @override
   Widget build(BuildContext context) {
-   final accountProvider = context.watch<AccountProvider>();
-  final postfixes = _accountNames(context);
-  final postfix = postfixes[_index % postfixes.length];
-  final currentKey = ValueKey(postfix);
+    final accountProvider = context.watch<AccountProvider>();
+    final postfixes = _accountNames(context);
+    final postfix = postfixes[_index % postfixes.length];
+    final currentKey = ValueKey(postfix);
 
-  final activeAccountId = accountProvider.activeAccountId;
-  final activeAccount = accountProvider.accounts.firstWhere(
-    (account) => account['id'] == activeAccountId,
-    orElse: () => <String, dynamic>{},
-  );
-  final activeName = (activeAccount['name'] ??
-          activeAccount['displayName'] ??
-          activeAccount['id'] ??
-          '')
-      .toString();
+    final activeAccountId = accountProvider.activeAccountId;
+    final activeAccount = accountProvider.accounts.firstWhere(
+      (account) => account['id'] == activeAccountId,
+      orElse: () => <String, dynamic>{},
+    );
+    final activeName = (activeAccount['name'] ??
+            activeAccount['displayName'] ??
+            activeAccount['id'] ??
+            '')
+        .toString();
 
-  final activePostfix = activeName.trim().isEmpty ? '' : _toPostfix(activeName);
+    final activePostfix =
+        activeName.trim().isEmpty ? '' : _toPostfix(activeName);
 
-  if (activePostfix.isNotEmpty && postfix == activePostfix) {
-    _timer?.cancel();
-  }
+    if (activePostfix.isNotEmpty && postfix == activePostfix) {
+      _timer?.cancel();
+    }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 100),
       transitionBuilder: (child, animation) {
@@ -1640,10 +1626,10 @@ class _HoverGradientTitleState extends State<_HoverGradientTitle>
       duration: const Duration(seconds: 2),
     )..repeat();
 
-      _animatedValue = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeInOut,
-  );
+    _animatedValue = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeInOut,
+    );
   }
 
   @override
@@ -1665,8 +1651,8 @@ class _HoverGradientTitleState extends State<_HoverGradientTitle>
 
     final int time = widget.time;
 
-    return  AnimatedContainer(
-        duration:  Duration(milliseconds: time),
+    return AnimatedContainer(
+        duration: Duration(milliseconds: time),
         curve: Curves.easeOut,
         transform: Matrix4.identity()
           ..translate(0.0, 0.0)
@@ -1784,7 +1770,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
       ),
-           _SearchAction(
+      _SearchAction(
         section: 'Accounting Actions',
         name: 'Credit Note',
         icon: Iconsax.ticket,
@@ -2168,10 +2154,12 @@ class _HoveringBlueGradientNewTag extends StatefulWidget {
   const _HoveringBlueGradientNewTag({Key? key}) : super(key: key);
 
   @override
-  State<_HoveringBlueGradientNewTag> createState() => _HoveringBlueGradientNewTagState();
+  State<_HoveringBlueGradientNewTag> createState() =>
+      _HoveringBlueGradientNewTagState();
 }
 
-class _HoveringBlueGradientNewTagState extends State<_HoveringBlueGradientNewTag>
+class _HoveringBlueGradientNewTagState
+    extends State<_HoveringBlueGradientNewTag>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _translateAnimation;
@@ -2202,19 +2190,21 @@ class _HoveringBlueGradientNewTagState extends State<_HoveringBlueGradientNewTag
       builder: (context, child) {
         return Transform.translate(
           offset: Offset(0, _translateAnimation.value),
-          child: 
-         Container(
+          child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 7.0, vertical: 2.5),
             decoration: BoxDecoration(
-              gradient:  LinearGradient(
-                colors: [Theme.of(context).primaryColor.withAlpha(100), Theme.of(context).colorScheme.secondary],
+              gradient: LinearGradient(
+                colors: [
+                  Theme.of(context).primaryColor.withAlpha(100),
+                  Theme.of(context).colorScheme.secondary
+                ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(10.0),
               boxShadow: [
                 BoxShadow(
-                  color:Theme.of(context).colorScheme.secondary.withAlpha(100),
+                  color: Theme.of(context).colorScheme.secondary.withAlpha(100),
                   blurRadius: 6,
                   offset: const Offset(0, 2),
                 ),
@@ -2229,7 +2219,7 @@ class _HoveringBlueGradientNewTagState extends State<_HoveringBlueGradientNewTag
                 letterSpacing: 0.8,
               ),
             ),
-         ),
+          ),
         );
       },
     );

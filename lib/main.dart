@@ -39,11 +39,9 @@ import 'dart:io' show Platform;
 // Global environment variables map
 Map<String, String> envVars = {};
 
-
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
 }
-
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -54,13 +52,16 @@ void main() async {
     // 2. Initialize Firebase, cleanup temp PDFs, and SharedPreferences in parallel.
     // Note: AppNotificationService depends on Firebase, so it is initialized after Firebase is ready.
     await Future.wait([
-      Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).timeout(const Duration(seconds: 3)),
+      Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)
+          .timeout(const Duration(seconds: 3)),
       cleanupOldTempPdfs().timeout(const Duration(seconds: 3)),
       SharedPreferences.getInstance().timeout(const Duration(seconds: 3))
     ]).timeout(const Duration(seconds: 7));
 
     // 3. Now that Firebase is fully initialized, initialize AppNotificationService.
-    await AppNotificationService.instance.initialize().timeout(const Duration(seconds: 3));
+    await AppNotificationService.instance
+        .initialize()
+        .timeout(const Duration(seconds: 3));
   } catch (e) {
     // If any of the above fail or timeout, we log it and CONTINUE.
     // This prevents the "infinite splash screen" hang.
@@ -75,26 +76,27 @@ void main() async {
   }
 
   if (!kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS)) {
-        try {
-          FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-        } catch (e) {
-          debugPrint("Firebase Messaging init failed: $e");
-        }
-      }
+    try {
+      FirebaseMessaging.onBackgroundMessage(
+          _firebaseMessagingBackgroundHandler);
+    } catch (e) {
+      debugPrint("Firebase Messaging init failed: $e");
+    }
+  }
 
   bool isLoggedIn = false;
-  bool hasSeenOnboarding =false;
+  bool hasSeenOnboarding = false;
 
   try {
-        final prefs = await SharedPreferences.getInstance().timeout(const Duration(seconds: 2));
-        isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
-        hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
-      } catch (e) {
-        debugPrint("Error loading preferences: $e");
-      }
+    final prefs = await SharedPreferences.getInstance()
+        .timeout(const Duration(seconds: 2));
+    isLoggedIn = prefs.getBool('isLoggedIn') ?? false;
+    hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
+  } catch (e) {
+    debugPrint("Error loading preferences: $e");
+  }
 
-
-   // Custom ErrorWidget builder for release mode to avoid grey screen
+  // Custom ErrorWidget builder for release mode to avoid grey screen
   ErrorWidget.builder = (FlutterErrorDetails details) {
     bool inDebug = false;
     assert(() {
@@ -121,7 +123,6 @@ void main() async {
     );
   };
 
-
   runApp(
     MyApp(
       isLoggedIn: isLoggedIn,
@@ -147,12 +148,12 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
 
-  bool _isUnlocked =  false;
+  bool _isUnlocked = false;
   late bool _hasSeenOnboarding;
   late FocusNode _rootFocusNode;
   Timer? _pauseLockTimer;
   final Duration _pauseLockDelay = const Duration(seconds: 80);
-   
+
   // Timer? _inactivityTimer;
   // final Duration _inactivityDelay = const Duration(seconds: 500);
   // DateTime _lastActivity = DateTime.now();
@@ -165,7 +166,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _rootFocusNode = FocusNode();
     _hasSeenOnboarding = widget.hasSeenOnboarding;
-    
+
     if (widget.isLoggedIn) {
       _isUnlocked = false;
     } else {
@@ -186,7 +187,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _debugTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
         if (_pauseLockTimer != null && _pauseLockTimer!.isActive) {
           // final elapsed = DateTime.now().difference(_lastActivity);
-      
+
           final pauseElapsed = DateTime.now().difference(_appPauseTime);
           debugPrint('[Debug] App pause timer : ${pauseElapsed.inSeconds}s');
         }
@@ -196,7 +197,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   Future<void> _applyPasskeyPreference() async {
     try {
-   final prefs = await SharedPreferences.getInstance();
+      final prefs = await SharedPreferences.getInstance();
       final passkeyEnabled = prefs.getBool('passkey_enabled') ?? true;
       if (!passkeyEnabled) {
         setState(() {
@@ -288,13 +289,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) async {
     super.didChangeAppLifecycleState(state);
-      final prefs = await SharedPreferences.getInstance();
-      final passkeyEnabled = prefs.getBool('passkey_enabled') ?? true;
+    final prefs = await SharedPreferences.getInstance();
+    final passkeyEnabled = prefs.getBool('passkey_enabled') ?? true;
 
     if (!widget.isLoggedIn) return;
 
     if ((state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) && passkeyEnabled) {
+            state == AppLifecycleState.detached) &&
+        passkeyEnabled) {
       if (_isUnlocked) {
         _appPauseTime = DateTime.now();
         if (kDebugMode) {
@@ -347,11 +349,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   //   });
   // }
 
-void _startPauseTimer() {
+  void _startPauseTimer() {
     _cancelPauseTimer();
     if (kDebugMode) {
-      debugPrint(
-          '[Lock] Starting pause timer: ${_pauseLockDelay.inSeconds}s');
+      debugPrint('[Lock] Starting pause timer: ${_pauseLockDelay.inSeconds}s');
     }
     _pauseLockTimer = Timer(_pauseLockDelay, () {
       if (mounted && _isUnlocked) {
@@ -374,7 +375,6 @@ void _startPauseTimer() {
   //   _startInactivityTimer();
   // }
 
-
   // void _cancelInactivityTimer() {
   //   _inactivityTimer?.cancel();
   //   _inactivityTimer = null;
@@ -388,6 +388,7 @@ void _startPauseTimer() {
     _pauseLockTimer?.cancel();
     _pauseLockTimer = null;
   }
+
   Future<void> _completeOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('hasSeenOnboarding', true);
@@ -410,159 +411,177 @@ void _startPauseTimer() {
             navigatorKey: _navigatorKey,
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
+              useMaterial3: true,
               brightness: Brightness.light,
-              scaffoldBackgroundColor: Color.fromARGB(255, 239, 239, 239),
-              secondaryHeaderColor: Color.fromRGBO(71, 71, 71, 1),
-              primaryColor: Color.fromARGB(255, 26, 54, 144),
-              cardColor: const Color.fromARGB(255, 252, 252, 252),
-              primaryColorDark:   Color(0xFF1E3A5F),
-              snackBarTheme: SnackBarThemeData(
-                backgroundColor: const Color.fromARGB(255, 206, 211, 217),
+              fontFamily: 'Roboto',
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFF1A3690),
+                brightness: Brightness.light,
               ),
-              appBarTheme: const AppBarTheme(
-                backgroundColor:Color.fromARGB(255, 242, 250, 253),
-                elevation: 2,
-                iconTheme: IconThemeData(color: Color.fromARGB(255, 0, 0, 0)),
-                titleTextStyle: TextStyle(
-                  color: Color.fromARGB(255, 0, 0, 0),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 22,
-                  fontFamily: 'Poppins'
+              scaffoldBackgroundColor: const Color(0xFFF7F7FA),
+              primaryColor: const Color(0xFF1A3690),
+              secondaryHeaderColor: const Color(0xFF474747),
+              primaryColorDark: const Color(0xFF1E3A5F),
+              cardTheme: CardThemeData(
+                elevation: 0,
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
-              iconTheme:
-                  const IconThemeData(color:  Color.fromARGB(255, 26, 54, 144)),
-              colorScheme: const ColorScheme.light(
-                secondary: Color.fromARGB(255, 114, 208, 237),
-                tertiary: Color.fromRGBO(126, 128, 138, 1),
-                primary: Color.fromARGB(255, 26, 54, 144),
-                surface: Colors.white,
+              appBarTheme: const AppBarTheme(
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                centerTitle: false,
               ),
-              textTheme: TextTheme(
-                // displayLarge: TextStyle(fontSize: 57, fontWeight: FontWeight.bold),
-                // displayMedium: TextStyle(fontSize: 45, fontWeight: FontWeight.bold),
-                // displaySmall: TextStyle(fontSize: 36, fontWeight: FontWeight.w600),
-                // headlineLarge: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                // headlineMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.w600),
-                // headlineSmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
-                titleLarge: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.normal,
-                    color: Color.fromARGB(255, 26, 54, 144),
-                    fontFamily: 'Roboto'),
-                titleMedium: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.normal,
-                    color: Color.fromARGB(255, 26, 54, 144),
-                    fontFamily: 'Roboto'),
-                titleSmall: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w400,
-                    color: Color.fromRGBO(0, 0, 0, 1),
-                    fontFamily: 'Roboto'),
-                bodyLarge: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w400,
-                    color: Color.fromRGBO(84, 84, 84, 1),
-                    fontFamily: 'Roboto'),
-                bodyMedium: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: Theme.of(context).colorScheme.secondary,
-                    fontFamily: 'Roboto'),
-                bodySmall: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w100,
-                    color: Colors.black,
-                    fontFamily: 'Roboto'),
-                labelLarge: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w400,
-                    color: Color.fromRGBO(84, 84, 84, 1),
-                    fontFamily: 'Roboto'),
-                labelMedium:
-                    TextStyle(fontSize: 12, fontWeight: FontWeight.w500,fontFamily: 'Roboto'),
-                labelSmall:
-                    TextStyle(fontSize: 11, fontWeight: FontWeight.w500,fontFamily: 'Roboto'),
+              navigationBarTheme: NavigationBarThemeData(
+                height: 72,
+                elevation: 0,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                indicatorShape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              navigationDrawerTheme: const NavigationDrawerThemeData(
+                indicatorShape: StadiumBorder(),
+              ),
+              inputDecorationTheme: InputDecorationTheme(
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(width: 2),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+              ),
+              dialogTheme: DialogThemeData(
+                elevation: 3,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+              ),
+              bottomSheetTheme: BottomSheetThemeData(
+                elevation: 3,
+                modalElevation: 3,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                ),
+              ),
+              snackBarTheme: SnackBarThemeData(
+                behavior: SnackBarBehavior.floating,
+                elevation: 3,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              chipTheme: ChipThemeData(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                side: BorderSide.none,
+              ),
+              listTileTheme: const ListTileThemeData(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                ),
+                contentPadding: EdgeInsets.symmetric(horizontal: 16),
               ),
             ),
             darkTheme: ThemeData(
+              useMaterial3: true,
               brightness: Brightness.dark,
-              scaffoldBackgroundColor: const Color.fromARGB(255, 16, 16, 16),
-              secondaryHeaderColor: Color.fromRGBO(121, 121, 121, 1),
-              primaryColor: Color(0xFF006fc0),
-              primaryColorDark:  Color.fromARGB(83, 0, 68, 116),
-              cardColor: const Color(0xFF1C1C1E),
-              snackBarTheme: SnackBarThemeData(
-                backgroundColor: const Color.fromARGB(255, 33, 33, 33),
+              fontFamily: 'Roboto',
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFF006FC0),
+                brightness: Brightness.dark,
               ),
-              appBarTheme: const AppBarTheme(
-                backgroundColor: Color.fromARGB(255, 18, 18, 18),
-                elevation: 2,
-                iconTheme:
-                    IconThemeData(color: Color.fromARGB(255, 224, 224, 224)),
-                titleTextStyle: TextStyle(
-                  color: Color.fromARGB(255, 255, 255, 255),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 22,
-                  fontFamily: 'Poppins',
+              scaffoldBackgroundColor: const Color(0xFF101318),
+              primaryColor: const Color(0xFF006FC0),
+              secondaryHeaderColor: const Color(0xFF797979),
+              primaryColorDark: const Color(0xFF004474),
+              cardTheme: CardThemeData(
+                elevation: 0,
+                margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
-               
-              iconTheme: const IconThemeData(
-                  color: Color.fromARGB(255, 239, 239, 239)),
-              colorScheme: const ColorScheme.dark(
-                primary: Colors.white,
-                secondary: Color.fromARGB(255, 141, 222, 251),
-                tertiary: Color.fromRGBO(164, 166, 175, 1),
-                surface: Color.fromARGB(255, 0, 0, 0),
+              appBarTheme: const AppBarTheme(
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                centerTitle: false,
               ),
-              textTheme: TextTheme(
-                // displayLarge: TextStyle(fontSize: 57, fontWeight: FontWeight.bold),
-                // displayMedium: TextStyle(fontSize: 45, fontWeight: FontWeight.bold),
-                // displaySmall: TextStyle(fontSize: 36, fontWeight: FontWeight.w600),
-                // headlineLarge: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
-                // headlineMedium: TextStyle(fontSize: 28, fontWeight: FontWeight.w600),
-                // headlineSmall: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
-                titleLarge: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.normal,
-                    color: Color(0xFF006fc0),
-                    fontFamily: 'Roboto'),
-                titleMedium: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.normal,
-                    color: Color(0xFF006fc0),
-                    fontFamily: 'Roboto'),
-                titleSmall: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w400,
-                    color: Color.fromRGBO(242, 244, 244, 1),
-                    fontFamily: 'Roboto'),
-                bodyLarge: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w400,
-                    color: Color.fromRGBO(126, 126, 126, 1),
-                    fontFamily: 'Roboto'),
-                bodyMedium: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: Color.fromRGBO(142, 142, 142, 1),
-                    fontFamily: 'Roboto'),
-                bodySmall: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w100,
-                    color: Color.fromRGBO(244, 244, 244, 1),
-                    fontFamily: 'Roboto'),
-                labelLarge: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w400,
-                    color: Color.fromRGBO(106, 106, 106, 1),
-                    fontFamily: 'Roboto'),
-                labelMedium:
-                    TextStyle(fontSize: 12, fontWeight: FontWeight.w500, fontFamily: 'Roboto'),
-                labelSmall:
-                    TextStyle(fontSize: 11, fontWeight: FontWeight.w500, fontFamily: 'Roboto' ),
+              navigationBarTheme: NavigationBarThemeData(
+                height: 72,
+                elevation: 0,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                indicatorShape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              navigationDrawerTheme: const NavigationDrawerThemeData(
+                indicatorShape: StadiumBorder(),
+              ),
+              inputDecorationTheme: InputDecorationTheme(
+                filled: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(width: 2),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+              ),
+              dialogTheme: DialogThemeData(
+                elevation: 3,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+              ),
+              bottomSheetTheme: BottomSheetThemeData(
+                elevation: 3,
+                modalElevation: 3,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                ),
+              ),
+              snackBarTheme: SnackBarThemeData(
+                behavior: SnackBarBehavior.floating,
+                elevation: 3,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              chipTheme: ChipThemeData(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                side: BorderSide.none,
+              ),
+              listTileTheme: const ListTileThemeData(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(12)),
+                ),
+                contentPadding: EdgeInsets.symmetric(horizontal: 16),
               ),
             ),
             themeMode:
@@ -599,13 +618,13 @@ void _startPauseTimer() {
                     // Use the Builder's context (inside MaterialApp) so showDialog can find a Navigator
                     return await _confirmExit(context);
                   },
-                  child:widget.isLoggedIn
-                          ? Stack(
-                              children: [
-                                const ResponsiveHome(),
-                              ],
-                            )
-                          : const LogIn(),
+                  child: widget.isLoggedIn
+                      ? Stack(
+                          children: [
+                            const ResponsiveHome(),
+                          ],
+                        )
+                      : const LogIn(),
                 );
               },
             ),
@@ -656,7 +675,7 @@ class ResponsiveScaffold extends StatelessWidget {
             return Row(
               children: [
                 Material(
-                 child: DesktopSidebar(),
+                  child: DesktopSidebar(),
                 ),
                 Expanded(
                   child: Consumer<NavProvider>(
@@ -685,7 +704,7 @@ class ResponsiveScaffold extends StatelessWidget {
                         case 13:
                           return Profile();
                         case 14:
-                          return SettingsScreen(); 
+                          return SettingsScreen();
                         case 15:
                           return ManageAccountsPage();
                         case 16:
