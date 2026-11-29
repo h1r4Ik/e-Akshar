@@ -58,3 +58,14 @@ functions/
 /windows/flutter/
 
 /keystore.b64
+
+android/build/
+functions/node_modules/
+functions/service-account.json
+functions/*test*.js
+functions/backup_pdfs.js
+functions/blast_all_users.js
+functions/discount_fix.js
+functions/fix_balances.js
+functions/run_migration.js
+functions/send_real_demo.js
