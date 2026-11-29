@@ -1,264 +1,299 @@
-# e-Akshar
+<div align="center">
+  <img src="assets/logo_tr.png" alt="e-Akshar Logo" width="110" />
+  <h1>e-Akshar</h1>
+  <p><strong>Cross-platform GST Billing, Accounting Vouchers &amp; Ledger Management for Small Business Enterprises</strong></p>
 
-A comprehensive Flutter application for efficient data management of small business enterprises. This app provides complete business management solutions including client management, billing, inventory tracking, and financial reporting.
+  <p>
+    <img src="https://img.shields.io/badge/Flutter-%3E%3D3.3.0-02569B?logo=flutter&logoColor=white" alt="Flutter" />
+    <img src="https://img.shields.io/badge/Dart-%3E%3D3.3.0-0175C2?logo=dart&logoColor=white" alt="Dart" />
+    <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20Windows-2EA44F" alt="Platforms" />
+    <img src="https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase&logoColor=black" alt="Firebase" />
+    <img src="https://img.shields.io/badge/Version-2.5.51--preview-blue" alt="Version" />
+  </p>
 
-## 🚀 Features
+  <p>
+    <a href="#-features">Features</a> •
+    <a href="#-screenshots">Screenshots</a> •
+    <a href="#-tech-stack">Tech Stack</a> •
+    <a href="#-project-structure">Project Structure</a> •
+    <a href="#-getting-started">Getting Started</a> •
+    <a href="#-cicd--releases">CI/CD</a>
+  </p>
+</div>
 
-- **Client Management**: Add, view, and manage client information with GSTIN validation
-- **Billing System**: Create professional PDF bills with automatic calculations
-- **Inventory Management**: Track products, stock levels, and pricing
-- **Financial Reports**: Generate comprehensive business reports
-- **PDF Generation**: Automatic PDF bill generation with professional formatting
-- **Firebase Integration**: Cloud storage for data persistence and file management
-- **Biometric Authentication**: Secure login with fingerprint/face recognition
-- **Multi-page PDF Support**: Handle large bills that span multiple pages
+---
 
-## 🛠️ Prerequisites
+**e-Akshar** is a cross-platform Flutter application built for small and medium business enterprises to manage accounting vouchers, GST-compliant invoicing, party ledgers, document scanning, and tax reporting across **Android** and **Windows Desktop**.
 
-Before you begin, ensure you have the following installed:
+## ✨ Features
 
-- **Flutter SDK** (>=3.3.0): [Installation Guide](https://flutter.dev/docs/get-started/install)
-- **Dart SDK** (>=3.3.0)
-- **Android Studio** or **Visual Studio Code** with Flutter extensions
-- **Firebase CLI** (optional, for advanced Firebase operations)
-- **Git** for version control
+### 🧾 Accounting Vouchers & PDF Billing
+- **Complete Voucher Suite**: Create and manage **Sales**, **Purchase**, **Receipt**, **Payment**, **Credit Note**, and **Debit Note** vouchers.
+- **GST Tax Invoices**: Built-in HSN code, quantity, rate, discount, taxable amount, **SGST / CGST / IGST**, round-off, and amount-in-words calculations.
+- **Multi-Page PDF Generation**: Automatically paginates long invoices (`Continued on page 2...`) with built-in PDF viewing, downloading, printing, and sharing.
 
-### Verify Installation
+### 📷 Document Scanning & Smart Import
+- **Camera Document Scanner**: Scan physical bills and vouchers using **Auto capture** or **Manual** edge detection.
+- **PDF & AI-Assisted Parsing**: Extract text from PDFs (`syncfusion_flutter_pdf`) and leverage Gemini / Vision API integration with multi-key rotation to import and pre-fill voucher data.
+
+### 📚 Ledgers, Groups & Account Books
+- **Tally-Style Accounting Hierarchy**: Organize parties under **Single & Multiple Groups** (e.g., *Current Assets*, *Current Liabilities*, *Sundry Debtors*, *Sundry Creditors*) and **Single & Multiple Ledgers**.
+- **Comprehensive Party Profiles**: Store GSTIN, PAN/IT No., full address, city, PIN, state, bank account details, opening balance, contact, and email.
+- **Account Book & Statements**: Filter by *All*, *Creditors*, or *Debtors*, sort by balance, inspect party-wise transaction history with live closing balances, and export ledger lists to PDF.
+
+### 📊 GST Reports & Compliance
+- **GSTR Reporting**: Generate **GSTR-1**, **GSTR-2B**, **GSTR-3B**, and **GSTR-9** summaries for monthly or quarterly (`Q1`–`Q4`) filing periods.
+- **Excel & JSON Export**: Export formatted Excel spreadsheets and GST-portal-compatible JSON files with Indian state code mapping.
+
+### 🖥️ Cross-Platform UX, Security & Automation
+- **Multi-Business Account Switching**: Manage multiple business entities/GSTINs from a single app with isolated Firestore collections.
+- **Responsive Mobile & Desktop UI**: Adaptive navigation with mobile quick actions and a desktop sidebar workspace.
+- **Customizable Keyboard Shortcuts**: Configure `Ctrl`, `Alt`, and `Ctrl+Alt` shortcuts for rapid desktop data entry and navigation.
+- **Biometric & Passkey App Lock**: Protect financial data with device biometrics (`local_auth`) and a custom passkey lock.
+- **Light & Dark Themes**: Switch seamlessly between dark and light modes.
+- **Notifications & Auto-Updates**: Real-time Firebase Cloud Messaging (FCM) alerts, desktop/local notifications, TTS announcements, and built-in **Stable** / **Preview** update channels.
+
+---
+
+## 📱 Screenshots
+
+### Home, Multi-Account & Settings
+
+| Home Dashboard | Voucher Types | Manage Accounts | Settings |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/home-dashboard.jpg" width="200" alt="Home Dashboard" /> | <img src="docs/screenshots/accounting-vouchers-modal.jpg" width="200" alt="Accounting Vouchers Modal" /> | <img src="docs/screenshots/manage-accounts.jpg" width="200" alt="Manage Accounts" /> | <img src="docs/screenshots/settings.jpg" width="200" alt="Settings" /> |
+
+### Vouchers, PDF Preview & Document Scanner
+
+| Sales Voucher | Multi-Page PDF Preview | Purchase Voucher | Document Scanner |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/sales-voucher.jpg" width="200" alt="Sales Voucher" /> | <img src="docs/screenshots/voucher-pdf-preview.jpg" width="200" alt="Voucher PDF Preview" /> | <img src="docs/screenshots/purchase-voucher.jpg" width="200" alt="Purchase Voucher" /> | <img src="docs/screenshots/document-scanner.jpg" width="200" alt="Document Scanner" /> |
+
+| Receipt Voucher | Payment Voucher | Transactions History | Account Book |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/receipt-voucher.jpg" width="200" alt="Receipt Voucher" /> | <img src="docs/screenshots/payment-voucher.jpg" width="200" alt="Payment Voucher" /> | <img src="docs/screenshots/transactions-history.jpg" width="200" alt="Transactions History" /> | <img src="docs/screenshots/account-book.jpg" width="200" alt="Account Book" /> |
+
+### Ledgers, Groups & Party Statements
+
+| Party Ledger Statement | Single Groups | Single Ledgers | Ledger Details |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/party-ledger-statement.jpg" width="200" alt="Party Ledger Statement" /> | <img src="docs/screenshots/single-groups.jpg" width="200" alt="Single Groups" /> | <img src="docs/screenshots/single-ledgers.jpg" width="200" alt="Single Ledgers" /> | <img src="docs/screenshots/ledger-details.jpg" width="200" alt="Ledger Details" /> |
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Framework** | Flutter (`>=3.3.0`), Dart (`>=3.3.0 <4.0.0`) |
+| **State Management** | `provider` |
+| **Backend & Cloud** | Firebase (`firebase_core`, `firebase_auth`, `cloud_firestore`, `firebase_storage`, `firebase_messaging`, Cloud Functions) |
+| **PDF & Documents** | `pdf`, `printing`, `syncfusion_flutter_pdf`, `syncfusion_flutter_pdfviewer`, `flutter_pdfview`, `cunning_document_scanner`, `flutter_doc_scanner`, `excel` |
+| **Networking & Env** | `dio`, `http`, `flutter_dotenv`, `connectivity_plus` |
+| **Security & Auth** | `local_auth`, `local_auth_android`, `local_auth_darwin`, `shared_preferences` |
+| **Notifications & Audio** | `flutter_local_notifications`, `local_notifier`, `flutter_tts` |
+| **UI & Icons** | `google_fonts`, `iconsax`, `hugeicons`, `font_awesome_flutter`, `dropdown_search`, `loading_animation_widget` |
+
+---
+
+## 📁 Project Structure
+
+```text
+e-Akshar/
+├── .github/workflows/          # GitHub Actions CI/CD (Android APK & Windows Installer releases)
+├── assets/                     # App logos, bill templates, icons, and illustrations
+├── docs/screenshots/           # Application screenshots for documentation
+├── functions/                  # Firebase Cloud Functions (FCM push notification outbox)
+├── lib/
+│   ├── main.dart               # App entry point, env loading, Firebase & notification init
+│   ├── firebase_options.dart   # Generated Firebase platform options
+│   ├── models/                 # Data models (ledger_info.dart, voucher_data.dart)
+│   ├── pages/                  # Mobile & desktop screens
+│   │   ├── home.dart           # Main home dashboard
+│   │   ├── manage_accounts.dart# Multi-account switcher & creation
+│   │   ├── add_sales.dart      # Sales invoice & AI/PDF import
+│   │   ├── add_purchase.dart   # Purchase voucher entry
+│   │   ├── add_receipts.dart   # Receipt voucher entry
+│   │   ├── add_payment.dart    # Payment voucher entry
+│   │   ├── add_credit_note.dart# Credit note voucher entry
+│   │   ├── add_debit_note.dart # Debit note voucher entry
+│   │   ├── add_voucher.dart    # Unified voucher creation flow
+│   │   ├── vouchers.dart       # Voucher listing & management
+│   │   ├── voucher_desktop.dart# Desktop voucher workspace
+│   │   ├── vouchers_types.dart # Voucher types configuration
+│   │   ├── scan_and_upload_pdf.dart # Camera document scanner to PDF
+│   │   ├── pdfview_screen.dart # Multi-page voucher PDF viewer
+│   │   ├── accountbook.dart    # Account book (All / Creditors / Debtors)
+│   │   ├── accountledger.dart  # Party ledger transactions & closing balance
+│   │   ├── ledger_desktop.dart # Desktop ledger view
+│   │   ├── single_group.dart   # Single accounting group management
+│   │   ├── multiple_group.dart # Bulk group creation
+│   │   ├── single_ledger.dart  # Single party ledger details & editing
+│   │   ├── multiple_ledger.dart# Bulk ledger creation
+│   │   ├── txns.dart           # Filterable transactions history
+│   │   ├── gstr_reports.dart   # GSTR-1 / 2B / 3B / 9 reporting & export
+│   │   ├── shortcuts_screen.dart # Customizable keyboard shortcuts
+│   │   ├── settings.dart       # Theme, biometrics, passkey, and update channel
+│   │   ├── passkey_lock.dart   # App passkey lock screen
+│   │   ├── notification.dart   # In-app notification center
+│   │   ├── profile.dart        # Business profile management
+│   │   └── login.dart          # Authentication screen
+│   ├── providers/              # ChangeNotifiers (account, nav, shortcut, theme)
+│   ├── services/               # Core services (GSTR JSON/Excel, PDF parser, updates, notifications, biometrics)
+│   ├── utils/                  # PDF generators (invoices, receipts, debit/credit notes, ledger lists) & responsive helpers
+│   ├── widget/                 # Reusable UI components, desktop/mobile shells, sidebar, snackbars
+│   └── widgets/                # Additional modal sheets
+├── firestore.rules             # Firestore security rules
+├── storage.rules               # Firebase Storage security rules
+├── firebase.json               # Firebase project & rules configuration
+├── installer.iss               # Inno Setup script for Windows installer
+└── pubspec.yaml                # Flutter dependencies & asset configuration
+```
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- **Flutter SDK** (`>=3.3.0`) & **Dart SDK** (`>=3.3.0`) — [Install Flutter](https://docs.flutter.dev/get-started/install)
+- **Android Studio** / **VS Code** with Flutter & Dart plugins
+- **Firebase CLI** (`npm install -g firebase-tools`) for Firebase rules & Cloud Functions
+- *(Optional, for Windows builds)* **Visual Studio** with C++ Desktop Development workload and **Inno Setup** (`iscc`)
+
+Verify your environment:
 
 ```bash
 flutter doctor
 ```
 
-## 📋 Setup Instructions
-
-### 1. Clone the Repository
+### 1. Clone & Install Dependencies
 
 ```bash
-git clone <repository-url>
-cd e-akshar
-```
-
-### 2. Install Dependencies
-
-```bash
+git clone https://github.com/hardikm1410/e-Akshar.git
+cd e-Akshar
 flutter pub get
 ```
 
+### 2. Configure Environment Variables (`.env`)
+
+Create a `.env` file in the project root (bundled as a Flutter asset in `pubspec.yaml`, excluded from git):
+
+```env
+GEMINI_API_KEY_1=your_gemini_api_key
+GEMINI_API_KEY_2=
+GEMINI_API_KEY_3=
+GEMINI_API_KEY_4=
+GEMINI_API_KEY_5=
+GEMINI_API_KEY_6=
+VISION_API_KEY_1=your_vision_api_key
+UPDATE_API=your_update_endpoint_url
+```
+
+> [!NOTE]
+> At least one Gemini or Vision API key is required for AI-powered bill/PDF data extraction. Multiple Gemini keys are rotated automatically if a quota limit is reached.
+
 ### 3. Firebase Setup
 
-#### Create a Firebase Project
-
-1. Go to [Firebase Console](https://console.firebase.google.com/)
-2. Click "Create a project" or select existing project
-3. Enable the following services:
-   - **Authentication**
-   - **Firestore Database**
-   - **Firebase Storage**
-   - **Google Analytics** (optional)
-
-#### Android Configuration
-
-1. Download `google-services.json` from Firebase Console
-2. Place it in `android/app/google-services.json`
-
-#### iOS Configuration (if needed)
-
-1. Download `GoogleService-Info.plist` from Firebase Console
-2. Place it in `ios/Runner/GoogleService-Info.plist`
-
-### 4. Firebase Security Rules
-
-Firestore and Storage rules are maintained in `firestore.rules` and
-`storage.rules`, and are configured in `firebase.json`. Deploy them with:
+1. Create or select a project in the [Firebase Console](https://console.firebase.google.com/).
+2. Enable **Authentication**, **Cloud Firestore**, **Firebase Storage**, and **Cloud Messaging**.
+3. Configure platform credentials:
+   - **Android**: Place `google-services.json` in `android/app/google-services.json`.
+   - **Dart / Multi-platform**: Run `flutterfire configure` to regenerate `lib/firebase_options.dart` for your project.
+4. Deploy Firestore and Storage security rules (`firestore.rules` and `storage.rules`):
 
 ```bash
 firebase deploy --only firestore:rules,storage
 ```
 
-The current rules require Firebase Authentication, but all authenticated users
-can access every account and its files. The app does not yet associate users
-with specific accounts, so these rules do not provide per-account isolation.
-Add an account-membership model and corresponding rule checks before allowing
-users from different businesses to use the same Firebase project.
+> [!IMPORTANT]
+> The default `firestore.rules` and `storage.rules` allow read/write access to any authenticated user (`request.auth != null`) without per-account isolation. Before sharing one Firebase project across independent businesses, add an account-membership model and enforce per-account authorization in both security rules and Cloud Functions.
 
-Firebase Admin SDK operations in Cloud Functions bypass these client security
-rules and must be authorized separately in the function code.
-
-### 6. Environment Configuration
-
-Create necessary directories and ensure proper permissions:
+### 4. Deploy Cloud Functions *(Optional, for Push Notifications)*
 
 ```bash
-# Create assets directory if not exists
-mkdir -p assets
-
-# Ensure proper permissions for Android
-chmod +x android/gradlew
+cd functions
+npm install
+firebase deploy --only functions
 ```
 
-## 🏃‍♂️ Running the Application
+---
 
-### Development Mode
+## 🏃 Running & Building
+
+### Run in Development
 
 ```bash
-# Run on connected device/emulator
+# Run on connected Android device or emulator
 flutter run
 
-# Run on specific device
-flutter run -d <device-id>
-
-# Run with hot reload
-flutter run --hot
+# Run on Windows desktop
+flutter run -d windows
 ```
 
 ### Build for Production
 
-#### Android APK
+#### Android APK & App Bundle
 
 ```bash
-# Build debug APK
-flutter build apk
+# Split APKs per ABI (arm64-v8a, armeabi-v7a, x86_64)
+flutter build apk --split-per-abi --release
 
-# Build release APK
+# Universal release APK
 flutter build apk --release
-```
 
-#### Android App Bundle (Recommended)
-
-```bash
+# Play Store App Bundle
 flutter build appbundle --release
 ```
 
-#### iOS (if applicable)
+#### Windows Executable & Installer
 
 ```bash
-flutter build ios --release
+flutter config --enable-windows-desktop
+flutter build windows --release
+
+# Compile Windows setup wizard using Inno Setup (requires vc_redist.x64.exe in root)
+iscc /DMyAppVersion="2.5.51-preview" installer.iss
 ```
 
-## 📱 App Architecture
+---
 
-### Project Structure
+## 🔄 CI/CD & Releases
 
-```
-lib/
-├── main.dart                 # App entry point
-├── pages/                    # UI screens
-│   ├── add_bills.dart       # Bill creation
-│   ├── add_clients.dart     # Client management
-│   ├── client.dart          # Client listing & details
-│   ├── inventory.dart       # Inventory management
-│   ├── login.dart           # Authentication
-│   └── reports.dart         # Financial reports
-├── providers/               # State management
-├── services/                # Business logic
-├── utils/                   # Utilities
-│   └── pdf_generator.dart   # PDF generation logic
-├── widget/                  # Reusable UI components
-└── firebase_options.dart    # Firebase configuration
-```
+The repository includes a GitHub Actions workflow at [`.github/workflows/windows-build.yml`](.github/workflows/windows-build.yml) that automatically builds and attaches both the **Android APK** (`arm64-v8a`) and **Windows Installer** (`.exe`) directly to a GitHub Release whenever changes are pushed to `master` (or triggered manually via `workflow_dispatch`).
 
-### Key Components
+Versions containing `-preview` in `pubspec.yaml` are automatically tagged as GitHub prereleases.
 
-- **PDF Generator**: Handles bill creation with multi-page support
-- **Client Ledger**: Tracks client transactions and balances
-- **Firebase Integration**: Cloud storage and real-time database
-- **Biometric Auth**: Secure authentication using device biometrics
+### Required GitHub Repository Secrets
 
-## 🔧 Configuration
+| Secret | Purpose |
+| :--- | :--- |
+| `GEMINI_API_KEY_1` .. `GEMINI_API_KEY_6` | Gemini API keys for invoice/PDF parsing (at least one required) |
+| `VISION_API_KEY_1` | Fallback Vision API key for document scanning |
+| `UPDATE_API` | Endpoint URL used by the in-app updater |
+| `ANDROID_KEYSTORE_BASE64` | Base64-encoded `.jks` upload keystore for Android release signing |
+| `ANDROID_KEYSTORE_PASSWORD` | Android keystore password |
+| `ANDROID_KEY_ALIAS` | Android signing key alias |
+| `ANDROID_KEY_PASSWORD` | Android signing key password |
 
-### Firebase Indexes
-
-The app requires specific Firestore composite indexes. Create them in Firebase Console:
-
-1. **Bills Index** (for client ledger):
-   - Collection: `bills`
-   - Fields: `clientGstin` (ASC), `date` (DESC)
-
-Use this URL to create automatically:
-```
-https://console.firebase.google.com/v1/r/project/e-akshar/firestore/indexes?create_composite=CkZwcm9qZWN0cy9lLWFrc2hhci9kYXRhYmFzZXMvXGRIZmF1bHQpL2NvbGxlY3Rpb25Hcm91cHMvYmlsbHMvaW5kZXhIcy9fEAEaDwoLY2xpZW50R3N0aW4QARolCgRkYXRIEAlaDAplX19uYW11X18QAg
-```
-
-### App Icons
-
-Generate app icons:
-
-```bash
-flutter pub run flutter_launcher_icons:main
-```
+---
 
 ## 🐛 Troubleshooting
 
-### Common Issues
+- **Build or dependency issues**:
+  ```bash
+  flutter clean && flutter pub get
+  flutter analyze
+  ```
+- **Firestore composite index errors**: When querying bills/vouchers filtered by party and sorted by date, follow the direct index-creation link logged in the debug console inside Firebase Console.
+- **Missing `.env` on startup**: Ensure `.env` exists in the project root before running `flutter run` or `flutter build`, as it is declared under `flutter.assets` in `pubspec.yaml`.
+- **Android launcher icons**: Regenerate launcher icons after updating `assets/icon/icon.png` via:
+  ```bash
+  dart run flutter_launcher_icons
+  ```
 
-1. **Firebase Connection Issues**
-   - Verify `google-services.json` is in the correct location
-   - Check Firebase project configuration
-   - Ensure internet connectivity
-
-2. **PDF Generation Errors**
-   - Check storage permissions
-   - Verify PDF dependencies are installed
-
-3. **Build Failures**
-   ```bash
-   flutter clean
-   flutter pub get
-   flutter run
-   ```
-
-4. **Firestore Index Errors**
-   - Create the required composite indexes as mentioned above
-   - Wait 5-15 minutes for index creation
-
-### Debug Commands
-
-```bash
-# Check Flutter installation
-flutter doctor -v
-
-# Clean and rebuild
-flutter clean && flutter pub get
-
-# Analyze code
-flutter analyze
-
-# Run tests
-flutter test
-```
-
-## 📊 Firebase Structure
-
-### Collections
-
-- **clients**: Client information and balances
-- **bills**: Bill records with PDF URLs
-- **inventory**: Product and stock data
-- **users**: User authentication data
-
-### Storage Buckets
-
-- **bills/**: PDF bill files organized by bill number
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
+---
 
 ## 📄 License
 
 This project is proprietary software. All rights reserved.
-
-## 📞 Support
-
-For support and questions:
-- Check the troubleshooting section above
-- Review Firebase console for data issues
-- Ensure all dependencies are properly installed
-
----
-
-**Happy Coding! 🚀**
