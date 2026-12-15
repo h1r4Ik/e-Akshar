@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:iconsax/iconsax.dart';
@@ -1760,7 +1760,7 @@ class _AddDebitNoteState extends State<AddDebitNote> {
   }
 
   Widget _buildTotalRow(String label, TextEditingController controller,
-      {bool readOnly = false}) {
+      {bool readOnly = false, bool highlight = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child:SizedBox(
