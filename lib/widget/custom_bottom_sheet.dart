@@ -59,17 +59,23 @@ class CustomModalBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
-    final bgColor = colorScheme.surfaceContainerLow;
-    final textColor = colorScheme.onSurface;
-    final iconColor = colorScheme.onSurfaceVariant;
+    final bgColor = isDark ? const Color(0xFF1E1F22) : Colors.white;
+    final textColor = isDark ? Colors.white : Colors.black87;
+    final iconColor = isDark ? Colors.white70 : Colors.black54;
 
     return Container(
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.3),
+            blurRadius: 20,
+            spreadRadius: 5,
+          ),
+        ],
       ),
       padding: const EdgeInsets.only(top: 12, bottom: 24),
       child: SafeArea(
@@ -83,7 +89,7 @@ class CustomModalBottomSheet extends StatelessWidget {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: colorScheme.outlineVariant,
+                  color: isDark ? Colors.white24 : Colors.black26,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -119,7 +125,7 @@ class CustomModalBottomSheet extends StatelessWidget {
                             subtitle!,
                             style: TextStyle(
                               fontSize: 13,
-                              color: colorScheme.onSurfaceVariant,
+                              color: isDark ? Colors.white54 : Colors.black54,
                             ),
                           ),
                         ],
@@ -140,7 +146,7 @@ class CustomModalBottomSheet extends StatelessWidget {
                       return Divider(
                         height: 24,
                         thickness: 1,
-                        color: colorScheme.outlineVariant,
+                        color: isDark ? Colors.white10 : Colors.black12,
                         indent: 16,
                         endIndent: 16,
                       );
