@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:e_akshar/widget/snackbar.dart';
 import 'package:iconsax/iconsax.dart';
@@ -352,69 +352,75 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     String clientCPSRaw = (billData['clientCPS'] ?? '').toString();
 
     // Extract base party name by splitting at '-'
-    String creditorName = partyRaw;
+    String partyName = partyRaw;
     if (partyRaw.contains('-')) {
-      creditorName = partyRaw.split('-')[0].trim();
+      partyName = partyRaw.split('-')[0].trim();
     }
 
     final isFirstBill = _selectedBillRefs.isEmpty;
     if (isFirstBill) {
       _selectedParentFolder = (billData['parentFolder'] ?? 'Uncategorized').toString();
 
-      // Swap: Primary Ledger (creditorName) becomes Bill To (_client*)
-      _clientNameController.text = creditorName;
+      // Credit Note: Main Ledger (_client*) is the Buyer (bill's clientNameRaw)
+      _clientNameController.text = clientNameRaw;
+      _clientGstinController.text = clientGstinRaw;
+      _clientAddressController.text = clientAddressRaw;
+      _clientCityController.text = clientCityRaw;
+      _clientPinController.text = clientPinRaw;
+      _clientStateController.text = clientStateRaw;
+      _clientCPSController.text = clientCPSRaw;
 
-      // Swap: Secondary Party (bill's clientNameRaw) becomes Party Details (_party*)
-      _partyController.text = clientNameRaw;
-      _partyNameController.text = clientNameRaw;
-      _partyGstinController.text = clientGstinRaw;
-      _partyAddressController.text = clientAddressRaw;
-      _partyCityController.text = clientCityRaw;
-      _partyPinController.text = clientPinRaw;
-      _partyStateController.text = clientStateRaw;
-      _partyCPSController.text = clientCPSRaw;
+      // Party (_party*) is the Supplier from billData['party']
+      _partyController.text = partyRaw;
+      _partyNameController.text = partyName;
 
       try {
         final ledgerQuery = await _accountCollection('ledgers')
-            .where('name', isEqualTo: creditorName)
+            .where('name', isEqualTo: partyName)
             .limit(1)
             .get();
 
         if (ledgerQuery.docs.isNotEmpty) {
           final ledgerData = ledgerQuery.docs.first.data();
 
-          // Put Primary Ledger details into the Bill To (_client*) controllers
-          _clientGstinController.text = (ledgerData['salesTaxNo'] ?? '').toString();
-          _clientAddressController.text = (ledgerData['address'] ?? '').toString();
+          _partyNameController.text = (ledgerData['name'] ?? partyName).toString();
+          _partyGstinController.text = (ledgerData['salesTaxNo'] ?? '').toString();
+          _partyAddressController.text = (ledgerData['address'] ?? '').toString();
 
           final city = (ledgerData['city'] ?? '').toString();
           final pin = (ledgerData['pin'] ?? '').toString();
           final state = (ledgerData['state'] ?? '').toString();
 
-          _clientCityController.text = city;
-          _clientPinController.text = pin;
-          _clientStateController.text = state;
+          _partyCityController.text = city;
+          _partyPinController.text = pin;
+          _partyStateController.text = state;
 
-          _clientCPSController.text = _formatCityPinState(
+          _partyCPSController.text = _formatCityPinState(
             city: city,
             pin: pin,
             state: state,
           );
         } else {
-          debugPrint('No ledger found for party: $creditorName');
+          _partyGstinController.clear();
+          _partyAddressController.clear();
+          _partyCityController.clear();
+          _partyPinController.clear();
+          _partyStateController.clear();
+          _partyCPSController.clear();
+          debugPrint('No ledger found for party: $partyName');
         }
       } catch (e) {
         debugPrint('Error fetching ledger details: $e');
       }
 
       _selectedFormat = billData['billFormat'] ?? 1;
-    } else if (creditorName.isNotEmpty &&
+    } else if (clientNameRaw.isNotEmpty &&
         _clientNameController.text.trim().isNotEmpty &&
-        creditorName.toLowerCase() != _clientNameController.text.trim().toLowerCase() &&
+        clientNameRaw.toLowerCase() != _clientNameController.text.trim().toLowerCase() &&
         mounted) {
       CustomSnackBar.show(
         context,
-        message: 'Bill #$billNo belongs to "$creditorName" (different from "${_clientNameController.text.trim()}"). Products were added.',
+        message: 'Bill #$billNo belongs to "$clientNameRaw" (different from "${_clientNameController.text.trim()}"). Products were added.',
         type: SnackBarType.info,
       );
     }
@@ -1748,7 +1754,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   }
 
   Widget _buildTotalRow(String label, TextEditingController controller,
-      {bool readOnly = false, bool highlight = false}) {
+      {bool readOnly = false}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child:SizedBox(

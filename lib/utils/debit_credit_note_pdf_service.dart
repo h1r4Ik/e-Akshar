@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
@@ -328,10 +328,10 @@ class DebitCreditNotePdfService {
                                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                                 children: [
                                   pw.Text(noteType == NoteType.debitNote ? 'Supplier (Bill to)' : 'Buyer (Bill to)', style: const pw.TextStyle(fontSize: 8)),
-                                  pw.Text(noteType == NoteType.debitNote ? partyName : clientName, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+                                  pw.Text(clientName, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
                                   pw.SizedBox(height: 2),
-                                  pw.Text(noteType == NoteType.debitNote ? partyAddress : clientAddress, style: const pw.TextStyle(fontSize: 9)),
-                                  pw.Text(noteType == NoteType.debitNote ? partyCPS : clientCPS, style: const pw.TextStyle(fontSize: 9)),
+                                  pw.Text(clientAddress, style: const pw.TextStyle(fontSize: 9)),
+                                  pw.Text(clientCPS, style: const pw.TextStyle(fontSize: 9)),
                                   pw.SizedBox(height: 4),
                                   pw.Text('GSTIN/UIN: $clientGstin', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
                                 ]
@@ -447,7 +447,7 @@ class DebitCreditNotePdfService {
                         ),
                         child: pw.Row(
                           children: [
-                            pw.Text('This is a computer generated credit note and does not require a physical signature.', style: const pw.TextStyle(fontSize: 8), textAlign: pw.TextAlign.center),
+                            pw.Text('This is a computer generated ${noteType == NoteType.debitNote ? 'debit' : 'credit'} note and does not require a physical signature.', style: const pw.TextStyle(fontSize: 8), textAlign: pw.TextAlign.center),
                           ]
                         )
                       ),
