@@ -130,6 +130,7 @@ class DebitCreditNotePdfService {
     required String party,
     required String date,
     required String billRef,
+    List<String>? billRefs,
     required String reason,
     required String clientName,
     required String parentFolder,
@@ -511,6 +512,12 @@ class DebitCreditNotePdfService {
         'crNoteNo': crNoteNo,
         'date': date,
         'billRef': billRef,
+        'billRefs': billRefs ??
+            billRef
+                .split(',')
+                .map((e) => e.trim())
+                .where((e) => e.isNotEmpty)
+                .toList(),
         'reason': reason,
         'clientName': clientName,
         'clientGstin': clientGstin,

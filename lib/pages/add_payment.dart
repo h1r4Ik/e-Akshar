@@ -591,7 +591,16 @@ String _formatUpdatedAt() {
 
         for (var dnDoc in debitNotesSnapshot.docs) {
           final dn = dnDoc.data();
-          if (dn['billRef']?.toString() == purchase['purchaseNo']?.toString()) {
+          final purchaseNo = purchase['purchaseNo']?.toString().trim() ?? '';
+          final dnBillRefs = dn['billRefs'];
+          final matchesPurchase = purchaseNo.isNotEmpty &&
+              ((dnBillRefs is List &&
+                      dnBillRefs.map((e) => e.toString().trim()).contains(purchaseNo)) ||
+                  (dn['billRef']?.toString() ?? '')
+                      .split(',')
+                      .map((e) => e.trim())
+                      .contains(purchaseNo));
+          if (matchesPurchase) {
             paidAmount += double.tryParse(dn['grandTotal']?.toString() ?? '0') ?? 0;
             
             final dnUpdatedAt = dn['updatedAt'];

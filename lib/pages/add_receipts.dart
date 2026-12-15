@@ -635,7 +635,16 @@ String _accountGstin = '';
 
         for (var cnDoc in creditNotesSnapshot.docs) {
           final cn = cnDoc.data();
-          if (cn['billRef']?.toString() == bill['billNo']?.toString()) {
+          final billNo = bill['billNo']?.toString().trim() ?? '';
+          final cnBillRefs = cn['billRefs'];
+          final matchesBill = billNo.isNotEmpty &&
+              ((cnBillRefs is List &&
+                      cnBillRefs.map((e) => e.toString().trim()).contains(billNo)) ||
+                  (cn['billRef']?.toString() ?? '')
+                      .split(',')
+                      .map((e) => e.trim())
+                      .contains(billNo));
+          if (matchesBill) {
             paidAmount += double.tryParse(cn['grandTotal']?.toString() ?? '0') ?? 0;
             
             final cnUpdatedAt = cn['updatedAt'];

@@ -11,12 +11,14 @@ import 'package:e_akshar/providers/account_provider.dart';
 import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
+import 'package:e_akshar/widget/multi_bill_picker_dialog.dart';
 
 import 'dart:ui';
 class Product {
   final String id = DateTime.now().microsecondsSinceEpoch.toString() +
       (math.Random().nextInt(10000)).toString();
   bool isSelected = false;
+  String? sourceBillNo;
 
   final TextEditingController descriptionController = TextEditingController();
   final TextEditingController hsnController = TextEditingController();
@@ -190,6 +192,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
       products = [Product()];
       _selectedParentFolder = 'Uncategorized';
       _selectedFormat = 1;
+      _selectedBillRefs.clear();
       _billRefController.clear();
       _partyController.clear();
       _clientNameController.clear();
@@ -230,6 +233,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   }
   bool _isGeneratingPdf = false;
   List<Product> products = [];
+  final List<String> _selectedBillRefs = [];
   String _selectedParentFolder = 'Uncategorized';
   int _selectedFormat = 1;
 
@@ -258,87 +262,183 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     });
   }
 
-  Future<void> _loadBillReference(String billNo) async {
-    try {
-      final snapshot = await _accountCollection('bills')
-          .where('billNo', isEqualTo: billNo)
-          .limit(1)
-          .get();
+  Future<void> _loadBillReferencesFromText(String rawInput) async {
+    final billNos = rawInput
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
 
-      if (snapshot.docs.isNotEmpty) {
-        final billData = snapshot.docs.first.data();
-        await _populateFromBill(billData);
+    if (billNos.isEmpty) return;
+
+    final missing = <String>[];
+    for (final billNo in billNos) {
+      if (_selectedBillRefs.contains(billNo)) continue;
+      try {
+        final snapshot = await _accountCollection('bills')
+            .where('billNo', isEqualTo: billNo)
+            .limit(1)
+            .get();
+
+        if (snapshot.docs.isNotEmpty) {
+          final billData = snapshot.docs.first.data();
+          await _appendFromBill(billData, fallbackBillNo: billNo);
+        } else {
+          missing.add(billNo);
+        }
+      } catch (e) {
+        debugPrint('Error loading bill reference $billNo: $e');
       }
-    } catch (e) {
-      debugPrint('Error loading bill reference: $e');
+    }
+
+    if (missing.isNotEmpty && mounted) {
+      CustomSnackBar.show(
+        context,
+        message: 'Bill(s) not found: ${missing.join(', ')}',
+        type: SnackBarType.error,
+      );
     }
   }
 
-  Future<void> _populateFromBill(Map<String, dynamic> billData) async {
-    final oldProducts = products;
-    products = [];
+  Future<void> _openMultiBillPicker() async {
+    final selectedBills = await showDialog<List<Map<String, dynamic>>>(
+      context: context,
+      builder: (ctx) => MultiBillPickerDialog(
+        billsCollection: _accountCollection('bills'),
+        initiallySelectedBillNos: _selectedBillRefs,
+      ),
+    );
+
+    if (selectedBills == null) return;
+
+    final newSelectedNos = selectedBills
+        .map((b) => (b['billNo'] ?? '').toString().trim())
+        .where((b) => b.isNotEmpty)
+        .toSet();
+
+    // Remove bills that were unchecked in the dialog
+    final toRemove = _selectedBillRefs
+        .where((existing) => !newSelectedNos.contains(existing))
+        .toList();
+    for (final billNo in toRemove) {
+      _removeBillRef(billNo);
+    }
+
+    // Append newly checked bills
+    for (final billData in selectedBills) {
+      final billNo = (billData['billNo'] ?? '').toString().trim();
+      if (billNo.isNotEmpty && !_selectedBillRefs.contains(billNo)) {
+        await _appendFromBill(billData, fallbackBillNo: billNo);
+      }
+    }
+  }
+
+  Future<void> _appendFromBill(
+    Map<String, dynamic> billData, {
+    String? fallbackBillNo,
+  }) async {
+    final billNo = (billData['billNo'] ?? fallbackBillNo ?? '').toString().trim();
+    if (billNo.isNotEmpty && _selectedBillRefs.contains(billNo)) {
+      return;
+    }
 
     String partyRaw = (billData['party'] ?? '').toString();
     String clientNameRaw = (billData['clientName'] ?? '').toString();
     String clientGstinRaw = (billData['clientGstin'] ?? '').toString();
     String clientAddressRaw = (billData['clientAddress'] ?? '').toString();
-      String clientCityRaw = (billData['clientCity'] ?? '').toString();
+    String clientCityRaw = (billData['clientCity'] ?? '').toString();
     String clientPinRaw = (billData['clientPin'] ?? '').toString();
     String clientStateRaw = (billData['clientState'] ?? '').toString();
     String clientCPSRaw = (billData['clientCPS'] ?? '').toString();
-      _selectedParentFolder  = (billData['parentFolder'] ?? 'Uncategorized').toString();
- _partyController.text = partyRaw;
-    _clientNameController.text = clientNameRaw;
-    _clientGstinController.text = clientGstinRaw;
-    _clientAddressController.text = clientAddressRaw;
-    _clientCityController.text = clientCityRaw;
-    _clientPinController.text = clientPinRaw;
-    _clientStateController.text = clientStateRaw;
-    _clientCPSController.text = clientCPSRaw;
+
     // Extract base party name by splitting at '-'
-    String partyName = partyRaw;
+    String creditorName = partyRaw;
     if (partyRaw.contains('-')) {
-      partyName = partyRaw.split('-')[0].trim();
-    }
-    
-    try {
-      final ledgerQuery = await _accountCollection('ledgers')
-          .where('name', isEqualTo: partyName)
-          .limit(1)
-          .get();
-          
-      if (ledgerQuery.docs.isNotEmpty) {
-        final ledgerData = ledgerQuery.docs.first.data();
-        _partyNameController.text = (ledgerData['name'] ?? '').toString();
-        _partyGstinController.text = (ledgerData['salesTaxNo'] ?? '').toString();
-        _partyAddressController.text = (ledgerData['address'] ?? '').toString();
-        
-        final city = (ledgerData['city'] ?? '').toString();
-        final pin = (ledgerData['pin'] ?? '').toString();
-        final state = (ledgerData['state'] ?? '').toString();
-        
-        _partyCityController.text = city;
-        _partyPinController.text = pin;
-        _partyStateController.text = state;
-        
-        _partyCPSController.text = _formatCityPinState(
-          city: city,
-          pin: pin,
-          state: state,
-        );
-      } else {
-        debugPrint('No ledger found for party: $partyName');
-      }
-    } catch (e) {
-      debugPrint('Error fetching ledger details: $e');
+      creditorName = partyRaw.split('-')[0].trim();
     }
 
-    _selectedFormat = billData['billFormat'] ?? 1;
+    final isFirstBill = _selectedBillRefs.isEmpty;
+    if (isFirstBill) {
+      _selectedParentFolder = (billData['parentFolder'] ?? 'Uncategorized').toString();
+
+      // Swap: Primary Ledger (creditorName) becomes Bill To (_client*)
+      _clientNameController.text = creditorName;
+
+      // Swap: Secondary Party (bill's clientNameRaw) becomes Party Details (_party*)
+      _partyController.text = clientNameRaw;
+      _partyNameController.text = clientNameRaw;
+      _partyGstinController.text = clientGstinRaw;
+      _partyAddressController.text = clientAddressRaw;
+      _partyCityController.text = clientCityRaw;
+      _partyPinController.text = clientPinRaw;
+      _partyStateController.text = clientStateRaw;
+      _partyCPSController.text = clientCPSRaw;
+
+      try {
+        final ledgerQuery = await _accountCollection('ledgers')
+            .where('name', isEqualTo: creditorName)
+            .limit(1)
+            .get();
+
+        if (ledgerQuery.docs.isNotEmpty) {
+          final ledgerData = ledgerQuery.docs.first.data();
+
+          // Put Primary Ledger details into the Bill To (_client*) controllers
+          _clientGstinController.text = (ledgerData['salesTaxNo'] ?? '').toString();
+          _clientAddressController.text = (ledgerData['address'] ?? '').toString();
+
+          final city = (ledgerData['city'] ?? '').toString();
+          final pin = (ledgerData['pin'] ?? '').toString();
+          final state = (ledgerData['state'] ?? '').toString();
+
+          _clientCityController.text = city;
+          _clientPinController.text = pin;
+          _clientStateController.text = state;
+
+          _clientCPSController.text = _formatCityPinState(
+            city: city,
+            pin: pin,
+            state: state,
+          );
+        } else {
+          debugPrint('No ledger found for party: $creditorName');
+        }
+      } catch (e) {
+        debugPrint('Error fetching ledger details: $e');
+      }
+
+      _selectedFormat = billData['billFormat'] ?? 1;
+    } else if (creditorName.isNotEmpty &&
+        _clientNameController.text.trim().isNotEmpty &&
+        creditorName.toLowerCase() != _clientNameController.text.trim().toLowerCase() &&
+        mounted) {
+      CustomSnackBar.show(
+        context,
+        message: 'Bill #$billNo belongs to "$creditorName" (different from "${_clientNameController.text.trim()}"). Products were added.',
+        type: SnackBarType.info,
+      );
+    }
+
+    if (billNo.isNotEmpty) {
+      _selectedBillRefs.add(billNo);
+      _billRefController.text = _selectedBillRefs.join(', ');
+    }
+
+    // Remove trailing blank row before appending new bill's products
+    final toDispose = <Product>[];
+    while (products.isNotEmpty &&
+        products.last.descriptionController.text.trim().isEmpty &&
+        products.last.qtyController.text.trim().isEmpty &&
+        products.last.rateController.text.trim().isEmpty &&
+        products.last.sourceBillNo == null) {
+      toDispose.add(products.removeLast());
+    }
 
     final list = billData['products'];
     if (list is List) {
       for (final productData in list) {
         final p = Product();
+        p.sourceBillNo = billNo;
         p.descriptionController.text = (productData['description'] ?? '').toString();
         p.hsnController.text = (productData['hsn'] ?? '').toString();
         p.qtyController.text = (productData['qty'] ?? '0').toString();
@@ -346,7 +446,6 @@ class _AddCreditNoteState extends State<AddCreditNote> {
         p.rateController.text = (productData['rate'] ?? '0').toString();
         p.discountIntController.text = (productData['discountInt'] ?? '0').toString();
         p.amountController.text = (productData['amount'] ?? '0').toString();
-        p.discountIntController.text = (productData['discountInt'] ?? '0').toString();
         products.add(p);
         _setupProductListeners(p);
       }
@@ -362,7 +461,30 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     if (mounted) setState(() {});
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final p in oldProducts) {
+      for (final p in toDispose) {
+        p.dispose();
+      }
+    });
+  }
+
+  void _removeBillRef(String billNo) {
+    _selectedBillRefs.remove(billNo);
+    _billRefController.text = _selectedBillRefs.join(', ');
+
+    final removedProducts = products.where((p) => p.sourceBillNo == billNo).toList();
+    products.removeWhere((p) => p.sourceBillNo == billNo);
+
+    if (products.isEmpty) {
+      final p = Product();
+      products.add(p);
+      _setupProductListeners(p);
+    }
+
+    _calculateTotal();
+    if (mounted) setState(() {});
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final p in removedProducts) {
         p.dispose();
       }
     });
@@ -537,7 +659,21 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     _crNoteNoController.text = (data['crNoteNo'] ?? '').toString();
     print('Loading note data for note number: ${_crNoteNoController.text}'); // Debug print
     _dateController.text = (data['date'] ?? '').toString();
-    _billRefController.text = (data['billRef'] ?? '').toString();
+    _selectedBillRefs.clear();
+    final rawBillRefs = data['billRefs'];
+    if (rawBillRefs is List) {
+      _selectedBillRefs.addAll(
+        rawBillRefs.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
+      );
+    } else {
+      final rawRef = (data['billRef'] ?? '').toString();
+      _selectedBillRefs.addAll(
+        rawRef.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty),
+      );
+    }
+    _billRefController.text = _selectedBillRefs.isNotEmpty
+        ? _selectedBillRefs.join(', ')
+        : (data['billRef'] ?? '').toString();
     _reasonController.text = (data['reason'] ?? '').toString();
     _partyController.text = (data['party'] ?? '').toString();
     
@@ -664,6 +800,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
         crNoteNo: _crNoteNoController.text,
         date: _dateController.text,
         billRef: _billRefController.text,
+        billRefs: List<String>.from(_selectedBillRefs),
         reason: _reasonController.text,
         clientName: _clientNameController.text,
         clientGstin: _clientGstinController.text,
@@ -734,6 +871,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   void _clearForm() {
     _crNoteNoController.clear();
     _dateController.text = DateFormat('dd/MM/yyyy').format(DateTime.now());
+    _selectedBillRefs.clear();
     _billRefController.clear();
     _reasonController.clear();
     _partyController.clear();
@@ -928,36 +1066,80 @@ class _AddCreditNoteState extends State<AddCreditNote> {
                                   const SizedBox(height: 6),
               TextFormField(
                 controller: _billRefController,
-            style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
-
-                   decoration: InputDecoration(
-                            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                            hintText: '22' ,
-                            hintStyle: TextStyle(color: Theme.of(context).secondaryHeaderColor),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,))
-                            ,enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(10)),borderSide:  BorderSide(color: Theme.of(context).secondaryHeaderColor,)),
-                            filled: true,
-                            suffixIcon: IconButton(
-                              icon: const Icon(Icons.search),
-                              onPressed: () {
-                                final billNo = _billRefController.text.trim();
-                                if (billNo.isNotEmpty) {
-                                  _loadBillReference(billNo);
-                                }
-                              },
-                            ),
-                             focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(
-                          color: Theme.of(context).colorScheme.secondary,
-                          width: 0.5,
-                        )
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
+                onFieldSubmitted: (value) {
+                  if (value.trim().isNotEmpty) {
+                    _loadBillReferencesFromText(value);
+                  }
+                },
+                decoration: InputDecoration(
+                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                  hintText: '22, 25',
+                  hintStyle: TextStyle(color: Theme.of(context).secondaryHeaderColor),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                    borderSide: BorderSide(color: Theme.of(context).secondaryHeaderColor),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(10)),
+                    borderSide: BorderSide(color: Theme.of(context).secondaryHeaderColor),
+                  ),
+                  filled: true,
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.playlist_add),
+                        tooltip: 'Select multiple bills',
+                        onPressed: _openMultiBillPicker,
                       ),
-                            fillColor: Theme.of(context).cardColor,
-                          ), 
+                      IconButton(
+                        icon: const Icon(Icons.search),
+                        tooltip: 'Load bill(s)',
+                        onPressed: () {
+                          final raw = _billRefController.text.trim();
+                          if (raw.isNotEmpty) {
+                            _loadBillReferencesFromText(raw);
+                          } else {
+                            _openMultiBillPicker();
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(
+                      color: Theme.of(context).colorScheme.secondary,
+                      width: 0.5,
+                    ),
+                  ),
+                  fillColor: Theme.of(context).cardColor,
+                ),
                 validator: (v) =>
-                    (v?.trim().isEmpty ?? true) ? 'Enter bill reference' : null,
-              ),],),),
+                    (v?.trim().isEmpty ?? true) && _selectedBillRefs.isEmpty
+                        ? 'Enter bill reference'
+                        : null,
+              ),
+              if (_selectedBillRefs.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: _selectedBillRefs
+                        .map(
+                          (billNo) => InputChip(
+                            label: Text('Bill #$billNo'),
+                            onDeleted: () => _removeBillRef(billNo),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+              ],],),),
               const SizedBox(height: 12),
  SizedBox(
                               child: Column(
