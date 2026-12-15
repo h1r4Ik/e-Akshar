@@ -1159,7 +1159,7 @@ class _AddDebitNoteState extends State<AddDebitNote> {
                 controller: _clientNameController,
             style:  Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 15),
 
-                readOnly: true,
+                readOnly: false,
                    decoration: InputDecoration(
                             contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                             hintText: 'Ledger Name',
