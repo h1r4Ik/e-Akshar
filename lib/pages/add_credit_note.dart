@@ -47,6 +47,8 @@ class Product {
       'discountInt': discountIntController.text.trim().isNotEmpty ? discountIntController.text.trim() : '0',
       'rate': rateController.text.trim().isNotEmpty ? rateController.text.trim() : '0',
       'amount': amountController.text.trim().isNotEmpty ? amountController.text.trim() : '0',
+      if (sourceBillNo != null && sourceBillNo!.trim().isNotEmpty)
+        'sourceBillNo': sourceBillNo!.trim(),
     };
   }
 }
@@ -178,7 +180,9 @@ class _AddCreditNoteState extends State<AddCreditNote> {
           voucherLogoImage = null;
         }
       });
-      _autoCalculateGstRate();
+      if (!isEditMode && !_isLoadingNoteData) {
+        _autoCalculateGstRate();
+      }
     } catch (e) {
       debugPrint(' Error loading branding: $e');
     }
@@ -186,10 +190,17 @@ class _AddCreditNoteState extends State<AddCreditNote> {
 
 
   void _handleAccountSwitch(String accountId) {
+    if (!_didInitAccount) {
+      _didInitAccount = true;
+      _accountId = accountId;
+      _loadBranding(accountId);
+      return;
+    }
     if (_accountId == accountId) return;
     setState(() {
       _accountId = accountId;
       products = [Product()];
+      _setupProductListeners(products[0]);
       _selectedParentFolder = 'Uncategorized';
       _selectedFormat = 1;
       _selectedBillRefs.clear();
@@ -213,12 +224,13 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     _getNextNoteNumber();
     _loadBranding(accountId);
   }
-   @override
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final accountId = context.watch<AccountProvider>().activeAccountId;
     _handleAccountSwitch(accountId);
-      final accountProvider = context.watch<AccountProvider>();
+    final accountProvider = context.watch<AccountProvider>();
     final activeAccount = accountProvider.activeAccountData;
     final resolvedName = activeAccount?['name']?.toString() ??
         activeAccount?['displayName']?.toString() ??
@@ -231,13 +243,40 @@ class _AddCreditNoteState extends State<AddCreditNote> {
       });
     }
   }
+
   bool _isGeneratingPdf = false;
+  bool _didInitAccount = false;
+  bool _isLoadingNoteData = false;
   List<Product> products = [];
   final List<String> _selectedBillRefs = [];
   String _selectedParentFolder = 'Uncategorized';
   int _selectedFormat = 1;
 
   bool get isEditMode => widget.noteId != null;
+
+  @override
+  void didUpdateWidget(covariant AddCreditNote oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (isEditMode &&
+        (widget.noteId != oldWidget.noteId || widget.noteData != oldWidget.noteData)) {
+      if (widget.noteData != null) {
+        _loadNoteData(widget.noteData!);
+      } else if (widget.noteId != null) {
+        _loadNoteById(widget.noteId!);
+      }
+    }
+  }
+
+  Future<void> _loadNoteById(String noteId) async {
+    try {
+      final doc = await _accountCollection('credit_notes').doc(noteId).get();
+      if (doc.exists && doc.data() != null && mounted) {
+        _loadNoteData(doc.data()!);
+      }
+    } catch (e) {
+      debugPrint('Error loading credit note $noteId: $e');
+    }
+  }
 
   @override
   void initState() {
@@ -254,8 +293,12 @@ class _AddCreditNoteState extends State<AddCreditNote> {
     _partyGstinController.addListener(_autoCalculateGstRate);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (isEditMode && widget.noteData != null) {
-        _loadNoteData(widget.noteData!);
+      if (isEditMode) {
+        if (widget.noteData != null) {
+          _loadNoteData(widget.noteData!);
+        } else if (widget.noteId != null) {
+          _loadNoteById(widget.noteId!);
+        }
       } else {
         _getNextNoteNumber();
       }
@@ -555,6 +598,7 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   }
 
   void _autoCalculateGstRate() {
+    if (_isLoadingNoteData) return;
     final accountGstin = _accountGstin.trim();
     final clientGstin = _clientGstinController.text.trim();
     final partyGstin = _partyGstinController.text.trim();
@@ -662,87 +706,114 @@ class _AddCreditNoteState extends State<AddCreditNote> {
   }
 
   void _loadNoteData(Map<String, dynamic> data) {
-    _crNoteNoController.text = (data['crNoteNo'] ?? '').toString();
-    print('Loading note data for note number: ${_crNoteNoController.text}'); // Debug print
-    _dateController.text = (data['date'] ?? '').toString();
-    _selectedBillRefs.clear();
-    final rawBillRefs = data['billRefs'];
-    if (rawBillRefs is List) {
-      _selectedBillRefs.addAll(
-        rawBillRefs.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
-      );
-    } else {
-      final rawRef = (data['billRef'] ?? '').toString();
-      _selectedBillRefs.addAll(
-        rawRef.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty),
-      );
-    }
-    _billRefController.text = _selectedBillRefs.isNotEmpty
-        ? _selectedBillRefs.join(', ')
-        : (data['billRef'] ?? '').toString();
-    _reasonController.text = (data['reason'] ?? '').toString();
-    _partyController.text = (data['party'] ?? '').toString();
-    
-    _clientNameController.text = (data['clientName'] ?? '').toString();
-    _clientGstinController.text = (data['clientGstin'] ?? '').toString();
-    _clientAddressController.text = (data['clientAddress'] ?? '').toString();
-    _clientCPSController.text = (data['clientCPS'] ?? '').toString();
-    _selectedParentFolder = (data['parentFolder']).toString();
- 
-    _partyNameController.text = (data['partyName'] ?? '').toString();
-    _partyGstinController.text = (data['partyGstin'] ?? '').toString();
-    _partyAddressController.text = (data['partyAddress'] ?? '').toString();
-    _partyCPSController.text = (data['partyCPS'] ?? '').toString();
+    _isLoadingNoteData = true;
+    try {
+      _crNoteNoController.text = (data['crNoteNo'] ?? '').toString();
+      _dateController.text = (data['date'] ?? '').toString();
+      _selectedBillRefs.clear();
+      final rawBillRefs = data['billRefs'];
+      if (rawBillRefs is List) {
+        _selectedBillRefs.addAll(
+          rawBillRefs.map((e) => e.toString().trim()).where((e) => e.isNotEmpty),
+        );
+      } else {
+        final rawRef = (data['billRef'] ?? '').toString();
+        _selectedBillRefs.addAll(
+          rawRef.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty),
+        );
+      }
+      _billRefController.text = _selectedBillRefs.isNotEmpty
+          ? _selectedBillRefs.join(', ')
+          : (data['billRef'] ?? '').toString();
+      _reasonController.text = (data['reason'] ?? '').toString();
+      _partyController.text = (data['party'] ?? '').toString();
 
-    _discountAllController.text = (data['discount'] ?? '0').toString();
-    _discountedAmountController.text = (data['discountAmount'] ?? '0').toString();
-    _taxableAmountController.text = (data['taxableAmount'] ?? '0').toString();
-    _sgstAmountController.text = (data['sgstAmount'] ?? '0').toString();
-    _cgstAmountController.text = (data['cgstAmount'] ?? '0').toString();
-    _igstAmountController.text = (data['igstAmount'] ?? '0').toString();
-    _sgstController.text = (data['sgst'] ?? '2.5').toString();
-    _cgstController.text = (data['cgst'] ?? '2.5').toString();
-    _igstController.text = (data['igst'] ?? '0').toString();
+      _clientNameController.text = (data['clientName'] ?? '').toString();
+      _clientGstinController.text = (data['clientGstin'] ?? '').toString();
+      _clientAddressController.text = (data['clientAddress'] ?? '').toString();
+      _clientCPSController.text = (data['clientCPS'] ?? '').toString();
+      final rawParentFolder = (data['parentFolder'] ?? '').toString().trim();
+      _selectedParentFolder = (rawParentFolder.isEmpty || rawParentFolder == 'null')
+          ? 'Uncategorized'
+          : rawParentFolder;
 
-    _totalController.text = (data['total'] ?? '0').toString();
-    _grandTotalController.text = (data['total'] ?? '0').toString();
-    final roundoffValue = double.tryParse((data['roundOff'] ?? '0').toString()) ?? 0;
-    _roundoffController.text = roundoffValue.toStringAsFixed(2);
-    _grandTotalController.text = (data['grandTotal'] ?? '0').toString();
-    
-    final oldProducts = products;
-    products = [];
+      _partyNameController.text = (data['partyName'] ?? '').toString();
+      _partyGstinController.text = (data['partyGstin'] ?? '').toString();
+      _partyAddressController.text = (data['partyAddress'] ?? '').toString();
+      _partyCPSController.text = (data['partyCPS'] ?? '').toString();
 
-    final list = data['products'];
-    if (list is List) {
-      for (final productData in list) {
+      _discountAllController.text = (data['discount'] ?? '0').toString();
+      _discountedAmountController.text = (data['discountAmount'] ?? '0').toString();
+      _taxableAmountController.text = (data['taxableAmount'] ?? '0').toString();
+      _sgstAmountController.text = (data['sgstAmount'] ?? '0').toString();
+      _cgstAmountController.text = (data['cgstAmount'] ?? '0').toString();
+      _igstAmountController.text = (data['igstAmount'] ?? '0').toString();
+      _sgstController.text = (data['sgst'] ?? '2.5').toString();
+      _cgstController.text = (data['cgst'] ?? '2.5').toString();
+      _igstController.text = (data['igst'] ?? '0').toString();
+
+      _totalController.text = (data['total'] ?? '0').toString();
+      final roundoffValue = double.tryParse((data['roundOff'] ?? '0').toString()) ?? 0;
+      _roundoffController.text = roundoffValue.toStringAsFixed(2);
+      _grandTotalController.text = (data['grandTotal'] ?? '0').toString();
+
+      final oldProducts = products;
+      products = [];
+
+      final list = data['products'];
+      if (list is List) {
+        for (final productData in list) {
+          if (productData is! Map) continue;
+          if (productData['isSelected'] == false) continue;
+          final desc = (productData['description'] ?? '').toString();
+          final qtyStr = (productData['qty'] ?? '').toString();
+          if (desc.trim().isEmpty && qtyStr.trim().isEmpty) continue;
+          final p = Product();
+          p.isSelected = true;
+          final savedSourceBillNo = productData['sourceBillNo']?.toString().trim();
+          if (savedSourceBillNo != null && savedSourceBillNo.isNotEmpty) {
+            p.sourceBillNo = savedSourceBillNo;
+          } else if (_selectedBillRefs.length == 1) {
+            p.sourceBillNo = _selectedBillRefs.first;
+          }
+          p.descriptionController.text = desc;
+          p.hsnController.text = (productData['hsn'] ?? '').toString();
+          p.qtyController.text = qtyStr.isNotEmpty ? qtyStr : '0';
+          p.boxController.text = (productData['box'] ?? '').toString();
+          p.rateController.text = (productData['rate'] ?? '0').toString();
+          p.discountIntController.text = (productData['discountInt'] ?? '0').toString();
+          final rawAmount = (productData['amount'] ?? '').toString().trim();
+          if (rawAmount.isNotEmpty) {
+            p.amountController.text = rawAmount;
+          } else {
+            final qty = double.tryParse(p.qtyController.text) ?? 0;
+            final rate = double.tryParse(p.rateController.text) ?? 0;
+            final disc = double.tryParse(p.discountIntController.text) ?? 0;
+            final computed = (rate * qty) - ((rate * qty * disc) / 100);
+            p.amountController.text = computed.toStringAsFixed(2);
+          }
+          products.add(p);
+          _setupProductListeners(p);
+        }
+      }
+
+      if (products.isEmpty || products.last.descriptionController.text.isNotEmpty) {
         final p = Product();
-        p.descriptionController.text = (productData['description'] ?? '').toString();
-        p.hsnController.text = (productData['hsn'] ?? '').toString();
-        p.qtyController.text = (productData['qty'] ?? '0').toString();
-        p.boxController.text = (productData['box'] ?? '').toString();
-        p.rateController.text = (productData['rate'] ?? '0').toString();
-        p.discountIntController.text = (productData['discountInt'] ?? '0').toString();
-        p.amountController.text = (productData['amount'] ?? '0').toString();
         products.add(p);
         _setupProductListeners(p);
       }
+
+      _calculateTotal();
+      if (mounted) setState(() {});
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final p in oldProducts) {
+          p.dispose();
+        }
+      });
+    } finally {
+      _isLoadingNoteData = false;
     }
-
-    if (products.isEmpty || products.last.descriptionController.text.isNotEmpty) {
-      final p = Product();
-      products.add(p);
-      _setupProductListeners(p);
-    }
-
-    _calculateTotal();
-    if (mounted) setState(() {});
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      for (final p in oldProducts) {
-        p.dispose();
-      }
-    });
   }
 
   Future<bool> _isDuplicateNoteNumber(String crNoteNo) async {
